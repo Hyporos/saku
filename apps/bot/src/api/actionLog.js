@@ -1,15 +1,14 @@
 const express = require("express");
 const actionLogSchema = require("../schemas/actionLogSchema.js");
-const { MAX_ACTION_LOG_ENTRIES, ACTION_LOG_CATEGORIES, getActorId, writeActionLog, fail, isDiscordId } = require("./shared.js");
+const { MAX_ACTION_LOG_ENTRIES, ACTION_LOG_CATEGORIES, getActorId, writeActionLog, fail } = require("./shared.js");
 const { isOwner } = require("../config/ids.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The audit trail: what changed, who changed it, and undo snapshots.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
 
-// The secret is already enforced for every route further up; what still matters here is that the
-// webapp verified the caller's bee role before forwarding, and passed who they are in x-admin-*.
+// The secret and the bee check are both enforced for every /admin route further up, in index.js.
 
 router.get("/admin/action-log", async (req, res) => {
   try {
@@ -77,14 +76,7 @@ router.post("/admin/action-log", async (req, res) => {
 
 router.delete("/admin/action-log", async (req, res) => {
   try {
-    const actorId = getActorId(req);
-    // From the id table rather than the environment: an unset OWNER_ID left ownerId empty, which
-    // failed the check below and made this route reachable only via the proxy's own header.
-    const isOwnerFromProxy = String(req.headers["x-admin-is-owner"] ?? "").toLowerCase() === "true";
-    const isOwnerById = !!actorId && isDiscordId(actorId) && isOwner(actorId);
-    if (!isOwnerById && !isOwnerFromProxy) {
-      return res.status(403).json({ error: "Forbidden" });
-    }
+    if (!isOwner(getActorId(req))) return res.status(403).json({ error: "Forbidden" });
     await actionLogSchema.deleteMany({});
     res.json({ success: true });
   } catch (error) {

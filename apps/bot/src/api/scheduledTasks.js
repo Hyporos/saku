@@ -1,9 +1,11 @@
 const express = require("express");
+const { getActorId } = require("./shared.js");
+const { isOwner } = require("../config/ids.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Cron job status and the DST toggle.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
 
 // Scheduled Tasks
 
@@ -38,8 +40,7 @@ router.patch("/admin/scheduled-tasks/dst", (req, res) => {
     return res.status(400).json({ error: "dstOffset must be 0 or 1" });
   }
 
-  const isOwnerFromProxy = String(req.headers["x-admin-is-owner"] ?? "").toLowerCase() === "true";
-  if (!isOwnerFromProxy) return res.status(403).json({ error: "Only the bot owner can change DST settings" });
+  if (!isOwner(getActorId(req))) return res.status(403).json({ error: "Only the bot owner can change DST settings" });
 
   registry.setDstOffset(dstOffset);
   res.json({ dstOffset });

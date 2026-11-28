@@ -36,19 +36,24 @@ function codeVersion() {
 console.log(`Saku code version: ${codeVersion()} | chat model first: ${process.env.SAKU_CHAT_MODEL || "claude-opus-5-5 (default)"}`);
 
 const app = express();
-
-app.use(express.json({ limit: "50mb" }));
+app.set("case sensitive routing", true);
 
 // No CORS: nothing in a browser calls this API. The webapp reaches it server-side through its own
 // /bot/* proxy, and server-to-server requests ignore CORS entirely. Allowing every origin only made
 // the routes reachable from any page on the internet.
 
+// Open, for an uptime pinger. Status and uptime only: nothing about the guild or its data.
+app.get("/health", (_req, res) => {
+  res.json({ status: client.isReady() ? "ok" : "starting", uptime: Math.round(process.uptime()) });
+});
+
+// Bodies are parsed inside the router, after its secret check.
+app.use("/api", routes);
+
 const PORT = process.env.PORT || 25637;
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server Started at ${PORT}`);
 });
-
-app.use("/api", routes);
 
 // Create a new client instance
 const client = new Client({
