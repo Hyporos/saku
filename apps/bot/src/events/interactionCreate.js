@@ -1,5 +1,5 @@
 const { Events, MessageFlags } = require("discord.js");
-const { buildChecklistMessage, parseCompletionsFromMessage } = require("../lib/checklist.js");
+const { buildChecklistMessage, parseCompletionsFromMessage } = require("../scheduling/checklist.js");
 const { ROLES, isBee, isOwner } = require("../config/ids.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
