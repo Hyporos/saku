@@ -151,13 +151,6 @@ const COMMANDS = [
     params: "`[weeks]` - How many recent weeks to include (optional; defaults to all time)",
   },
   {
-    name: "guildprofile",
-    cat: "Culvert",
-    bee: true,
-    desc: "Show the guild's culvert profile card: weekly score, weekly rank, participation and the nearby guild standings. The figures on it are fixed placeholders, not live guild data.",
-    params: "None",
-  },
-  {
     name: "weekly",
     cat: "Culvert",
     bee: true,

@@ -41,7 +41,7 @@ for (const [name, command] of commands) {
 check("every declared tier is public/bee/owner", failures === 0);
 
 // ⎯⎯ Bee commands ⎯⎯ //
-for (const name of ["character", "exception", "scan", "culvertping", "finalize", "wos", "export", "say", "guildprofile", "weekly"]) {
+for (const name of ["character", "exception", "scan", "culvertping", "finalize", "wos", "export", "say", "weekly"]) {
   const command = commands.get(name);
   check(`/${name} is bee`, command && tierOf(command) === "bee", command ? tierOf(command) : "MISSING");
 }
