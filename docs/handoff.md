@@ -15,7 +15,7 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 - **Co-hosting on Sparked Host** (decision 34): `SERVE_WEBAPP` runs the webapp inside the bot's process. Vercel stays as a fallback for now (decision 41). [deploy.md](deploy.md) has the steps; [backups.md](backups.md) the weekly dump.
 - **The archived view with Restore** (decision 35), and a user deleted from the Users tab now leaves restorable characters (decision 39).
 - **His 2026-11-28 answers are built:** the chat ceiling is 2 dollars a day with 30 turns left in place (36); the script that clears old chat memory (37, waits on his dry run); Monster Park and the weekly checklist follow the game's reset (38); members may read any character's scores, as is (40); the domain is his but not on Cloudflare (41); the hard-to-read text picks, with the field edge at grey 35% under the 3 to 1 minimum by his choice (42). The hub's two pages, Saku next steps and Hard to read text, are answered and under Done.
-- **Checks:** `pnpm docs:check` is quoted below; the coordinator quotes `pnpm check`. Nothing was run against a real database, Discord or Sparked Host.
+- **Checks:** `pnpm check` passes: bot tests "all 32 passed", webapp lint clean, build done, "Tests  64 passed (64)" and the server tests "all passed", "docs:check: 29 docs and both env examples are in step." GitHub Actions runs the same check on every push. Nothing was run against a real database, Discord or Sparked Host.
 
 ## Waiting on Brian
 
