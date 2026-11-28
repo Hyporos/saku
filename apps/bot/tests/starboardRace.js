@@ -50,6 +50,8 @@ function stubMessage(reactors, board, gate) {
     author: { id: "222222222222222223", username: "starred", displayName: "Starred", displayAvatarURL: () => "https://example.invalid/a.png" },
     member: { displayName: "Starred" },
     attachments: new Map(),
+    // A channel everyone can see, so the message is allowed onto the board.
+    channel: { isThread: () => false, guild: { roles: { everyone: {} } }, permissionsFor: () => ({ has: () => true }) },
     reactions: { cache: { values: () => [star].values(), find: (fn) => [star].find(fn) } },
     guild: { channels: { cache: { get: (id) => (id === STARBOARD_CHANNEL_ID ? board : undefined) } } },
   };

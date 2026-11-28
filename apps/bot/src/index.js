@@ -10,7 +10,7 @@ require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
 const routes = require("./api/index.js");
-const { loadDstOffset, saveDstState, JOB_DEFINITIONS, computeNextRun, startAllJobs } = require("./scheduling/registry.js");
+const { SCHEDULE_TZ, JOB_DEFINITIONS, computeNextRun, startAllJobs } = require("./scheduling/registry.js");
 const { setBirthdays, setAnniversaries } = require("./scheduling/jobs.js");
 const { stopLatencyMonitor } = require("./scheduling/latencyMonitor.js");
 const { loadCommands } = require("./lib/loadCommands.js");
@@ -98,24 +98,16 @@ const client = new Client({
 app.set("client", client);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-// DST state & cron registry (see scheduling/registry.js)
+// Cron registry (see scheduling/registry.js)
 
-let dstOffset = loadDstOffset();
-
-// Keeps references to running CronJob instances so they can be stopped on DST toggle.
+// Keeps references to running CronJob instances so shutdown can stop them.
 const activeJobs = {};
 
-// Expose the cron registry so route handlers can read state and trigger DST toggles
-// via req.app.get("cronRegistry").
+// Expose the cron registry so route handlers can read it via req.app.get("cronRegistry").
 app.set("cronRegistry", {
-  getDstOffset: () => dstOffset,
-  setDstOffset: (newOffset) => {
-    dstOffset = newOffset;
-    saveDstState(newOffset);
-    startAllJobs(client, activeJobs, newOffset);
-  },
+  timeZone: SCHEDULE_TZ,
   getDefinitions: () => JOB_DEFINITIONS,
-  computeNextRun: (def) => computeNextRun(def, dstOffset),
+  computeNextRun,
 });
 
 // Grab all of the slash command files
@@ -157,7 +149,7 @@ async function start() {
   }
   console.log("Connected to MongoDB");
 
-  startAllJobs(client, activeJobs, dstOffset);
+  startAllJobs(client, activeJobs);
   otherJobs.push(setBirthdays(client), setAnniversaries(client));
 
   // Log in to Discord with the bot's token

@@ -84,6 +84,24 @@ const rerun = new Map();
 
 // ⎯⎯ What can be starred ⎯⎯ //
 
+// Discord's channel type number for a private thread. Kept as a number so domain/ needs nothing more
+// from discord.js.
+const PRIVATE_THREAD = 12;
+
+// The board is public, so only messages everyone could already read reach it (decision 15): the
+// @everyone role has View Channel there. A thread takes its parent's answer; a private thread never
+// counts, since only the people in it can read it.
+function isPublicChannel(channel) {
+  if (!channel) return false;
+  if (channel.isThread?.()) {
+    if (channel.type === PRIVATE_THREAD) return false;
+    return isPublicChannel(channel.parent);
+  }
+  const everyone = channel.guild?.roles?.everyone;
+  if (!everyone) return false;
+  return Boolean(channel.permissionsFor?.(everyone)?.has("ViewChannel"));
+}
+
 // The board is a record of what the guild reacted to at the time, so stars close after a month.
 // Without a window, anyone can trawl a year of history and vote up their own favourites long after
 // the moment passed, which is a different thing from the channel reacting to something.
@@ -235,6 +253,9 @@ async function syncStarboard(message, { reason = "reaction", allowRemoval = true
 
     // Never posted and still short of the bar: nothing to do.
     if (!existing && count < THRESHOLD) return;
+    // Never posted and from a channel not everyone can see: it stays where it was said. A post that is
+    // already on the board from such a channel is kept and still follows its stars and edits.
+    if (!existing && !isPublicChannel(message.channel)) return;
 
     if (existing) {
       if (count < UNPOST_BELOW) {
@@ -254,7 +275,7 @@ async function syncStarboard(message, { reason = "reaction", allowRemoval = true
         // Someone deleted the starboard post by hand. Forget it rather than editing a ghost forever,
         // and let it be posted fresh if it is still above the bar.
         await starboardSchema.findByIdAndDelete(message.id);
-        if (count >= THRESHOLD) await syncStarboardFresh(message, board, starrers, reason);
+        if (count >= THRESHOLD && isPublicChannel(message.channel)) await syncStarboardFresh(message, board, starrers, reason);
         return;
       }
       await post.edit({ content: header(count, message.channelId), embeds: [buildEmbed(message, existing)] });
@@ -307,14 +328,22 @@ async function syncStarboardFresh(message, board, starrers, reason) {
   console.log(`Starboard: posted ${message.id} with ${count} stars (${reason})`);
 }
 
-// An edit to a message that is already on the board. The post is refreshed so the board is not
-// showing text that no longer exists, and the change is recorded so the embed can admit to it.
+// An edit to a message that is already on the board. The post and the stored copy (what /starboard
+// random shows) are both refreshed, so neither keeps text the author took out (decision 15), and the
+// change is recorded so the embed can admit to it.
 async function trackEdit(message) {
   const entry = await starboardSchema.findById(message.id).lean().catch(() => null);
   if (!entry) return;
-  if ((message.content ?? "") === (entry.content ?? "")) return; // an embed loading is not an edit
+  const now = snapshot(message);
+  const sameText = now.content === (entry.content ?? "");
+  // Discord re-signs attachment links on every fetch, so the query string is left out of the compare.
+  const files = (list) => (list ?? []).map((a) => String(a.url).split("?")[0]).join("\n");
+  const sameFiles = files(now.attachments) === files(entry.attachments);
+  if (sameText && sameFiles) return; // an embed loading is not an edit
 
-  await starboardSchema.findByIdAndUpdate(message.id, { $set: { editedAt: new Date(), updatedAt: new Date() } });
+  await starboardSchema.findByIdAndUpdate(message.id, {
+    $set: { ...now, recoveredFromPost: false, editedAt: new Date(), updatedAt: new Date() },
+  });
   const board = message.guild?.channels?.cache?.get(STARBOARD_CHANNEL_ID);
   const post = await board?.messages?.fetch(entry.starboardId).catch(() => null);
   if (!post) return;
@@ -414,6 +443,7 @@ module.exports = {
   originalIdOf,
   starRejection,
   rejectStar,
+  isPublicChannel,
   messageUrl,
   STARBOARD_CHANNEL_ID,
   STAR_EMOJI,

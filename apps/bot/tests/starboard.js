@@ -64,6 +64,8 @@ function stubMessage(reactors, { id = TEST_MESSAGE, content = "a starred message
     author: { id: AUTHOR, username: "starred", displayName: "Starred", displayAvatarURL: () => "https://example.invalid/a.png" },
     member: { displayName: "Starred" },
     attachments: new Map(),
+    // A channel everyone can see, so the message is allowed onto the board.
+    channel: { isThread: () => false, guild: { roles: { everyone: {} } }, permissionsFor: () => ({ has: () => true }) },
     reactions: { cache: collection([star]) },
     guild: { channels: { cache: { get: (cid) => (cid === STARBOARD_CHANNEL_ID ? board : undefined) } } },
   };

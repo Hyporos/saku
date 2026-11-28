@@ -19,6 +19,9 @@ dayjs.extend(timezone);
  * the last day of your own month, because by that next midnight the month has rolled over and the
  * query no longer matches, so it waits for next year.
  *
+ * A member is wished at most once a year (decision 22): someone already announced this year who moves
+ * to a month still ahead waits for that month next year.
+ *
  * @param {number} month - 1-12, the month that was just saved.
  * @param {boolean} alreadyWished - true if this person has already been announced this year.
  * @param {Object} [now] - Pacific-zone dayjs for "now"; injectable so the month boundary is testable.
@@ -27,8 +30,12 @@ dayjs.extend(timezone);
 function announcementTiming(month, alreadyWished, now = dayjs().tz(BIRTHDAY_TZ)) {
   const name = MONTHS[month - 1];
 
-  if (month !== now.month() + 1) return `Saku will wish you on the 1st of **${name}**, along with everyone else born that month.`;
-  if (alreadyWished) return `**${name}** has already been wished this year, so Saku will get you next time around.`;
+  const current = now.month() + 1;
+  if (alreadyWished && month === current) return `**${name}** has already been wished this year, so Saku will get you next time around.`;
+  if (alreadyWished && month > current) {
+    return `You've already been wished this year, so Saku will wish you on the 1st of **${name}** next year.`;
+  }
+  if (month !== current) return `Saku will wish you on the 1st of **${name}**, along with everyone else born that month.`;
 
   const next = now.add(1, "day").startOf("day");
   if (next.month() + 1 !== month) {
@@ -68,30 +75,25 @@ module.exports = {
       if (!existing?.birthdayMonth) {
         return interaction.reply({ content: "You don't have a birthday saved.", flags: MessageFlags.Ephemeral });
       }
-      await userSchema.updateOne(
-        { _id: interaction.user.id },
-        { $unset: { birthdayMonth: "", birthdayAnnouncedYear: "" } }
-      );
+      // The announced year stays, so clearing and setting it again can't bring a second announcement.
+      await userSchema.updateOne({ _id: interaction.user.id }, { $unset: { birthdayMonth: "" } });
       return interaction.reply({ content: "Your birthday has been removed.", flags: MessageFlags.Ephemeral });
     }
 
     const month = interaction.options.getInteger("month");
     const name = MONTHS[month - 1];
 
-    // Changing to a different month clears the announced marker, so someone who fixes a wrong month
-    // can still be included this year. Re-picking the same month leaves it alone, so it can't be
-    // used to trigger a second announcement.
-    const existing = await userSchema.findById(interaction.user.id, "birthdayMonth birthdayAnnouncedYear").lean();
-    const moved = existing?.birthdayMonth !== month;
+    // The announced marker is never touched here, whatever month was there before: moving to another
+    // month and back used to clear it and bring a second announcement (decision 22).
+    const existing = await userSchema.findById(interaction.user.id, "birthdayAnnouncedYear").lean();
 
     await userSchema.findOneAndUpdate(
       { _id: interaction.user.id },
-      { _id: interaction.user.id, birthdayMonth: month, ...(moved ? { birthdayAnnouncedYear: null } : {}) },
+      { $set: { birthdayMonth: month } },
       { upsert: true }
     );
 
-    // Only counts as already wished if the marker survived, which it doesn't when the month changed.
-    const alreadyWished = !moved && existing?.birthdayAnnouncedYear === dayjs().tz(BIRTHDAY_TZ).year();
+    const alreadyWished = existing?.birthdayAnnouncedYear === dayjs().tz(BIRTHDAY_TZ).year();
 
     await interaction.reply({
       content: `Your birthday is set to **${name}**. ${announcementTiming(month, alreadyWished)}`,

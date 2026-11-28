@@ -14,7 +14,7 @@ Last updated: 2026-11-28
 | `saku_chats` | Discord id, recent chat turns as text, a summary and facts Saku learned | 30 days after the last chat |
 | `saku_usage` | Chat spend per day (requests and tokens) | 30 days |
 | `actionLog` | Admin actions with the bee's Discord id; an unlinked character's snapshot, so `/character restore` can put it back | 90 days |
-| `starboard` | A starred message's text, attachment links, author id and name | Until deleted; removed when the original message is deleted |
+| `starboard` | A starred message's text, attachment links, author id and name, only from channels everyone in the server can see (posts made before that rule stay); the text and links are replaced when the original is edited | Until deleted; removed when the original message is deleted |
 | `event` | Discord id, mob count for the guild event | Until deleted by hand |
 | `saku_character_meta` | Character name, class and level from Nexon's public rankings | Until deleted by hand |
 | `exceptions` | Character names and how the screenshot reader misreads them | Until deleted by hand |
@@ -39,7 +39,7 @@ The webapp keeps a login session for bees: Discord id, username, avatar link and
 
 ## What members can do today
 
-Clear their birthday with `/birthday clear`. There is no command to see or delete their stored data, and no privacy notice anywhere.
+Clear their birthday with `/birthday clear`. That removes the month; the year it was last announced stays, so clearing and saving it again never brings a second announcement in the same year. There is no command to see or delete their stored data, and no privacy notice anywhere.
 
 ## Discord's privileged intents
 

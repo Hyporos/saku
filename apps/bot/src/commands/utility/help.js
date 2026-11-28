@@ -151,13 +151,6 @@ const COMMANDS = [
     params: "`[weeks]` - How many recent weeks to include (optional; defaults to all time)",
   },
   {
-    name: "guildprofile",
-    cat: "Culvert",
-    bee: true,
-    desc: "Show the guild's culvert profile card: weekly score, weekly rank, participation and the nearby guild standings. The figures on it are fixed placeholders, not live guild data.",
-    params: "None",
-  },
-  {
     name: "weekly",
     cat: "Culvert",
     bee: true,
@@ -207,7 +200,7 @@ const COMMANDS = [
   {
     name: "starboard top",
     cat: "Fun",
-    desc: "The interactive starboard leaderboard. A message reaches the starboard once 10 people react to it with the star emote (your own star on your own message never counts). Switch between All Time, This Year and This Month, and page through the rest. Ranked by the most stars a post ever held, so an old favourite doesn't slide down the board when people leave the server.",
+    desc: "The interactive starboard leaderboard. A message reaches the starboard once 10 people react to it with the star emote (your own star on your own message never counts), and only from channels everyone in the server can see; a thread counts as public when its channel is, a private thread never does. When the original is edited, its starboard post is refreshed to match. Switch between All Time, This Year and This Month, and page through the rest. Ranked by the most stars a post ever held, so an old favourite doesn't slide down the board when people leave the server.",
     params: "None",
   },
   {
@@ -219,7 +212,7 @@ const COMMANDS = [
   {
     name: "starboard random",
     cat: "Fun",
-    desc: "Pull a random post off the starboard, with the context around it: how many stars it got, where it ranks against everything else, when it made the board, and which channel it came from.",
+    desc: "Pull a random post off the starboard, with the context around it: how many stars it got, when it made the board, and a link to the original. It shows the post as it reads now, so an edit to the original shows here too, marked as edited.",
     params: "None",
   },
   {
@@ -243,13 +236,13 @@ const COMMANDS = [
   {
     name: "birthday set",
     cat: "Utility",
-    desc: "Save the month you were born in. Saku wishes everyone born that month together, in a single message posted at midnight Pacific on the 1st. Only the month is stored, never a date.",
+    desc: "Save the month you were born in. Saku wishes everyone born that month together, in a single message posted at midnight Pacific on the 1st. Only the month is stored, never a date. You are wished at most once a year: changing your month after you were wished this year waits for that month next year.",
     params: "`[month]` - Pick your birth month from the list",
   },
   {
     name: "birthday clear",
     cat: "Utility",
-    desc: "Remove your saved birthday so you are no longer included in the monthly announcement.",
+    desc: "Remove your saved birthday so you are no longer included in the monthly announcement. Saku still remembers whether you were wished this year, so saving it again does not bring a second wish.",
     params: "None",
   },
   { name: "ping", cat: "Utility", desc: "Check Saku's response time. It will display both the latency and API ping.", params: "None" },
@@ -257,8 +250,8 @@ const COMMANDS = [
     name: "say",
     cat: "Utility",
     bee: true,
-    desc: "Have Saku relay a message for you in the specified channel",
-    params: "`[message]` - The message you would like Saku to send\n`[channel]` - The text channel to send the message in",
+    desc: "Have Saku post a message for you in a text channel or thread. Saku only posts where you could post yourself (you must see the channel and be allowed to send messages there; in a thread, send in threads, and be in it if it is private); otherwise it tells you why and posts nothing. Members still get pinged; a role is pinged only if anyone may mention it, otherwise its name shows without a ping; @everyone and @here never ping. Every post is recorded in the action log.",
+    params: "`[message]` - The message you would like Saku to send\n`[channel]` - The text channel or thread to send it in",
   },
   {
     name: "reload",

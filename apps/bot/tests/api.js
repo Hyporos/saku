@@ -22,7 +22,6 @@ const EXPECTED = [
   "POST /admin/action-log",
   "DELETE /admin/action-log",
   "GET /admin/scheduled-tasks",
-  "PATCH /admin/scheduled-tasks/dst",
   "GET /admin/users",
   "PATCH /admin/users/:id",
   "DELETE /admin/users/:id",
