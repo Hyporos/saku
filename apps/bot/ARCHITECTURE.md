@@ -149,7 +149,7 @@ real HTTP with a fake guild.
 | `context.js` | The channel log, images, server context, @mention resolution, display-name cleaning |
 | `guards.js` | The number and name fabrication guards and the reply trims (`tests/guardUnit.js` drives them) |
 | `memory.js` | Per-person history: load, atomic save, the summary fold, carried facts. Private turns (private `/chat`, or any turn a bee-only tool answered) are stored marked, fold into their own summary and keep their own facts; a public turn loads none of them (`tests/chatRequest.js`, `tests/chatMemory.js`) |
-| `recall.js` | What each public reply was built from, for the ❓ and 💳 reactions |
+| `recall.js` | What each public reply was built from, for the ❓ and 💳 reactions. `events/messageReactionAdd.js` answers those for guild members only, once per message and kind, under the chat cooldown, and stays silent when there is no record (`tests/chatReactions.js`) |
 | `model.js` | The model chain, effort, the client, refusal fallback, response helpers, `withModelChain` |
 | `usage.js` | Daily cost ledger: prices, per-model rows, what the day has spent |
 | `gemini.js` | Out-of-credits fallback: takes the Claude request body, answers in Claude's shape |
