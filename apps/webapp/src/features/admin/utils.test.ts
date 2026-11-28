@@ -11,6 +11,7 @@ import {
   toggleSel,
   toggleSort,
   toolSectionForPath,
+  zoneLabel,
 } from "./utils";
 import type { UserDoc } from "./types";
 
@@ -116,5 +117,18 @@ describe("selection and sort", () => {
     toggleAll(["a", "b"], new Set(["a", "b"]), setter);
     toggleAll([], new Set(), setter);
     expect(setter.mock.calls.map((c) => [...c[0]])).toEqual([["a", "b"], [], []]);
+  });
+});
+
+describe("zoneLabel", () => {
+  test("names the city of the bot's zone", () => {
+    expect(zoneLabel("America/Toronto")).toBe("Toronto time");
+    expect(zoneLabel("America/New_York")).toBe("New York time");
+    expect(zoneLabel("America/Argentina/Buenos_Aires")).toBe("Buenos Aires time");
+  });
+
+  test("UTC stays UTC", () => {
+    expect(zoneLabel("UTC")).toBe("UTC");
+    expect(zoneLabel("Etc/UTC")).toBe("UTC");
   });
 });

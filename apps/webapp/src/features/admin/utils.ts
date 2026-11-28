@@ -113,3 +113,12 @@ export const toggleSel = (set: Set<string>, key: string, setter: (s: Set<string>
 export const toggleAll = (keys: string[], set: Set<string>, setter: (s: Set<string>) => void) => {
   setter(keys.every((k) => set.has(k)) && keys.length > 0 ? new Set() : new Set(keys));
 };
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+/** An IANA zone in words, for "Times are …": "America/Toronto" is "Toronto time", "UTC" stays "UTC". */
+export const zoneLabel = (timeZone: string): string => {
+  if (/^(Etc\/)?(UTC|GMT)$/i.test(timeZone)) return "UTC";
+  const city = timeZone.split("/").pop()?.replace(/_/g, " ").trim();
+  return city ? `${city} time` : timeZone;
+};

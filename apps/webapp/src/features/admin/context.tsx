@@ -24,6 +24,7 @@ import { useDetailState } from "./hooks/useDetailState";
 import { useModals } from "./hooks/useModals";
 import { useActionLog } from "./hooks/useActionLog";
 import { useScheduledTasks } from "./hooks/useScheduledTasks";
+import { useArchivedCharacters } from "./hooks/useArchivedCharacters";
 import { useRouteSync, type BackTrailEntry } from "./hooks/useRouteSync";
 import { useAdminMutations } from "./hooks/useAdminMutations";
 import { AdminDataContext, type AdminDataValue } from "./dataContext";
@@ -49,6 +50,8 @@ import type {
   ToolSection,
   ActionLogEntry,
   ScheduledTask,
+  ArchivedCharacter,
+  ArchivedRow,
 } from "./types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -103,6 +106,21 @@ interface AdminContextValue {
   charPageCount: number;
   selChars: Set<string>;
   setSelChars: SetState<Set<string>>;
+
+  // Characters tab, Archived view (shares charSearch)
+  archivedCharacters: ArchivedCharacter[];
+  archivedLoading: boolean;
+  archivedError: boolean;
+  refreshArchived: () => Promise<void>;
+  retryArchived: () => Promise<void>;
+  archPage: number;
+  setArchPage: SetState<number>;
+  archSort: SortState | null;
+  setArchSort: SetState<SortState | null>;
+  filteredArchived: ArchivedRow[];
+  pagedArchived: ArchivedRow[];
+  archPageCount: number;
+  restoreCharacter: (row: ArchivedRow) => void;
 
   // Scores tab
   scoreSearch: string;
@@ -272,12 +290,11 @@ interface AdminContextValue {
 
   // Scheduled tasks
   scheduledTasks: ScheduledTask[];
-  scheduledTasksDstOffset: 0 | 1;
+  /** The IANA zone the bot's schedule times are in, or null before the first load */
+  scheduledTasksTimeZone: string | null;
   scheduledTasksLoading: boolean;
   scheduledTasksError: boolean;
-  scheduledTasksToggling: boolean;
   refreshScheduledTasks: () => Promise<void>;
-  toggleScheduledTasksDst: () => Promise<void>;
 }
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -315,7 +332,9 @@ const toolItems: Array<{ id: ToolSection; label: string; icon: React.ElementType
 export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const fetched = useDataFetching();
   const { userData, usersLoading, refreshUsers, refreshExceptions, liveUsers, liveCharacters, liveScores, exceptionsData } = fetched;
-  const tabs = useTabState({ liveUsers, liveCharacters, liveScores, exceptionsData });
+  const archived = useArchivedCharacters();
+  const { archivedCharacters, refreshArchived } = archived;
+  const tabs = useTabState({ liveUsers, liveCharacters, liveScores, exceptionsData, archivedCharacters });
   const detail = useDetailState({ userData });
   const modals = useModals();
   const { actionLog, actionLogError, clearActionLog, refreshActionLog } = useActionLog();
@@ -323,7 +342,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const { refreshScheduledTasks } = scheduled;
   const route = useRouteSync({ userData, usersLoading, refreshActionLog, tabs, detail, setDrawer: modals.setDrawer });
   const { activeSection, activeToolSection, openCharDetail } = route;
-  const mutations = useAdminMutations({ fetched, tabs, detail, modals, buildCharPath: route.buildCharPath });
+  const mutations = useAdminMutations({ fetched, tabs, detail, modals, buildCharPath: route.buildCharPath, refreshArchived });
 
   // Load data when active section changes
   useEffect(() => {
@@ -338,7 +357,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     refreshUsers(false);
     refreshExceptions(false);
     refreshScheduledTasks();
-  }, [refreshUsers, refreshExceptions, refreshScheduledTasks]);
+    refreshArchived();
+  }, [refreshUsers, refreshExceptions, refreshScheduledTasks, refreshArchived]);
 
   const refreshAllData = useCallback(async () => {
     await Promise.all([
@@ -346,8 +366,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       refreshExceptions(),
       refreshActionLog(),
       refreshScheduledTasks(),
+      refreshArchived(),
     ]);
-  }, [refreshUsers, refreshExceptions, refreshActionLog, refreshScheduledTasks]);
+  }, [refreshUsers, refreshExceptions, refreshActionLog, refreshScheduledTasks, refreshArchived]);
 
   const value: AdminContextValue = {
     ...fetched,
@@ -357,6 +378,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     ...route,
     ...mutations,
     ...scheduled,
+    ...archived,
     refreshActionLog, refreshAllData,
     toggleSel, toggleAll, toggleSort,
     navItems, monitoringItems, toolItems,

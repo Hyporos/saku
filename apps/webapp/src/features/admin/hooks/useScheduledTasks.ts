@@ -3,28 +3,25 @@ import axios from "axios";
 import { BOT_API } from "../constants";
 import { useNotifications } from "../../../context/notifications";
 import { isSessionExpired } from "../../../context/auth";
-import { useNotifyError } from "./useNotifyError";
 import type { ScheduledTask } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export function useScheduledTasks() {
   const { notify } = useNotifications();
-  const notifyError = useNotifyError();
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
-  const [scheduledTasksDstOffset, setScheduledTasksDstOffset] = useState<0 | 1>(0);
+  const [scheduledTasksTimeZone, setScheduledTasksTimeZone] = useState<string | null>(null);
   const [scheduledTasksLoading, setScheduledTasksLoading] = useState(true);
   const [scheduledTasksError, setScheduledTasksError] = useState(false);
-  const [scheduledTasksToggling, setScheduledTasksToggling] = useState(false);
 
   const refreshScheduledTasks = useCallback(async () => {
     setScheduledTasksLoading(true);
     try {
-      const { data } = await axios.get<{ dstOffset: 0 | 1; tasks: ScheduledTask[] }>(
+      const { data } = await axios.get<{ timeZone?: string; tasks: ScheduledTask[] }>(
         `${BOT_API}/bot/api/admin/scheduled-tasks`,
         { withCredentials: true }
       );
-      setScheduledTasksDstOffset(data.dstOffset);
+      setScheduledTasksTimeZone(data.timeZone || null);
       setScheduledTasks(data.tasks);
       setScheduledTasksError(false);
     } catch (e) {
@@ -35,31 +32,7 @@ export function useScheduledTasks() {
     }
   }, [notify]);
 
-  const toggleScheduledTasksDst = useCallback(async () => {
-    const newOffset: 0 | 1 = scheduledTasksDstOffset === 0 ? 1 : 0;
-    setScheduledTasksToggling(true);
-    try {
-      await axios.patch(
-        `${BOT_API}/bot/api/admin/scheduled-tasks/dst`,
-        { dstOffset: newOffset },
-        { withCredentials: true }
-      );
-      await refreshScheduledTasks();
-      notify(
-        "success",
-        newOffset === 1
-          ? "Switched to Daylight Saving Time (EDT, UTC-4)"
-          : "Switched to Standard Time (EST, UTC-5)"
-      );
-    } catch (e) {
-      notifyError(e, "Failed to update DST setting");
-    } finally {
-      setScheduledTasksToggling(false);
-    }
-  }, [scheduledTasksDstOffset, refreshScheduledTasks, notify, notifyError]);
-
   return {
-    scheduledTasks, scheduledTasksDstOffset, scheduledTasksLoading, scheduledTasksError, scheduledTasksToggling,
-    refreshScheduledTasks, toggleScheduledTasksDst,
+    scheduledTasks, scheduledTasksTimeZone, scheduledTasksLoading, scheduledTasksError, refreshScheduledTasks,
   };
 }

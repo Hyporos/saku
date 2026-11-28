@@ -201,6 +201,7 @@ export function useRouteSync({ userData, usersLoading, refreshActionLog, tabs, d
     tabs.setUserPage(1); tabs.setCharPage(1); tabs.setScorePage(1); tabs.setExcPage(1);
     tabs.setUserSort({ field: "username", dir: "asc" });
     tabs.setCharSort({ field: "memberSince", dir: "desc" });
+    tabs.setArchPage(1); tabs.setArchSort({ field: "daysLeft", dir: "asc" });
     tabs.setScoreSort({ field: "date", dir: "desc" });
     // defaults: exceptions should start sorted by character descending
     tabs.setExcSort(id === "exceptions" ? { field: "name", dir: "desc" } : null);

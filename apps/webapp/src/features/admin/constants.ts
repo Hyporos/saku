@@ -9,8 +9,11 @@ export const BOT_API = apiBase;
 export const PAGE_SIZE = 10;
 export const SCORE_DETAIL_PAGE_SIZE = 10;
 
+// How long an unlinked character stays restorable: ARCHIVE_WINDOW_DAYS in the bot's api/shared.js
+export const ARCHIVE_DAYS = 90;
+
 // Fields that hold date strings which must be compared by value, not lexicographically
-export const DATE_SORT_FIELDS = new Set(["memberSince", "joinedAt"]);
+export const DATE_SORT_FIELDS = new Set(["memberSince", "joinedAt", "unlinkedAt"]);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
