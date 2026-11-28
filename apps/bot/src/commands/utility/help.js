@@ -151,6 +151,13 @@ const COMMANDS = [
     params: "`[weeks]` - How many recent weeks to include (optional; defaults to all time)",
   },
   {
+    name: "guildprofile",
+    cat: "Culvert",
+    bee: true,
+    desc: "Show the guild's culvert profile card: weekly score, weekly rank, participation and the nearby guild standings. The figures on it are fixed placeholders, not live guild data.",
+    params: "None",
+  },
+  {
     name: "weekly",
     cat: "Culvert",
     bee: true,
@@ -172,6 +179,31 @@ const COMMANDS = [
     params: "`[max]` - Roll 1 to this number instead of 100 (optional; defaults to 100)",
   },
   { name: "dannis", cat: "Fun", desc: "Praise the lord", params: "None" },
+  {
+    name: "event add",
+    cat: "Fun",
+    desc: "Log mobs you've hunted for the current Saku event; each add is added to your running total. Only works in the event channels. Bees can add to someone else's total with `user`.",
+    params: "`[count]` - How many mobs to add (1 or more)\n`[user]` - Bees only: add to someone else's total (optional)",
+  },
+  {
+    name: "event subtract",
+    cat: "Fun",
+    bee: true,
+    desc: "Take mobs off a member's event total, to fix a mistaken add. A total never goes below zero. Only works in the event channels.",
+    params: "`[count]` - How many mobs to take off (1 or more)\n`[user]` - Whose total to change",
+  },
+  {
+    name: "event mobcount",
+    cat: "Fun",
+    desc: "See how many mobs you, or someone else, have logged this event. Only works in the event channels.",
+    params: "`[user]` - Whose count to view (optional; defaults to you)",
+  },
+  {
+    name: "event leaderboard",
+    cat: "Fun",
+    desc: "The event leaderboard, ranked by mobs logged, ten to a page. Only works in the event channels.",
+    params: "None",
+  },
   {
     name: "starboard top",
     cat: "Fun",
@@ -330,6 +362,7 @@ function render(state, owner, disabled = false) {
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 module.exports = {
+  COMMANDS,
   data: new SlashCommandBuilder().setName("help").setDescription("Display a list of all commands"),
 
   async execute(interaction) {

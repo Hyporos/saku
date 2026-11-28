@@ -93,6 +93,30 @@ check("...even for the owner", !allowed(commands.get("scan"), { dm: true, owner:
 check("a culvert command in a DM is refused", !allowed(commands.get("gpq"), { dm: true }));
 check("a public command still runs in a DM", allowed(commands.get("roll"), { dm: true }));
 
+// ⎯⎯ /help lists every command, with the tier the gate enforces ⎯⎯ //
+// Nothing fails when help.js drifts, so this is the only thing that notices.
+const { COMMANDS: HELP } = require("../src/commands/utility/help.js");
+const helpByName = new Map(HELP.map((entry) => [entry.name, entry]));
+const helpTier = (entry) => (entry.owner ? "owner" : entry.bee ? "bee" : "public");
+const known = new Set();
+const failuresBeforeHelp = failures;
+for (const [name, command] of commands) {
+  known.add(name);
+  const subs = (command.data.toJSON().options ?? []).filter((o) => o.type === 1).map((o) => o.name);
+  for (const sub of subs) known.add(`${name} ${sub}`);
+  // A command documented as one entry (like /weekly) covers its subcommands; otherwise each needs its own.
+  const keys = helpByName.has(name) ? [[name, null]] : subs.length ? subs.map((sub) => [`${name} ${sub}`, sub]) : [[name, null]];
+  for (const [key, sub] of keys) {
+    const entry = helpByName.get(key);
+    if (!entry) check(`/${key} has a /help entry`, false, "missing");
+    else if (helpTier(entry) !== tierOf(command, sub)) check(`/${key} help flag matches its tier`, false, `help=${helpTier(entry)} tier=${tierOf(command, sub)}`);
+  }
+}
+for (const entry of HELP) {
+  if (!known.has(entry.name)) check(`/help entry /${entry.name} is a real command`, false, "no such command");
+}
+check("/help covers every command with the right tier", failures === failuresBeforeHelp);
+
 // ⎯⎯ A failing command still answers ⎯⎯ //
 const runThrowing = async ({ deferred }) => {
   const calls = [];
