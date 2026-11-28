@@ -1,17 +1,11 @@
-const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType } = require("discord.js");
+const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const exceptionSchema = require("../../schemas/exceptionSchema.js");
-const actionLogSchema = require("../../schemas/actionLogSchema.js");
 const { getResetDates } = require("../../domain/culvert/utils.js");
-const {
-  resolveScan,
-  parseScanEntries,
-  displayScannedName,
-  saveScanScores,
-  saveLearned,
-  undoMainMappings,
-} = require("../../domain/culvert/scanMatch.js");
-const { readImage, fetchAttachment, CULVERT_SCAN_PROMPT } = require("../../features/scan/ocr.js");
+const { resolveScan, parseScanEntries, displayScannedName, saveLearned, undoMainMappings } = require("../../domain/culvert/scanMatch.js");
+const { setWeekScores } = require("../../domain/culvert/scores.js");
+const { readImage, fetchAttachment, attachmentProblem, CULVERT_SCAN_PROMPT } = require("../../features/scan/ocr.js");
+const { logAction } = require("../../lib/actionLog.js");
 const { isBee } = require("../../config/ids.js");
 const { clearScanCache } = require("../../api/scanCache.js");
 require("dotenv").config();
@@ -20,11 +14,6 @@ require("dotenv").config();
 
 // An interaction token lasts 15 minutes, so the undo button can't outlive it.
 const UNDO_WINDOW_MS = 14 * 60 * 1000;
-
-const logAction = (fields) =>
-  actionLogSchema
-    .create({ ...fields, timestamp: new Date() })
-    .catch((error) => console.error("Error - Could not record the action:", error?.message ?? error));
 
 const shown = (raw) => `\`${displayScannedName(raw)}\``;
 const number = (value) => (Number.isNaN(value) ? "NaN" : Number(value).toLocaleString());
@@ -119,6 +108,9 @@ module.exports = {
     const imageOption = interaction.options.getAttachment("attach");
     const weekOption = interaction.options.getString("week");
 
+    const problem = attachmentProblem(imageOption);
+    if (problem) return interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
+
     await interaction.deferReply();
     await interaction.editReply("Preparing to analyze image...");
 
@@ -156,11 +148,11 @@ module.exports = {
     const { scores: rows } = parseScanEntries(lines);
     const result = resolveScan({ rows, roster, mappings, week: selectedWeek });
 
-    await saveScanScores(result.saves, selectedWeek);
+    await setWeekScores(result.saves, selectedWeek);
     const learned = await saveLearned(result.learned, (entry) =>
       logAction({ ...entry, actorId: String(interaction.user.id) })
     );
-    if (learned.length > 0) clearScanCache(); // the webapp scanner caches mappings too
+    clearScanCache(); // the webapp scanner caches the roster, scores and mappings too
 
     await updateProgress(100, "Submitting scores...");
 
