@@ -15,6 +15,12 @@
     "test-api": "pnpm --filter bot test-api",
     "test-chat-modules": "pnpm --filter bot test-chat-modules",
     "test-scan-match": "pnpm --filter bot test-scan-match",
-    "test-symbols": "pnpm --filter bot test-symbols"
+    "test-symbols": "pnpm --filter bot test-symbols",
+    "test": "pnpm --filter bot test",
+    "webapp:lint": "pnpm --filter saku-webapp lint",
+    "webapp:build": "pnpm --filter saku-webapp build",
+    "webapp:test": "pnpm --filter saku-webapp test",
+    "docs:check": "node scripts/docs-check.mjs",
+    "check": "pnpm test && pnpm webapp:lint && pnpm webapp:build && pnpm webapp:test && pnpm docs:check"
   }
 }

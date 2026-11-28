@@ -1,0 +1,2 @@
+/* the project's components, in em inside .app */
+.list .row+.row{border-top:1px solid var(--ln)}

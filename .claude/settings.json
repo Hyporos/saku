@@ -1,36 +1,80 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-sonnet-5-5"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "allow": [
-      "Bash(node --check apps/bot/src/commands/culvert/weekly.js)",
-      "Bash(node --check apps/bot/src/commands/utility/help.js)",
-      "Bash(node -e ' *)",
-      "Bash(node -e 'console.log\\(\"axios version:\", require\\(\"axios/package.json\"\\).version\\)')",
-      "Bash(curl -sL \"https://quickchart.io/chart/render/zf-56708057-ab74-4a5d-9224-f465745aa00e\" -o spread_test.png)",
-      "Bash(curl -sL \"https://quickchart.io/chart/render/zf-b57cc4b3-e51a-405f-96e9-a3a7ccfef21d\" -o line_test.png)",
-      "Bash(node -e 'const p=require\\(\"./package.json\"\\); console.log\\(JSON.stringify\\({...p.dependencies},null,2\\)\\)')",
-      "Bash(node -e 'try{console.log\\(require\\(\"discord.js/package.json\"\\).version\\)}catch\\(e\\){console.log\\(\"discord.js not found\"\\)}')",
-      "Bash(curl -sL \"https://quickchart.io/chart/render/zf-c3a9b59c-fac3-4280-bb1b-0ec751a31846\" -o spread2.png)",
-      "Bash(curl -sL \"https://quickchart.io/chart/render/zf-9a0674d7-7df6-42e2-8b70-4a3f45c8a3ed\" -o line_fixed.png)",
-      "Bash(node -e 'const c = require\\(\"./src/commands/culvert/weekly.js\"\\); console.log\\(\"loaded OK — command:\", c.data.name, \"| subcommands:\", c.data.options.map\\(o=>o.name\\).join\\(\", \"\\)\\)')",
-      "Bash(curl -sL \"https://quickchart.io/chart/render/zf-61e884b8-4a07-4c49-8d86-5a2f5526c833\" -o spread_null.png)",
-      "Bash(curl -sL \"https://quickchart.io/chart/render/zf-92951e4e-7f7c-417e-8d84-8a736299f43f\" -o spread_compact.png)",
-      "Bash(curl -sL \"https://quickchart.io/chart/render/zf-b10ebc81-c109-4b5d-96f6-46b15c2114f8\" -o spread_nice.png)",
-      "Read(//tmp/**)",
-      "Bash(node -e \"const d=require\\('dayjs'\\); console.log\\('2025-12-10', d\\('2025-12-10'\\).day\\(\\)\\); console.log\\('2025-12-17', d\\('2025-12-17'\\).day\\(\\)\\);\")",
-      "Bash(node backfill-1210.js)",
-      "Bash(node inspect-zeros.js)",
-      "Bash(node backfill-1210.js --apply)",
-      "Bash(node -e \"require\\('./src/commands/culvert/graphColor.js'\\); console.log\\('graphColor.js OK — name:', require\\('./src/commands/culvert/graphColor.js'\\).data.name\\)\")",
-      "Bash(node -e \"const c=require\\('./src/commands/culvert/graphColor.js'\\); console.log\\('OK name:', c.data.name, '| options:', c.data.options.length\\)\")",
-      "Bash(node -e \"require\\('./src/commands/culvert/graphColor.js'\\); console.log\\('loads OK'\\)\")",
-      "Bash(node -e \"const c=require\\('./src/commands/culvert/graphColor.js'\\); console.log\\('loads OK:', c.data.name\\)\")",
-      "Bash(node -e \"require\\('./src/commands/culvert/graphColor.js'\\); console.log\\('graphColor OK'\\)\")",
-      "Bash(node -e \"const c=require\\('./src/commands/culvert/rankings.js'\\); console.log\\('rankings OK:', c.data.name, '| options:', c.data.options.length\\)\")",
-      "Bash(node -e \"require\\('./src/commands/culvert/rankings.js'\\); console.log\\('rankings OK'\\)\")",
-      "Bash(node -e \"const c=require\\('./src/commands/culvert/rankings.js'\\); console.log\\('rankings OK | slash options:', JSON.stringify\\(c.data.options.map\\(o=>o.name\\)\\)\\)\")",
-      "Bash(node -e \"require\\('./src/commands/culvert/rankings.js'\\); require\\('./src/commands/utility/help.js'\\); console.log\\('both load OK'\\)\")",
-      "Bash(node inspect-pewp.js)",
-      "Bash(node -e \"const r=require\\('./src/commands/culvert/rankings.js'\\); require\\('./src/commands/utility/help.js'\\); console.log\\('both load OK | rankings options:', r.data.options.length\\)\")"
+      "Bash(pnpm check)",
+      "Bash(pnpm test)",
+      "Bash(pnpm test-symbols)",
+      "Bash(pnpm test-permissions)",
+      "Bash(pnpm test-api)",
+      "Bash(pnpm test-scan-match)",
+      "Bash(pnpm test-chat-modules)",
+      "Bash(pnpm test-canvas)",
+      "Bash(pnpm webapp:lint)",
+      "Bash(pnpm webapp:build)",
+      "Bash(pnpm webapp:test)",
+      "Bash(pnpm docs:check)",
+      "Bash(node scripts/docs-check.mjs)",
+      "Bash(node .claude/hooks/guard.test.mjs)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch --show-current)",
+      "Bash(git fetch *)",
+      "Bash(gh pr view*)",
+      "Bash(gh pr list*)",
+      "PowerShell(pnpm check)",
+      "PowerShell(pnpm test)",
+      "PowerShell(pnpm test-symbols)",
+      "PowerShell(pnpm test-permissions)",
+      "PowerShell(pnpm test-api)",
+      "PowerShell(pnpm test-scan-match)",
+      "PowerShell(pnpm test-chat-modules)",
+      "PowerShell(pnpm test-canvas)",
+      "PowerShell(pnpm webapp:lint)",
+      "PowerShell(pnpm webapp:build)",
+      "PowerShell(pnpm webapp:test)",
+      "PowerShell(pnpm docs:check)",
+      "PowerShell(node scripts/docs-check.mjs)",
+      "PowerShell(node .claude/hooks/guard.test.mjs)",
+      "PowerShell(git status*)",
+      "PowerShell(git diff*)",
+      "PowerShell(git log*)",
+      "PowerShell(git show*)",
+      "PowerShell(git branch --show-current)",
+      "PowerShell(git fetch *)",
+      "PowerShell(gh pr view*)",
+      "PowerShell(gh pr list*)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.production)",
+      "Read(**/.env.development)",
+      "Read(**/.env.test)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

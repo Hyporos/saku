@@ -1,30 +1,19 @@
-# React + TypeScript + Vite
+# Saku webapp
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Last updated: 2026-11-28
 
-Currently, two official plugins are available:
+The admin panel for Saku's bees: users and characters, scores, OCR exceptions, the screenshot scanner, the action log and scheduled tasks. People sign in with Discord; the panel checks their roles in the Saku guild.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- How it is built and its rules: [docs/webapp.md](../../docs/webapp.md). The repo's rules: [AGENTS.md](../../AGENTS.md).
+- Env vars: `.env.example` next to this file (copy it to `.env`); what each is for: [docs/deploy.md](../../docs/deploy.md#environment-variables).
 
-## Expanding the ESLint configuration
+## Running it
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
-
-- Configure the top-level `parserOptions` property like this:
-
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-  },
-}
+```
+pnpm webapp            # from the repo root: Vite on 5173 and the auth server (src/server.js) on 8000
+pnpm webapp:lint       # ESLint, 0 warnings allowed
+pnpm webapp:build      # type check and production build
+pnpm webapp:test       # the panel's tests
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+Locally, sign-in goes through `http://localhost:8000/auth/login`, and the auth server forwards `/bot/*` to the bot (`LOCAL_BOT_API_URL`). On Vercel, `vercel.json` sends `/auth/*` and `/bot/*` to `api/index.js`, which serves the same server.

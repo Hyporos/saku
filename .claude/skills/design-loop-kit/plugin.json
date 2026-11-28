@@ -1,0 +1,18 @@
+{
+  "name": "design-loop",
+  "displayName": "Design loop",
+  "version": "0.2.0",
+  "description": "Pick pages for the owner's phone, built from a short page.json by one shared engine: live phone options, swipe on phones and side by side on desktop, picks saved to the hub, script checks that name motion glitches in words, name rounds, audits and one hub for every page.",
+  "author": {
+    "name": "Brian"
+  },
+  "license": "MIT",
+  "keywords": [
+    "design",
+    "mockups",
+    "pick-round",
+    "artifacts",
+    "motion",
+    "naming"
+  ]
+}

@@ -1,0 +1,85 @@
+# Bot conventions
+
+Last updated: 2026-11-28
+
+How a Saku command, its `/help` entry, a schema and a scheduled job are written. Paths are under `apps/bot/src/`. The layout and why it is that way: [ARCHITECTURE.md](../apps/bot/ARCHITECTURE.md).
+
+## Writing a command
+
+Every command file exports:
+
+```js
+module.exports = {
+  tier: "bee",                                   // optional: ARCHITECTURE.md, Command access tiers
+  data: new SlashCommandBuilder().setName(...).setDescription(...),
+  async execute(interaction) { ... },
+  async autocomplete(interaction) { ... },       // optional
+};
+```
+
+- Anything that hits the database, Nexon or a model calls `await interaction.deferReply()` first,
+  then `interaction.editReply()`. Instant answers use `interaction.reply()`.
+- Errors meant for the user start `Error - ` and are ephemeral where only the caller needs to see them.
+- Discord error `10062` (unknown interaction: the member dismissed it before the bot answered) is
+  swallowed; anything else is re-thrown.
+- Event handlers in `events/` export `{ name: Events.SomeEvent, async execute(...args) }` and are
+  loaded by `index.js` on their own.
+
+## `/help` matches every command
+
+Nothing fails when `/help` drifts: no error, no failing test, members just read the wrong thing. So
+**a change to a command is not finished until `/help` matches it.** Read `apps/bot/src/commands/utility/help.js` as
+part of the change, not after it.
+
+| Change | What `/help` needs |
+|---|---|
+| New command or subcommand | A new entry in `COMMANDS` |
+| Renamed command | The `name` field, in the spaced subcommand form (`"character rename"`) |
+| Added, removed or renamed an option | The `params` string (`"None"` when there are none) |
+| Behaviour changed | The `desc` string: the one most often missed |
+| Deleted command | Its entry removed |
+| Access tier changed | The `bee` / `owner` flag |
+
+- `desc` says what the command **does now**, including what the options don't show: confirmation
+  prompts, what is validated and rejected, what else is written or cleaned up, any time limit. If a
+  command quietly touches another collection, say so.
+- `COMMANDS` is the one source: the category dropdown, command dropdown, detail view and autocomplete
+  all come from it. Add one object, no switches or embed fields:
+
+  ```js
+  { name: "foo", cat: "Culvert", bee: true /* omit if public */, desc: "...", params: "`[arg]` - ..." }
+  ```
+- `cat` is one of `CATEGORIES` in `help.js`. The command dropdown is per category and a select menu
+  holds 25, so each category stays under 25 entries.
+- Public is the default; `bee: true` hides an entry from members, `owner: true` from everyone but the
+  owner. Bee entries show the bee emoji in the dropdown and "Bee only" in detail; owner entries the
+  `sakuCop` emoji and "Owner only". The owner gets "View as Member / Bee / Owner" buttons to preview
+  each tier.
+- Subcommands are their own entries with a spaced name (`"user level"`).
+- Bee and owner commands also start their `setDescription()` text with `[BEE]` / `[OWNER]`, on every
+  subcommand too (Discord doesn't show the parent's). Discord caps a description at 100 characters,
+  prefix included.
+
+## Schemas (`src/schemas/`)
+
+One Mongoose model per collection. `_id` is the member's Discord id (a `String`) where the collection
+is per member; sub-documents (`characters`, `scores`) set `_id: false`; schemas pass
+`{ versionKey: false }`; each file ends `module.exports = models[name] || model(name, schema)`.
+
+| Schema | Key fields |
+|---|---|
+| `weekSchema` | `week` (the Wednesday, ISO), `finalized`, `scores: [{ name, score }]`, `submitted`, `total` |
+| `culvertSchema` | `_id` (Discord id), `characters: [{ name, memberSince, graphColor, scores: [{ date, score }] }]` |
+| `exceptionSchema` | `name` (the right name), `exception` (what OCR misreads it as) |
+| `actionLogSchema` | `action`, `target`, `details`, `category`, `actorId`, `timestamp` (expires after 90 days) |
+
+What each collection holds about people and how long: [privacy.md](privacy.md).
+
+## Scheduled jobs (`src/scheduling/`)
+
+- Jobs are rows in the `JOB_DEFINITIONS` table in `scheduling/registry.js`, not created ad hoc.
+  Repeating times for one job come from a helper (`culvertReminder`), not written out per firing.
+- `createScheduledJob(client, channelId, cronExpression, messageFn)` in `scheduling/health.js` wraps
+  `CronJob`; cron expressions have five fields.
+- `baseHour` is the intended Eastern hour; the DST offset in `src/data/dst-state.json`, toggled from the
+  admin panel, shifts it. Whether to keep that file is an [open decision](decisions.md#open-decisions).

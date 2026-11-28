@@ -1,0 +1,43 @@
+{
+  "title": "Sheet motion",
+  "key": "dl-example-sheet-motion",
+  "file": "sheet-motion.html",
+  "eyebrow": "Motion · example round",
+  "h1": "Sheet motion",
+  "lede": ["How the sheet opens and how a button feels when pressed. <b>Pick one per question.</b> Each phone works: press its buttons, or play the moment under it."],
+  "font": "Inter",
+  "back": "index.html",
+  "slowFactor": 4,
+  "stillName": "Remove animations",
+  "stillHint": "the phone's setting",
+  "quick": 150,
+  "standard": 220,
+  "stillFade": 120,
+  "ease": [0.2, 0, 0, 1],
+  "buzzes": { "press": [8], "done": [12, 70, 12] },
+  "buzzLine": "Buttons give a short buzz on press. A browser's buzz is cruder than an app's, so treat it as a rough guide.",
+  "questions": [
+    {
+      "id": "q1", "title": "The sheet opening",
+      "lede": "Tap Open sheet, or play it. Close it with Close or a tap on the dimmed list.",
+      "play": [["open", "Open"], ["close", "Close"]],
+      "opts": [
+        { "id": "A", "name": "Fade", "idea": "The sheet fades in where it ends up.", "li": ["Fades in, 150ms.", "Nothing moves."] },
+        { "id": "B", "name": "Rise", "idea": "The sheet glides up from the bottom edge.", "li": ["Glides up, 220ms, slowing as it lands."] },
+        { "id": "C", "name": "Grow", "idea": "The sheet grows a little from the bottom as it fades in.", "li": ["From 94% to full size, 220ms."] }
+      ]
+    },
+    {
+      "id": "q2", "title": "Press look",
+      "lede": "Press and hold Open sheet in each phone.",
+      "opts": [
+        { "id": "A", "name": "Darken", "idea": "The button darkens while your finger is on it.", "li": ["Kept in still mode: it does not move."] },
+        { "id": "B", "name": "Press in", "idea": "The button sinks a little while your finger is on it.", "li": ["Scales to 97%, 150ms.", "Still mode: no sink, a darken instead."] }
+      ]
+    }
+  ],
+  "built": [
+    { "id": "T", "name": "Saved message", "li": ["Fades in at the bottom, stays two seconds, fades out."], "play": [["toast", "Show it"]] }
+  ],
+  "picked": {}
+}

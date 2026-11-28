@@ -32,3 +32,11 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code: agent worktrees and personal settings
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Visual Studio
+.vs/

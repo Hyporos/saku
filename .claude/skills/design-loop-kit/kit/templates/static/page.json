@@ -1,0 +1,19 @@
+{
+  "title": "Saved message words",
+  "key": "dl-example-saved-words",
+  "file": "saved-words.html",
+  "eyebrow": "Words · example round",
+  "lede": ["What the message says after a save. <b>Pick one.</b> No code: each phone is a small snippet in options/."],
+  "back": "index.html",
+  "questions": [
+    {
+      "id": "q1", "title": "The saved message",
+      "lede": "Shown for two seconds at the bottom of the list.",
+      "opts": [
+        { "id": "A", "name": "Plain", "idea": "Says what happened.", "file": "options/A.html" },
+        { "id": "B", "name": "With the name", "idea": "Says what was saved.", "file": "options/B.html" }
+      ]
+    }
+  ],
+  "picked": {}
+}

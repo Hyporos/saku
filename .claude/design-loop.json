@@ -1,0 +1,47 @@
+{
+  "project": "Saku",
+  "owner": "Brian",
+  "mode": "cloud",
+  "docs": {
+    "decisions": "docs/decisions.md",
+    "openDecisions": "Open decisions",
+    "designSystem": "docs/webapp.md#tailwind-theme",
+    "mistakes": "docs/mistakes.md",
+    "handoff": "docs/handoff.md",
+    "reminders": "docs/reminders.md#reminders"
+  },
+  "hub": {
+    "url": "",
+    "title": "Saku hub"
+  },
+  "masterIndex": {
+    "url": "https://claude.ai/artifact/1Uis7hSCXLLiVJCFv6UY3c",
+    "project": "Other"
+  },
+  "page": {
+    "font": "Karla",
+    "tokens": "design/page-lib/tokens.css",
+    "lib": "design/page-lib",
+    "icons": {
+      "set": "Font Awesome",
+      "stroke": null,
+      "package": "react-icons"
+    },
+    "phone": {
+      "width": 390,
+      "height": 844
+    },
+    "landscape": "never",
+    "phoneLayout": "swipe",
+    "checkWidths": [360, 390, 768, 1280],
+    "stillName": "Reduce motion",
+    "stillHint": "your device's setting",
+    "stillFadeMs": 150,
+    "slowFactor": 4,
+    "watchFactor": 10
+  },
+  "words": {
+    "noEmDash": true,
+    "replyLines": 8
+  }
+}
