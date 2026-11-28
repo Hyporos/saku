@@ -46,7 +46,7 @@ export const BatchPopup = ({ count, onDelete, onClear }: BatchPopupProps) => {
         variant="danger"
         onClick={onDelete}
         icon={<FaTrash size={11} style={{ marginBottom: "1px" }} />}
-        className="h-auto py-0 border-0 bg-transparent text-sm hover:bg-transparent"
+        className="hit-area h-auto py-0 border-0 bg-transparent text-sm hover:bg-transparent"
       >
         Delete Selected
       </Button>
@@ -54,7 +54,7 @@ export const BatchPopup = ({ count, onDelete, onClear }: BatchPopupProps) => {
       <Button
         variant="tertiary"
         onClick={onClear}
-        className="h-auto py-0 border-0 text-sm"
+        className="hit-area h-auto py-0 border-0 text-sm"
       >
         Clear
       </Button>

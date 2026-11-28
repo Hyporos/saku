@@ -96,6 +96,7 @@ const AutocompleteInput = ({
         else onChange("");
       }
     } else if (e.key === "Escape" && shouldOpen) {
+      e.stopPropagation();
       setOpen(false);
     } else {
       onKeyDown?.(e);

@@ -8,7 +8,6 @@ import { DrawerPanel } from "../features/admin/components/DrawerPanel";
 import { TransferModal } from "../features/admin/components/TransferModal";
 import { RenameModal } from "../features/admin/components/RenameModal";
 import { UnlinkModal } from "../features/admin/components/UnlinkModal";
-import { BatchUnlinkModal } from "../features/admin/components/BatchUnlinkModal";
 import { UsersTab } from "../features/admin/tabs/UsersTab";
 import { CharactersTab } from "../features/admin/tabs/CharactersTab";
 import { ScoresTab } from "../features/admin/tabs/ScoresTab";
@@ -77,6 +76,9 @@ const AdminPanelLayout = () => {
           variant="tertiary"
           size="mobile"
           onClick={() => setSidebarOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={sidebarOpen}
+          aria-controls="admin-sidebar"
           className="p-1 -ml-1"
         >
           <FaBars size={16} />
@@ -93,7 +95,7 @@ const AdminPanelLayout = () => {
         onClick={() => setSidebarOpen(false)}
       />
 
-      <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <AdminSidebar panelId="admin-sidebar" isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col gap-4 md:gap-6">
         {/* Once opened, ScannerTab stays mounted so its results survive tab switches.
@@ -129,8 +131,8 @@ const AdminPanelLayout = () => {
 
       <TransferModal />
       <RenameModal />
-      <UnlinkModal />
-      <BatchUnlinkModal />
+      <UnlinkModal mode="single" />
+      <UnlinkModal mode="batch" />
     </section>
   );
 };

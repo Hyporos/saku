@@ -19,7 +19,8 @@ import { useNotifications } from "../../../context/notifications";
 import AutocompleteInput from "../../../components/AutocompleteInput";
 import DatePicker from "../../../components/DatePicker";
 import Divider from "../../../components/Divider";
-import { TableSortHead } from "../components/TableSortHead";
+import { SortableHead } from "../components/SortableHead";
+import DialogPanel from "../../../components/DialogPanel";
 import { Button } from "../../../components/Button";
 import type { ScanResultEntry, ScanImageResult, FinalizeResult, LearnedMain, ScanConflict, ScanCheck, ScanMissing, ScanNotFound } from "../types";
 
@@ -311,18 +312,17 @@ const ScannerTabView = () => {
     setLightboxIdx((i) => (i === null ? i : i >= imageCount - 1 ? 0 : i + 1));
   }, [imageCount]);
 
-  // Close lightbox on Escape, arrow key nav
+  // Arrow key nav; Escape is the dialog's
   const lightboxOpen = lightboxIdx !== null;
   useEffect(() => {
     if (!lightboxOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeLightbox();
-      else if (e.key === "ArrowLeft") lightboxPrev();
+      if (e.key === "ArrowLeft") lightboxPrev();
       else if (e.key === "ArrowRight") lightboxNext();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [lightboxOpen, closeLightbox, lightboxPrev, lightboxNext]);
+  }, [lightboxOpen, lightboxPrev, lightboxNext]);
 
   // Reset week selector to default when returning to scanner while idle
   useEffect(() => {
@@ -1081,19 +1081,18 @@ const ScannerTabView = () => {
                     </h3>
                     <div className="border-b border-tertiary/[6%] -mx-4">
                       <table className="w-full text-sm table-fixed px-4">
-                        <thead>
-                          <tr>
-                            <th className="text-left text-xs text-tertiary font-medium uppercase tracking-wide px-4 py-3 select-none">
-                              <TableSortHead label="CHARACTER" field="name" activeSort={tableSort} onToggle={toggleTableSort} />
-                            </th>
-                            <th className="text-center text-xs text-tertiary font-medium uppercase tracking-wide px-4 py-3 select-none w-36">
-                              <TableSortHead label="SCORE" field="score" activeSort={tableSort} onToggle={toggleTableSort} />
-                            </th>
-                            <th className="text-center text-xs text-tertiary font-medium uppercase tracking-wide px-4 pr-6 py-3 select-none w-24">
-                              <TableSortHead label="STATUS" field="status" activeSort={tableSort} onToggle={toggleTableSort} />
-                            </th>
-                          </tr>
-                        </thead>
+                        <SortableHead
+                          cols={[
+                            { label: "CHARACTER", field: "name", className: "text-tertiary px-4" },
+                            { label: "SCORE", field: "score", className: "text-center text-tertiary px-4 w-36" },
+                            { label: "STATUS", field: "status", className: "text-center text-tertiary px-4 pr-6 w-24" },
+                          ]}
+                          sort={tableSort}
+                          onSort={(f) => toggleTableSort(f as NonNullable<TableSort>["field"])}
+                          trClassName="border-t-0"
+                          chevronClassName="text-accent group-hover:text-accent"
+                          actionsColumn={false}
+                        />
                       </table>
                     </div>
                   </div>
@@ -1553,7 +1552,8 @@ const ScannerTabView = () => {
           onMouseDown={(e) => { if (e.target === e.currentTarget) backdropDownRef.current = true; }}
           onClick={(e) => { if (e.target !== e.currentTarget || !backdropDownRef.current) return; backdropDownRef.current = false; setExceptionModal(null); setExceptionCharInput(""); }}
         >
-          <div
+          <DialogPanel
+            onClose={() => { setExceptionModal(null); setExceptionCharInput(""); }}
             className="bg-panel border border-tertiary/[10%] rounded-xl p-6 w-[340px] space-y-4 shadow-2xl"
             onMouseDown={(e) => { backdropDownRef.current = false; e.stopPropagation(); }}
             onClick={(e) => e.stopPropagation()}
@@ -1601,7 +1601,7 @@ const ScannerTabView = () => {
                 Cancel
               </Button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
 
@@ -1612,7 +1612,8 @@ const ScannerTabView = () => {
           onMouseDown={(e) => { if (e.target === e.currentTarget) backdropDownRef.current = true; }}
           onClick={(e) => { if (e.target !== e.currentTarget || !backdropDownRef.current) return; backdropDownRef.current = false; setCorrectModal(null); setCorrectInput(""); }}
         >
-          <div
+          <DialogPanel
+            onClose={() => { setCorrectModal(null); setCorrectInput(""); }}
             className="bg-panel border border-tertiary/[10%] rounded-xl p-6 w-[340px] space-y-4 shadow-2xl"
             onMouseDown={(e) => { backdropDownRef.current = false; e.stopPropagation(); }}
             onClick={(e) => e.stopPropagation()}
@@ -1660,7 +1661,7 @@ const ScannerTabView = () => {
                 Cancel
               </Button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
 
@@ -1671,7 +1672,8 @@ const ScannerTabView = () => {
           onMouseDown={(e) => { if (e.target === e.currentTarget) backdropDownRef.current = true; }}
           onClick={(e) => { if (e.target !== e.currentTarget || !backdropDownRef.current) return; backdropDownRef.current = false; setFinalizeWarnModal(null); }}
         >
-          <div
+          <DialogPanel
+            onClose={() => setFinalizeWarnModal(null)}
             className="bg-panel border border-tertiary/[10%] rounded-xl w-[380px] shadow-2xl flex flex-col max-h-[70vh]"
             onMouseDown={(e) => { backdropDownRef.current = false; e.stopPropagation(); }}
             onClick={(e) => e.stopPropagation()}
@@ -1736,7 +1738,7 @@ const ScannerTabView = () => {
                 Cancel
               </Button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
 
@@ -1747,7 +1749,8 @@ const ScannerTabView = () => {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
           onClick={() => setRemoveConfirmIdx(null)}
         >
-          <div
+          <DialogPanel
+            onClose={() => setRemoveConfirmIdx(null)}
             className="bg-panel border border-tertiary/[10%] rounded-xl p-6 w-80 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1774,7 +1777,7 @@ const ScannerTabView = () => {
                 Remove
               </Button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
 
@@ -1790,7 +1793,10 @@ const ScannerTabView = () => {
             onClick={closeLightbox}
           />
           {/* Content, counter, and arrows — all scale + fade together */}
-          <div
+          <DialogPanel
+            open={lightboxVisible}
+            onClose={closeLightbox}
+            aria-label="Screenshot preview"
             className={cn(
               "flex items-center gap-8 transition-all duration-200 ease-out",
               lightboxVisible
@@ -1804,6 +1810,7 @@ const ScannerTabView = () => {
                 variant="primary"
                 size="mobile"
                 onClick={(e) => { e.stopPropagation(); lightboxPrev(); }}
+                aria-label="Previous image"
                 className="flex-shrink-0 w-10 h-10 rounded-full shadow-lg"
               >
                 <FaChevronLeft size={16} className="mr-0.5"/>
@@ -1831,12 +1838,13 @@ const ScannerTabView = () => {
                 variant="primary"
                 size="mobile"
                 onClick={(e) => { e.stopPropagation(); lightboxNext(); }}
+                aria-label="Next image"
                 className="flex-shrink-0 w-10 h-10 rounded-full shadow-lg"
               >
                 <FaChevronRight size={16} className="ml-0.5"/>
               </Button>
             ) : <div className="w-10 flex-shrink-0" />}
-          </div>
+          </DialogPanel>
         </div>
       )}
     </div>

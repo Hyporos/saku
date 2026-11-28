@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { FaTimes } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { Button } from "./Button";
+import DialogPanel from "./DialogPanel";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -57,7 +58,9 @@ const Drawer = ({ isOpen, onClose, title, subtitle, children, footer }: DrawerPr
       />
 
       {/* Panel */}
-      <div
+      <DialogPanel
+        open={isOpen}
+        onClose={onClose}
         className={cn(
           "fixed right-0 top-0 h-full w-full md:w-[420px] bg-panel border-l border-tertiary/[8%] z-50 overflow-y-auto flex flex-col transition-transform duration-300",
           animating ? "translate-x-0" : "translate-x-full"
@@ -87,7 +90,7 @@ const Drawer = ({ isOpen, onClose, title, subtitle, children, footer }: DrawerPr
             {footer}
           </div>
         )}
-      </div>
+      </DialogPanel>
     </>
   );
 };

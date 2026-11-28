@@ -5,7 +5,7 @@ import { PreviousScore } from "../components/PreviousScore";
 import Graph from "../components/Graph";
 import { ChatMessage } from "../components/ChatMessage";
 import useCharacter from "../hooks/useCharacter";
-import useAuth from "../hooks/useAuth";
+import { useAuth } from "../context/auth";
 import { apiBase } from "../config/apiBase";
 import { getCulvertWednesday } from "../lib/culvertWeek";
 

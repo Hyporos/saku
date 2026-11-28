@@ -1,5 +1,5 @@
 import { FaSignOutAlt } from "react-icons/fa";
-import useAuth from "../hooks/useAuth";
+import { useAuth } from "../context/auth";
 import logo from "../assets/logo.webp";
 import { Button } from "../components/Button";
 import { LOGOUT_URL, clearSessionCache } from "../lib/logout";

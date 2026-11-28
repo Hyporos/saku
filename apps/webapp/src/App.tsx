@@ -3,7 +3,7 @@ import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import Notifications from "./components/Notifications";
-import useAuth from "./hooks/useAuth";
+import { useAuth } from "./context/auth";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
 import BeesOnly from "./pages/BeesOnly";

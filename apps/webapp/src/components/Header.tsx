@@ -1,7 +1,8 @@
 import { useRef, useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { cn } from "../lib/utils";
-import useAuth from "../hooks/useAuth";
+import { useAuth } from "../context/auth";
+import DialogPanel from "./DialogPanel";
 import logo from "../assets/logo.webp";
 import { LOGOUT_URL, clearSessionCache } from "../lib/logout";
 import { FaSignOutAlt, FaShieldAlt, FaUserAlt } from "react-icons/fa";
@@ -32,6 +33,17 @@ const Header = () => {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setDropdownOpen(false);
+      dropdownRef.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [dropdownOpen]);
 
   // Mount before animating in; allow CSS transition to play
   const openDropdown = () => {
@@ -73,14 +85,17 @@ const Header = () => {
               {/* Mobile: bare avatar → opens right sidebar */}
               <button
                 onClick={openProfile}
-                className="md:hidden p-0.5 rounded-full border-2 border-accent/60 hover:border-accent transition-colors"
+                aria-label="Account menu"
+                aria-haspopup="dialog"
+                aria-expanded={profileAnimating}
+                className="hit-area relative md:hidden p-0.5 rounded-full border-2 border-accent/60 hover:border-accent transition-colors"
               >
                 <img
                   className="rounded-full object-cover block"
                   src={user.avatar}
                   width={30}
                   height={30}
-                  alt={user.username}
+                  alt=""
                 />
               </button>
 
@@ -88,6 +103,7 @@ const Header = () => {
               <div className="relative hidden md:block" ref={dropdownRef}>
                 <button
                   onClick={toggleDropdown}
+                  aria-expanded={dropdownOpen}
                   className={cn(
                     "flex items-center gap-2.5 rounded-xl pl-2 pr-3 py-1.5 border transition-colors",
                     dropdownOpen
@@ -100,7 +116,7 @@ const Header = () => {
                     src={user.avatar}
                     width={30}
                     height={30}
-                    alt={user.username}
+                    alt=""
                   />
                   <span className="text-sm text-white/90 font-medium">{user.username}</span>
                 </button>
@@ -147,7 +163,10 @@ const Header = () => {
           />
 
           {/* Panel */}
-          <div
+          <DialogPanel
+            open={profileAnimating}
+            onClose={closeProfile}
+            aria-label="Account"
             className={cn(
               "fixed right-0 top-0 h-full w-[260px] bg-panel border-l border-tertiary/[6%] z-[130] flex flex-col md:hidden transition-transform duration-300",
               profileAnimating ? "translate-x-0" : "translate-x-full"
@@ -186,7 +205,7 @@ const Header = () => {
                 Log out
               </a>
             </div>
-          </div>
+          </DialogPanel>
         </>
       )}
     </section>

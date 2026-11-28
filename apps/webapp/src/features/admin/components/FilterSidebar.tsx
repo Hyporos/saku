@@ -2,6 +2,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { FaTimes, FaFilter } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
 import { Button } from "../../../components/Button";
+import DialogPanel from "../../../components/DialogPanel";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -56,7 +57,9 @@ export const FilterSidebar = ({
       />
 
       {/* Panel */}
-      <div
+      <DialogPanel
+        open={isOpen}
+        onClose={onClose}
         className={cn(
           "fixed right-0 top-0 h-full w-[280px] bg-panel border-l border-tertiary/[6%] z-[110] flex flex-col transition-transform duration-300",
           animating ? "translate-x-0" : "translate-x-full"
@@ -71,7 +74,7 @@ export const FilterSidebar = ({
               <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" />
             )}
           </div>
-          <Button variant="inline" onClick={onClose} className="text-tertiary/60 hover:text-white p-1">
+          <Button variant="inline" onClick={onClose} aria-label="Close filters" className="text-tertiary/60 hover:text-white p-1">
             <FaTimes size={14} />
           </Button>
         </div>
@@ -94,7 +97,7 @@ export const FilterSidebar = ({
             </Button>
           </div>
         )}
-      </div>
+      </DialogPanel>
     </>
   );
 };
@@ -116,6 +119,8 @@ export const FilterTrigger = ({
     size="mobile"
     onClick={onClick}
     title="Filters"
+    aria-label="Filters"
+    aria-haspopup="dialog"
     className={cn("relative flex-shrink-0", className)}
   >
     <FaFilter size={12} />

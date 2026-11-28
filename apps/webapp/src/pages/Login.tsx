@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FaDiscord } from "react-icons/fa";
-import useAuth from "../hooks/useAuth";
+import { useAuth } from "../context/auth";
 import { apiBase } from "../config/apiBase";
 import logo from "../assets/logo.webp";
 

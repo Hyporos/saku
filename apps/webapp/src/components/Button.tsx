@@ -68,6 +68,7 @@ export const Button = ({
       "disabled:opacity-40 disabled:cursor-default disabled:pointer-events-none",
       variantClasses[variant],
       variant === "inline" ? "p-0 h-auto w-auto leading-none" : sizeClasses[size],
+      (variant === "inline" || size === "mobile") && "hit-area",
       className
     )}
     {...rest}

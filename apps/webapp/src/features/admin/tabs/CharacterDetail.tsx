@@ -324,6 +324,7 @@ export const CharacterDetail = () => {
         <div className="px-4 md:px-6 py-3.5 flex flex-wrap items-center gap-3">
           <span className="text-xs text-tertiary uppercase tracking-wide font-medium w-32 shrink-0">Graph Color</span>
           <Select
+            label="Graph Color"
             variant="color"
             className="min-w-[126px] flex-shrink-0"
             options={GRAPH_COLORS.map((c) => ({ label: c.name, value: c.value, color: rgbCss(c.value) }))}

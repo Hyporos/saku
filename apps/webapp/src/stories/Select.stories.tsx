@@ -48,7 +48,7 @@ const meta: Meta<typeof Select> = {
     docs: {
       description: {
         component:
-          "Single-select with animated panel. Like Dropdown but used for form fields rather than filters — triggers a bordered secondary-style button. Supports plain text, color-dot, and icon-avatar variants.",
+          "Single-select listbox with an animated panel, used for form fields and filter bars. Keyboard: arrows or Enter/Space open it, arrows, Home and End move, Enter picks, Escape closes, typing jumps to a matching option. Pass `label` when no visible label names it. Supports plain text, color-dot, and icon-avatar variants.",
       },
     },
     layout: "padded",
@@ -66,6 +66,7 @@ const meta: Meta<typeof Select> = {
     compact: { control: "boolean" },
     subtle: { control: "boolean" },
     placeholder: { control: "text" },
+    label: { control: "text" },
   },
 };
 

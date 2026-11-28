@@ -23,7 +23,7 @@ const Checkbox = ({ checked, onChange, indeterminate = false, className }: Check
       onChange();
     }}
     className={cn(
-      "w-4 h-4 rounded flex items-center justify-center flex-shrink-0 border transition-all duration-200 ease-out focus:outline-none focus:ring-1 focus:ring-accent/40",
+      "hit-area relative w-4 h-4 rounded flex items-center justify-center flex-shrink-0 border transition-all duration-200 ease-out focus:outline-none focus:ring-1 focus:ring-accent/40",
       checked || indeterminate
         ? "bg-accent border-accent"
         : "bg-transparent border-tertiary/25 hover:border-tertiary/50 hover:bg-white/[3%]",
