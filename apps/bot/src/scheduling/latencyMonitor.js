@@ -379,8 +379,8 @@ async function startLatencyMonitor(client) {
     }
   }
 
-  // Main loop - ping and update every 10 seconds
-  pingLoop = setInterval(async () => {
+  // One round: ping every channel and update the message
+  const tick = async () => {
     try {
       // Ping all channels
       const latencies = await Promise.all(
@@ -439,16 +439,23 @@ async function startLatencyMonitor(client) {
     } catch (error) {
       console.error("Error in High Latency monitor loop:", error);
     }
-  }, 10000);
+  };
 
-  // Initial ping right away
-  pingLoop._onTimeout();
+  // Every 10 seconds, and once right away
+  pingLoop = setInterval(tick, 10000);
+  tick();
 
   console.log("High Latency Channel Monitor started successfully");
 }
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
+function stopLatencyMonitor() {
+  clearInterval(pingLoop);
+  pingLoop = null;
+}
+
 module.exports = {
   startLatencyMonitor,
+  stopLatencyMonitor,
 };

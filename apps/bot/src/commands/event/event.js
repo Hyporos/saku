@@ -37,13 +37,8 @@ async function add(interaction) {
     });
   }
 
-  let user = await eventSchema.findById(targetUser.id);
-  if (!user) {
-    user = await eventSchema.create({ _id: targetUser.id, mobcount: count });
-  } else {
-    user.mobcount += count;
-    await user.save();
-  }
+  // One atomic write: reading, adding and saving lost one of two adds that landed together.
+  const user = await eventSchema.findByIdAndUpdate(targetUser.id, { $inc: { mobcount: count } }, { upsert: true, new: true });
 
   const total = user.mobcount.toLocaleString();
   await interaction.reply(
@@ -63,14 +58,16 @@ async function subtract(interaction) {
     return interaction.reply("Error - Please specify a valid user.");
   }
 
-  const user = await eventSchema.findById(targetUser.id);
+  // Floored at zero: subtracting more than someone has should empty their count, not owe them mobs.
+  // A pipeline update so the floor is applied in the same atomic write as the subtraction.
+  const user = await eventSchema.findByIdAndUpdate(
+    targetUser.id,
+    [{ $set: { mobcount: { $max: [0, { $subtract: ["$mobcount", count] }] } } }],
+    { new: true }
+  );
   if (!user) {
     return interaction.reply("Error - User not found in the event database.");
   }
-
-  // Floored at zero: subtracting more than someone has should empty their count, not owe them mobs.
-  user.mobcount = Math.max(0, user.mobcount - count);
-  await user.save();
 
   await interaction.reply(
     `Subtracted ${count.toLocaleString()} mobs from <@${targetUser.id}>'s total count.\nThey now have ${user.mobcount.toLocaleString()} mobs.`
@@ -190,8 +187,12 @@ async function leaderboard(interaction) {
     else if (i.customId === "next" && page < maxPage) page++;
 
     // Deferred first: resolving ten members can outlast the three seconds `update` allows.
-    await i.deferUpdate();
-    await interaction.editReply({ embeds: [await buildEmbed(page)], components: [makeRow()] });
+    try {
+      await i.deferUpdate();
+      await interaction.editReply({ embeds: [await buildEmbed(page)], components: [makeRow()] });
+    } catch (error) {
+      console.error("Error - /event leaderboard page change failed:", error?.message ?? error);
+    }
   });
 
   collector.on("end", async () => {
@@ -214,7 +215,7 @@ module.exports = {
         .setName("add")
         .setDescription("Log the number of mobs you've hunted")
         .addIntegerOption((option) =>
-          option.setName("count").setDescription("Mob count to add").setRequired(true)
+          option.setName("count").setDescription("Mob count to add").setRequired(true).setMinValue(1)
         )
         .addUserOption((option) =>
           option
@@ -228,7 +229,7 @@ module.exports = {
         .setName("subtract")
         .setDescription("[BEE] Subtract mob count from a user's total")
         .addIntegerOption((option) =>
-          option.setName("count").setDescription("Mob count to subtract").setRequired(true)
+          option.setName("count").setDescription("Mob count to subtract").setRequired(true).setMinValue(1)
         )
         .addUserOption((option) =>
           option

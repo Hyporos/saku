@@ -1,5 +1,4 @@
-const fs = require("node:fs");
-const path = require("node:path");
+const { loadCommands } = require("../src/lib/loadCommands.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Access used to live in hardcoded name lists inside interactionCreate.js, where nothing failed when
@@ -12,27 +11,24 @@ const check = (name, ok, detail = "") => {
   if (!ok) failures++;
 };
 
-const commands = new Map();
-for (const folder of fs.readdirSync(path.join(__dirname, "../src/commands"))) {
-  const dir = path.join(__dirname, "../src/commands", folder);
-  if (!fs.statSync(dir).isDirectory()) continue;
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".js"))) {
-    const mod = require(path.join(dir, file));
-    if (mod.data && mod.execute) commands.set(mod.data.name, mod);
-  }
-}
+// The same loader the bot and deploy-commands use, so this sees exactly the commands they register.
+const commands = new Map(loadCommands().map((command) => [command.data.name, command]));
 
-// The same resolution interactionCreate performs.
-const tierOf = (command, subcommand = null) =>
-  (subcommand && command.tiers?.[subcommand]) || command.tier || "public";
+// The real gate, driven with fake interactions rather than re-implemented here.
+const interactionCreate = require("../src/events/interactionCreate.js");
+const { refusal, tierOf } = interactionCreate;
+const { ROLES, USERS } = require("../src/config/ids.js");
 
-const allowed = (command, { bee = false, friend = false, owner = false } = {}, subcommand = null) => {
-  if (command.culvert && friend) return false;
-  const tier = tierOf(command, subcommand);
-  if (tier === "owner" && !owner) return false;
-  if (tier === "bee" && !bee && !owner) return false;
-  return true;
+const fakeInteraction = ({ bee = false, friend = false, owner = false, dm = false } = {}, subcommand = null) => {
+  const roles = new Set([...(bee ? [ROLES.BEE] : []), ...(friend ? [ROLES.FRIEND] : [])]);
+  return {
+    user: { id: owner ? USERS.OWNER : "100000000000000001" },
+    member: dm ? null : { roles: { cache: { has: (id) => roles.has(id) } } },
+    inGuild: () => !dm,
+    options: { getSubcommand: () => subcommand },
+  };
 };
+const allowed = (command, who = {}, subcommand = null) => refusal(command, fakeInteraction(who, subcommand)) === null;
 
 // ⎯⎯ Every tier is a value the gate understands ⎯⎯ //
 const VALID = ["public", "bee", "owner"];
@@ -82,6 +78,57 @@ check("...a member can use it", allowed(character, {}, "group"));
 check("...a friend still cannot (culvert)", !allowed(character, { friend: true }, "group"));
 check("...but a member still cannot use /character link", !allowed(character, {}, "link"));
 
+// ⎯⎯ Outside the server ⎯⎯ //
+// A DM has no member, so the old gate read roles off null and the rejection took the whole bot down.
+check("a bee command in a DM is refused, not thrown", refusal(commands.get("scan"), fakeInteraction({ dm: true })) === "Error - Use this command in the server");
+check("...even for the owner", !allowed(commands.get("scan"), { dm: true, owner: true }));
+check("a culvert command in a DM is refused", !allowed(commands.get("gpq"), { dm: true }));
+check("a public command still runs in a DM", allowed(commands.get("roll"), { dm: true }));
+
+// ⎯⎯ /help lists every command, with the tier the gate enforces ⎯⎯ //
+// Nothing fails when help.js drifts, so this is the only thing that notices.
+const { COMMANDS: HELP } = require("../src/commands/utility/help.js");
+const helpByName = new Map(HELP.map((entry) => [entry.name, entry]));
+const helpTier = (entry) => (entry.owner ? "owner" : entry.bee ? "bee" : "public");
+const known = new Set();
+const failuresBeforeHelp = failures;
+for (const [name, command] of commands) {
+  known.add(name);
+  const subs = (command.data.toJSON().options ?? []).filter((o) => o.type === 1).map((o) => o.name);
+  for (const sub of subs) known.add(`${name} ${sub}`);
+  // A command documented as one entry (like /weekly) covers its subcommands; otherwise each needs its own.
+  const keys = helpByName.has(name) ? [[name, null]] : subs.length ? subs.map((sub) => [`${name} ${sub}`, sub]) : [[name, null]];
+  for (const [key, sub] of keys) {
+    const entry = helpByName.get(key);
+    if (!entry) check(`/${key} has a /help entry`, false, "missing");
+    else if (helpTier(entry) !== tierOf(command, sub)) check(`/${key} help flag matches its tier`, false, `help=${helpTier(entry)} tier=${tierOf(command, sub)}`);
+  }
+}
+for (const entry of HELP) {
+  if (!known.has(entry.name)) check(`/help entry /${entry.name} is a real command`, false, "no such command");
+}
+check("/help covers every command with the right tier", failures === failuresBeforeHelp);
+
+// ⎯⎯ A failing command still answers ⎯⎯ //
+const runThrowing = async ({ deferred }) => {
+  const calls = [];
+  const interaction = {
+    ...fakeInteraction({ bee: true }),
+    commandName: "boom",
+    deferred,
+    replied: false,
+    isChatInputCommand: () => true,
+    client: { commands: new Map([["boom", { tier: "bee", execute: async () => { throw new Error("boom"); } }]]) },
+    reply: async (p) => calls.push(["reply", p]),
+    editReply: async (p) => calls.push(["editReply", p]),
+  };
+  const error = console.error;
+  console.error = () => {};
+  await interactionCreate.execute(interaction);
+  console.error = error;
+  return calls;
+};
+
 // ⎯⎯ Description tags agree with the gate ⎯⎯ //
 for (const [name, command] of commands) {
   const description = command.data.toJSON().description;
@@ -104,5 +151,12 @@ for (const [name, command] of commands) {
 }
 check("every [BEE]/[OWNER] tag matches the enforced tier", true);
 
-console.log(failures ? `\n${failures} FAILED` : "\nall passed");
-process.exit(failures ? 1 : 0);
+(async () => {
+  const deferred = await runThrowing({ deferred: true });
+  check("a command that throws after deferring edits the reply", deferred.length === 1 && deferred[0][0] === "editReply");
+  const fresh = await runThrowing({ deferred: false });
+  check("...and one that throws before replying replies", fresh.length === 1 && fresh[0][0] === "reply");
+
+  console.log(failures ? `\n${failures} FAILED` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+})();

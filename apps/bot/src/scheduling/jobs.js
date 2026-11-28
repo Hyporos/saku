@@ -5,16 +5,18 @@ const cron = require("cron");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
+const customParseFormat = require("dayjs/plugin/customParseFormat");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
+const { BIRTHDAY_TZ } = require("../domain/birthdays.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
+dayjs.extend(customParseFormat);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 // General, alongside the anniversary announcements — a birthday is for the guild to see, not
 // something buried in the bees' reminder channel.
 const BIRTHDAY_CHANNEL_ID = CHANNELS.SAKU;
-const BIRTHDAY_TZ = "America/Los_Angeles";
 
 // Everyone born this month who hasn't been wished yet, together in one message. Runs every midnight
 // Pacific rather than only on the 1st, so it doubles as the catch-up: the 1st is when the bulk of a
@@ -81,20 +83,23 @@ const announceBirthdays = async (client) => {
  * One job in a named timezone has none of that: cron resolves the zone itself, so the DST shift is
  * handled, and nothing is precomputed per person.
  */
-const setBirthdays = (client) => {
-  new cron.CronJob("0 0 * * *", () => announceBirthdays(client), null, true, BIRTHDAY_TZ);
-};
+const setBirthdays = (client) => new cron.CronJob("0 0 * * *", () => announceBirthdays(client), null, true, BIRTHDAY_TZ);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const ANNIVERSARY_CHANNEL_ID = CHANNELS.SAKU;
 
+// memberSince as a UTC date. Without customParseFormat, dayjs ignored the format and fell back to
+// Date parsing in the host's own timezone, which lands on the previous day on any host east of UTC.
+const parseMemberSince = (memberSince) => dayjs.utc(memberSince, "MMM DD, YYYY");
+
 /**
  * Schedules a daily midnight UTC job that announces server join anniversaries.
  *
  * @param {Object} client - The Discord.js client.
+ * @returns {Object} The running CronJob.
  */
-const setAnniversaries = (client) => {
+const setAnniversaries = (client) =>
   new cron.CronJob(
     "0 0 * * *",
     async () => {
@@ -116,9 +121,9 @@ const setAnniversaries = (client) => {
 
             // Use the earliest memberSince across all characters
             const earliest = doc.characters.reduce((min, char) => {
-              const date = dayjs.utc(char.memberSince, "MMM DD, YYYY");
+              const date = parseMemberSince(char.memberSince);
               return date.isBefore(min) ? date : min;
-            }, dayjs.utc(doc.characters[0].memberSince, "MMM DD, YYYY"));
+            }, parseMemberSince(doc.characters[0].memberSince));
 
             const isAnniversary =
               earliest.month() === today.month() &&
@@ -159,7 +164,7 @@ const setAnniversaries = (client) => {
               "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
           });
 
-        channel.send({ embeds: [embed] });
+        await channel.send({ embeds: [embed] });
       } catch (error) {
         console.error("Error - Could not send anniversary announcements:", error);
       }
@@ -168,8 +173,7 @@ const setAnniversaries = (client) => {
     true,
     "UTC"
   );
-};
 
 // announceBirthdays is exported for the test suite: the schedule only fires on the 1st, so there is
 // otherwise no way to exercise it without waiting for the calendar.
-module.exports = { setBirthdays, announceBirthdays, setAnniversaries };
+module.exports = { setBirthdays, announceBirthdays, setAnniversaries, parseMemberSince };

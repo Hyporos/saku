@@ -43,6 +43,6 @@ module.exports = {
       });
 
     // Handle responses
-    logChannel.send({ embeds: [log] });
+    await logChannel.send({ embeds: [log] });
   },
 };

@@ -60,10 +60,8 @@ async function level(interaction) {
 async function pageOfUser(userId) {
   const me = await userSchema.findById(userId).lean();
   if (!me) return null;
-  const ahead = await userSchema.countDocuments({
-    $or: [{ level: { $gt: me.level } }, { level: me.level, exp: { $gt: me.exp } }],
-  });
-  return Math.ceil((ahead + 1) / USERS_PER_PAGE);
+  const rank = await getDiscordUserRank(me);
+  return rank && Math.ceil(rank / USERS_PER_PAGE);
 }
 
 // The shared pagination row, plus a jump straight to your own page. Disabled for anyone who has never

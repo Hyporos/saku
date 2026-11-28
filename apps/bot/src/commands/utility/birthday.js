@@ -3,20 +3,13 @@ const userSchema = require("../../schemas/userSchema.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
+const { BIRTHDAY_TZ, MONTHS } = require("../../domain/birthdays.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Only the month is asked for. Everyone born in a month is wished together on the 1st, so a day
 // was never used, and free-text dates were the whole source of the old command's problems.
-
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
-// Announcements run at midnight Pacific, so that's the clock every date below is worked out in.
-const BIRTHDAY_TZ = "America/Los_Angeles";
 
 /**
  * When this person will actually be wished, given the month they just saved.

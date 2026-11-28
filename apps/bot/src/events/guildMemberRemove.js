@@ -2,7 +2,7 @@ const { Events, EmbedBuilder } = require("discord.js");
 const dayjs = require("dayjs");
 const relativeTime = require("dayjs/plugin/relativeTime");
 dayjs.extend(relativeTime);
-const { CHANNELS } = require("../config/ids.js");
+const { CHANNELS, ROLES } = require("../config/ids.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -10,26 +10,25 @@ module.exports = {
   name: Events.GuildMemberRemove,
   async execute(member) {
     // Fetch the channels to log messages to
-    const logChannel = member.guild.channels.cache.get(CHANNELS.MEMBER_LOG);
-    await logChannel.fetch();
+    const logChannel = await member.guild.channels.fetch(CHANNELS.MEMBER_LOG).catch(() => null);
+    if (!logChannel) return;
 
-    // Fetch the roles that the user had
+    // The first of these roles the member had, by id so a renamed role is still found. Alliance and
+    // Legacy have no id in config/ids.js yet, so those two are still matched by name.
     function getMemberRoles() {
       const roles = member.roles.cache;
-      const roleNames = ["Friends", "Member", "Alliance", "Legacy"];
-
-      for (const roleName of roleNames) {
-        const foundRole = roles.find((role) => role.name === roleName);
-        if (foundRole) {
-          return roleName;
-        }
+      for (const id of [ROLES.FRIEND, ROLES.MEMBER]) {
+        const role = roles.get(id);
+        if (role) return role.name;
       }
-
+      for (const name of ["Alliance", "Legacy"]) {
+        if (roles.some((role) => role.name === name)) return name;
+      }
       return "None";
     }
 
-    // Create the log embed
-    const joinedAt = dayjs().from(dayjs(member.joinedAt), true);
+    // A member that left while out of the cache arrives partial, with no join date.
+    const tenure = member.joinedAt ? `Saku member for ${dayjs().from(dayjs(member.joinedAt), true)}` : "Join date unknown";
 
     const log = new EmbedBuilder()
       .setColor(0xff8585)
@@ -41,7 +40,7 @@ module.exports = {
       .setDescription(
         `${
           member.user
-        }\nSaku member for ${joinedAt}\n**Role:** ${getMemberRoles()}`
+        }\n${tenure}\n**Role:** ${getMemberRoles()}`
       )
       .setTimestamp()
       .setFooter({
@@ -49,6 +48,6 @@ module.exports = {
       });
 
     // Handle responses
-    logChannel.send({ embeds: [log] });
+    await logChannel.send({ embeds: [log] });
   },
 };
