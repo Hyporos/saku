@@ -17,7 +17,6 @@ const OWNER_FALLBACK_CHAR = "Rally";
 
 const Dashboard = () => {
   const { user, isLoading } = useAuth();
-  const ownerId = import.meta.env.VITE_OWNER_ID as string | undefined;
 
   // Resolved character name (empty until auth + lookup complete)
   const [charName, setCharName] = useState("");
@@ -26,7 +25,7 @@ const Dashboard = () => {
     if (isLoading || !user) return;
 
     // Owner has no character — fall back to Rally
-    if (user.id === ownerId) {
+    if (user.isOwner) {
       setCharName(OWNER_FALLBACK_CHAR);
       return;
     }
@@ -39,7 +38,7 @@ const Dashboard = () => {
         setCharName(names[0] ?? OWNER_FALLBACK_CHAR);
       })
       .catch(() => setCharName(OWNER_FALLBACK_CHAR));
-  }, [user, isLoading, ownerId]);
+  }, [user, isLoading]);
 
   // Character object
   const characterData = useCharacter(charName);

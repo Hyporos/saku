@@ -8,7 +8,6 @@ import { FaSignOutAlt, FaShieldAlt, FaUserAlt } from "react-icons/fa";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-const OWNER_ID = import.meta.env.VITE_OWNER_ID as string | undefined;
 const LOGOUT_URL = `${apiBase}/auth/logout`;
 
 // The admin keeps its lists in sessionStorage; drop them so the next person on this browser starts clean
@@ -68,7 +67,7 @@ const Header = () => {
   };
 
   const roleLabel =
-    user?.isBee ? "Bee (Staff)" : user?.id === OWNER_ID ? "Owner" : "Member";
+    user?.isOwner ? "Owner" : user?.isBee ? "Bee (Staff)" : "Member";
 
   return (
     <section className="flex justify-center bg-panel h-[80px] flex-shrink-0">

@@ -22,7 +22,6 @@ const AppLayout = ({ children, noFooter = false }: { children: React.ReactNode; 
 
 // Redirect to /login if unauthenticated; redirect to / if bee access is required
 // but the user isn't a bee. Shows a blank loading state while the session resolves.
-const OWNER_ID = import.meta.env.VITE_OWNER_ID as string | undefined;
 const ProtectedRoute = ({
   children,
   requireBee = false,
@@ -41,10 +40,7 @@ const ProtectedRoute = ({
   }
 
   if (!user) return <Navigate to="/login" replace />;
-  if (
-    requireBee &&
-    !(user.isBee || user.id === OWNER_ID)
-  )
+  if (requireBee && !user.isBee)
     return <Navigate to="/" replace />;
 
   return <>{children}</>;

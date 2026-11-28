@@ -148,8 +148,7 @@ export const ActionLogTab = () => {
   const { actionLog, clearActionLog, confirm, closeModal, liveUsers } = useAdminContext();
   const { notify } = useNotifications();
   const { user } = useAuth();
-  const ownerId = import.meta.env.VITE_OWNER_ID as string | undefined;
-  const isOwner = user?.id === ownerId;
+  const isOwner = !!user?.isOwner;
   const [search, setSearch] = useState("");
   const [actorFilter, setActorFilter] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<ActionLogCategory | null>(null);
@@ -206,8 +205,10 @@ export const ActionLogTab = () => {
       actorMap.set(user.id, user.username);
     }
 
+    // Anyone who has acted gets a name too (the owner is not a bee in the guild data)
+    const actorIds = new Set(actionLog.map((entry) => entry.actorId));
     liveUsers
-      .filter((u) => u.role === "bee" || (!!ownerId && u.id === ownerId))
+      .filter((u) => u.role === "bee" || actorIds.has(u.id))
       .forEach((u) => actorMap.set(u.id, (u.username ?? u.id).trim()));
 
     actionLog.forEach((entry) => {
@@ -222,7 +223,7 @@ export const ActionLogTab = () => {
         .sort((a, b) => a[1].localeCompare(b[1]))
         .map(([id, name]) => ({ value: id, label: name })),
     ];
-  }, [actionLog, liveUsers, ownerId, user]);
+  }, [actionLog, liveUsers, user]);
 
   const filtered = useMemo(() => {
     const next = actionLog.filter((entry) => {

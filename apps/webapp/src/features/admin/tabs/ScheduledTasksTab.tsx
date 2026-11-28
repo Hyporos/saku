@@ -66,8 +66,7 @@ export const ScheduledTasksTab = () => {
   } = useAdminContext();
 
   const { user } = useAuth();
-  const ownerId = import.meta.env.VITE_OWNER_ID as string | undefined;
-  const isOwner = user?.id === ownerId;
+  const isOwner = !!user?.isOwner;
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");

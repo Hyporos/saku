@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { AuthContext } from "../context/AuthContext";
+import { AuthContext } from "../context/auth";
 
 /**
  * Returns the current auth user and loading state from the AuthContext.
