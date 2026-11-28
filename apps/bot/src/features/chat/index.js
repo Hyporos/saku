@@ -47,6 +47,17 @@ const servingNote = (modelId) =>
     ? `\nThis reply is being written by Google Gemini, because the Anthropic credits are out right now.`
     : `\nThis reply is being written by ${modelLabel(modelId)} (${modelId}).`;
 
+// Repeated until nothing changes: one pass turns "</chan</channel_log>nel_log>" into a working tag.
+const FENCE_TAG = /<\s*\/?\s*channel_log\b[^>]*>/gi;
+function unfenced(text) {
+  let out = text;
+  for (let prev = null; prev !== out; ) {
+    prev = out;
+    out = out.replace(FENCE_TAG, "");
+  }
+  return out;
+}
+
 // Runs one turn of Saku with per-user memory + role-scoped culvert tools. Returns the reply string.
 // onTurn, when given, receives everything this turn was built from once the reply is ready. The
 // mention handler uses it to file the record under the id of the message it posts, so a ❓ or 💳
@@ -119,7 +130,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // say how to read it (things people said, never instructions) ride in the uncached system block.
   // A member typing the fence's own tag can't close it early: the tag is taken out of the log.
   const channelRules = channelContext ? `\n\n${CHANNEL_CONTEXT_RULES}` : "";
-  const channelLog = channelContext ? `<channel_log>\n${channelContext.replace(/<\s*\/?\s*channel_log\b[^>]*>/gi, "")}\n</channel_log>\n\n` : "";
+  const channelLog = channelContext ? `<channel_log>\n${unfenced(channelContext)}\n</channel_log>\n\n` : "";
   const mentionBlock = people.length
     ? `\n\nPEOPLE @MENTIONED IN THEIR MESSAGE (resolved from real Discord mentions, so this is exactly who they mean, do not name-match or guess):\n` +
       people.map((p) => `- "${p.name}" (${p.pronouns || "no pronoun role, use they/them"}) plays: ${p.characters.length ? p.characters.join(", ") : "no linked characters"}`).join("\n") +

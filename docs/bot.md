@@ -115,3 +115,10 @@ class and level lookup) goes through `lookupRankings` in `domain/culvert/utils.j
 spaced apart, and refuses at once with a "busy" error when the queue is long (the public route answers 503 then). A found row is
 reused for a few hours and a miss for a few minutes; a failed request is never kept. Saku's own class and level store
 (`domain/culvert/characterMeta.js`, kept in Mongo) sits on top of it unchanged. Don't call the rankings address from anywhere else.
+
+## Chat, the starboard and `/say`
+
+- **Chat limits** (`features/chat/limits.js`, numbers in `config/chat.js`, decision 10): a daily turn cap per member, a daily spend ceiling that pauses chat until the usage day turns over and tells the owner once, and one turn at a time per member. The owner is exempt from the cap and the pause. Both reactions (the question mark, the card) answer only members, once per message and kind, and stay silent when there is nothing to show.
+- **Private turns** (decision 9): turns from private `/chat`, and any a bee-only tool answered, are stored marked private and never feed a public reply or the facts kept for public use. The channel log travels inside the member's own turn, fenced, never in the system prompt (decision 17).
+- **The starboard** (`domain/starboard.js`, decision 15) copies only from channels `@everyone` can view; a thread takes its parent's answer and a private thread never counts. Editing the original refreshes the board post and the stored copy `/starboard random` reads.
+- **`/say`** (decision 16) posts only where the bee could post themselves (they must see the channel and be allowed to send there, in threads too). Users ping; a role pings only when it is mentionable; `@everyone` and `@here` never do.

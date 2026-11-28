@@ -35,9 +35,13 @@ async function handleSakuReaction(reaction, user) {
     return true;
   }
 
-  if (await chatPaused(reaction.client)) return true;
-  // Marked before the request goes out, so a second ❓ landing meanwhile can't buy another one.
+  // Marked before anything is awaited, so a second ❓ landing meanwhile can't buy another one. A
+  // paused day takes the mark back, so the question mark works again once chat does.
   record.answered.add(emoji);
+  if (await chatPaused(reaction.client)) {
+    record.answered.delete(emoji);
+    return true;
+  }
   await message.channel.sendTyping().catch(() => {});
   const explanation = await explainTurn(record);
   await message

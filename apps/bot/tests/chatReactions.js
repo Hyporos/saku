@@ -45,6 +45,8 @@ const members = new Map([
   ["m1", memberOf([ROLES.MEMBER])],
   ["m2", memberOf([ROLES.MEMBER])],
   ["m3", memberOf([ROLES.MEMBER])],
+  ["m4", memberOf([ROLES.MEMBER])],
+  ["m5", memberOf([ROLES.MEMBER])],
   ["friend", memberOf([])],
 ]);
 const guild = { members: { fetch: async (id) => members.get(id) ?? Promise.reject(new Error("unknown member")) } };
@@ -80,6 +82,12 @@ const record = () => ({ question: "q", reply: "a", tools: [], toolData: [], usag
   check("a member gets the explanation", explained === 1 && replies.length === 2);
   await react(known, "❓", "m2");
   check("a second question mark on the same message does nothing", explained === 1 && replies.length === 2);
+
+  // Two question marks landing together: the pause check awaits, and only one may buy a request.
+  rememberTurn("race", record());
+  const race = message("race");
+  await Promise.all([react(race, "❓", "m4"), react(race, "❓", "m5")]);
+  check("two question marks landing together buy one explanation", explained === 2, String(explained));
 
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);

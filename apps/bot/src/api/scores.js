@@ -23,10 +23,12 @@ const validScore = (score) => Number.isFinite(score) && score >= 0 && score <= M
 
 // The character's stored name and the score it already has for a week (undefined when none). Read
 // before an edit or a delete so the action log can say what the value actually was, and so the write
-// and the finalized week's copy use the name as stored.
+// and the finalized week's copy use the name as stored. One $elemMatch, so "characters.$" is the named
+// character: with two separate conditions it can be another character of the same member who has a
+// score that week, and the write would then land on them.
 async function existingScoreFor(character, safeDate) {
   const doc = await culvertSchema
-    .findOne({ "characters.name": nameMatch(character), "characters.scores.date": safeDate }, { "characters.$": 1 })
+    .findOne({ characters: { $elemMatch: { name: nameMatch(character), "scores.date": safeDate } } }, { "characters.$": 1 })
     .lean();
   const stored = doc?.characters?.[0];
   return { name: stored?.name, score: stored?.scores?.find((s) => s.date === safeDate) };

@@ -130,7 +130,7 @@ const CharacterView = ({ names, selected, onSelect }: CharacterViewProps) => {
               <Bar className="h-4 w-32" />
             ) : (
               <p className={cn("text-sm truncate", !rankingLine && "text-tertiary/60")}>
-                {rankingLine ?? "Level and class not on the rankings"}
+                {rankingLine ?? (rankingStatus === "error" ? "Couldn't reach the rankings for level and class" : "Level and class not on the rankings")}
               </p>
             )}
             {loading ? (

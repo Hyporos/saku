@@ -106,7 +106,8 @@ const SNAPSHOT_ATTEMPTS = 3;
  * loser reads again.
  *
  * @param {string} week
- * @param {Array<{name: string, score: number|null}>} changes
+ * @param {Array<{name: string, score: number|null}>} changes - Whose entries to bring in step; each
+ *   takes the score the roster holds now.
  * @returns {Promise<{week: string, changed: boolean}>}
  */
 async function syncWeekSnapshot(week, changes) {
@@ -116,18 +117,25 @@ async function syncWeekSnapshot(week, changes) {
     const record = await weekSchema.findOne({ week, finalized: true }, { week: 1, scores: 1, submitted: 1, total: 1 }).lean();
     if (!record) return { week, changed: false };
 
-    // A join date only matters for someone the copy has no entry for, so only those are read.
-    const adding = changes.filter(
-      (c) => c.score !== null && c.score !== undefined && !c.memberSince && !(record.scores ?? []).some((e) => sameName(e.name, c.name))
-    );
-    const joined = new Map();
-    if (adding.length > 0) {
-      const docs = await culvertSchema
-        .find({ "characters.name": { $in: adding.map((c) => nameMatch(c.name)) } }, { "characters.name": 1, "characters.memberSince": 1 })
-        .lean();
-      for (const character of docs.flatMap((doc) => doc.characters ?? [])) joined.set(String(character.name).toLowerCase(), character.memberSince);
+    // Each change takes the score the roster holds now, not the value its writer sent: two writers on
+    // the same character can finish their roster writes in one order and their copy writes in the
+    // other, and the copy would then keep the loser. A name the roster no longer has leaves the copy
+    // alone (decision 5).
+    const docs = await culvertSchema
+      .find(
+        { "characters.name": { $in: changes.map((c) => nameMatch(c.name)) } },
+        { "characters.name": 1, "characters.memberSince": 1, "characters.scores": 1 }
+      )
+      .lean();
+    const roster = new Map();
+    for (const character of docs.flatMap((doc) => doc.characters ?? [])) roster.set(String(character.name).toLowerCase(), character);
+    const withJoin = [];
+    for (const c of changes) {
+      const character = roster.get(String(c.name).toLowerCase());
+      if (!character) continue;
+      const entry = (character.scores ?? []).find((s) => s.date === week);
+      withJoin.push({ name: c.name, score: entry ? Number(entry.score) : null, memberSince: c.memberSince ?? character.memberSince });
     }
-    const withJoin = changes.map((c) => ({ ...c, memberSince: c.memberSince ?? joined.get(String(c.name).toLowerCase()) }));
 
     const plan = planSnapshotChange(record, withJoin);
     if (!plan.changed) return { week, changed: false };

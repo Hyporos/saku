@@ -135,7 +135,9 @@ function writeRosterDump(dir, week, data) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, name), JSON.stringify(data, null, 2), "utf-8");
   try {
-    for (const old of dumpsToPrune(fs.readdirSync(dir))) fs.unlinkSync(path.join(dir, old));
+    // Files only: a folder that happens to carry a dump's name is neither counted nor touched.
+    const files = fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+    for (const old of dumpsToPrune(files)) fs.unlinkSync(path.join(dir, old));
   } catch (error) {
     console.error("Error - Could not prune old roster dumps:", error?.message ?? error);
   }

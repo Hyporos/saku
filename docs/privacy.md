@@ -21,7 +21,7 @@ Last updated: 2026-11-28
 
 On the bot host, each week finalized from the panel also writes a full copy of every `culvert` row to `apps/bot/backups/` (git-ignored). Only the newest 10 are kept (decision 26). `/finalize` in Discord posts the same copy as a file instead.
 
-The webapp keeps a login session for bees: Discord id, username, avatar link and whether they are a bee, in one first-party cookie (`httpOnly`, `sameSite=lax`, `secure` in production, 24 hours).
+The webapp keeps a login session for anyone who signs in, member or bee: Discord id, username, avatar link and whether they are a bee or the owner, in one signed first-party cookie (nothing is stored on the server; `httpOnly`, `sameSite=lax`, `secure` in production, 24 hours).
 
 ## Where it is sent
 
@@ -30,7 +30,7 @@ The webapp keeps a login session for bees: Discord id, username, avatar link and
 | Anthropic (Claude) | Chat messages, recent channel messages Saku reads for context, chat memory, tool results; screenshots of guild lists | Saku's chat and the screenshot reader |
 | Google (Gemini) | The same, only while the Anthropic credits are out and `GEMINI_API_KEY` is set | Fallback |
 | quickchart.io | Score series and character names in graphs | Rendering `/graph` and friends |
-| Nexon | Character names, to look up rankings | `/profile`, `/rankings`, chat lookups |
+| Nexon | Character names, to look up rankings (one request at a time, answers cached for hours; no stated permission either way) | `/profile`, `/rankings`, chat lookups, the panel and the member dashboard |
 | Discord | Everything the bot posts | It is a Discord bot |
 
 ## When someone leaves the guild

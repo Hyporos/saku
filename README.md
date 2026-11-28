@@ -7,7 +7,7 @@ The Discord bot and admin panel for Saku, a MapleStory guild: weekly culvert sco
 | App | What it is |
 |---|---|
 | [apps/bot](apps/bot/README.md) | The Discord bot and the API the panel uses |
-| [apps/webapp](apps/webapp/README.md) | The admin panel for bees, with its Discord login |
+| [apps/webapp](apps/webapp/README.md) | The admin panel for bees and a dashboard for members, with its Discord login |
 
 ## Commands
 

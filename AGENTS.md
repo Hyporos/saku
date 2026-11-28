@@ -54,7 +54,7 @@ Open decisions are in [docs/decisions.md](docs/decisions.md#open-decisions); nev
 
 ## Definition of done
 
-1. `pnpm check` passes: the bot's tests, the webapp's lint (0 warnings), build and tests, and `docs:check`. Quote its result. Claim something works only after running the command that proves it.
+1. `pnpm check` passes: the bot's tests, the webapp's lint (0 warnings), build and tests, and `docs:check`. Quote its result. Claim something works only after running the command that proves it. GitHub Actions runs the same `pnpm check` on every push and pull request (`.github/workflows/check.yml`, decision 27); it is a second look, not a replacement for running it first.
 2. Tests where they protect data, permissions or tricky logic, in the same commit. Tests stub Discord, Mongo and the models the way `apps/bot/tests/` already does. `pnpm test-chat` calls the real model and costs credits: never run it without Brian's OK.
 3. A command change: `/help` and the tags match (above).
 4. Docs updated in the same commit (living docs, below), `Last updated` bumped; unfinished or unchecked work added to the [Reminders](docs/reminders.md#reminders); a mistake that cost real debugging time logged in [mistakes-log.md](docs/mistakes-log.md) with its rule in [mistakes.md](docs/mistakes.md); [handoff.md](docs/handoff.md) replaced when the state moves on.
@@ -68,7 +68,7 @@ Open decisions are in [docs/decisions.md](docs/decisions.md#open-decisions); nev
 - Commit subjects say what is now true, in the history's style ("Scan saves one score per week"); the body says why.
 - **Pushing in a cloud session:** push the session branch (`git push -u origin <branch>`). When a finished step passes `pnpm check`, fast-forward `main` to it, because the next session starts from `main`: `git fetch origin main`, rebase if it moved (rerun `pnpm check` if it did), then `git push origin HEAD:main`. Never push `main` otherwise: unfinished or failing work stays on the branch. If it is not a fast-forward, stop and report.
 - **A push to `main` deploys the webapp.** Anything in the [Reminders](docs/reminders.md#reminders) marked to happen before a deploy is cleared with Brian first.
-- The guard hook (`.claude/hooks/guard.mjs`) blocks `git add -A` / `.` / `-u`, `git commit -a`, `--no-verify` and every force push (including `--mirror` and deleting `main`); a plain fast-forward push to `main` goes through. Self-test: `node .claude/hooks/guard.test.mjs`.
+- The guard hook (`.claude/hooks/guard.mjs`) blocks `git add -A` / `.` / `-u`, `git commit -a`, `--no-verify`, every force push (including `--mirror`, `--prune` and deleting `main`) and `git push --all` / `--branches`; a plain fast-forward push to `main` goes through, and one that is not a fast-forward is refused. Self-test: `node .claude/hooks/guard.test.mjs`.
 
 ## When to stop and ask Brian
 

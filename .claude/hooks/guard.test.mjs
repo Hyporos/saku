@@ -35,6 +35,21 @@ const blocked = [
   "git push -d origin main",
   "git push --all origin",
   "& git.exe add -A",
+  // git takes any unambiguous start of a long option
+  "git push --force-w origin HEAD:main",
+  "git push origin --del main",
+  "git push --mirr origin",
+  "git push --no-ver origin x",
+  "git push --al origin",
+  "git add --al",
+  "git add -Av",
+  "git commit --no-veri -m 'x'",
+  "git push --prune origin 'refs/heads/*:refs/heads/*'",
+  "git push origin HEAD:main \\\n  --force",
+  "true & git push --force",
+  "(git push -f)",
+  "env git push -f origin main",
+  'bash -c "git push -f origin main"',
 ];
 const allowed = [
   "git add -- docs/README.md apps/bot/src/index.js",
@@ -54,6 +69,11 @@ const allowed = [
   "git status --short",
   "grep -n 'git add -A' AGENTS.md",
   "pnpm check",
+  "git push --follow-tags origin HEAD:main",
+  "git push --dry-run origin HEAD:main",
+  "git commit --allow-empty --no-edit -m 'x' -- docs/a.md",
+  "git push origin HEAD:main 2>&1 | tail -1",
+  "git add -p docs/a.md",
 ];
 
 for (const c of blocked) assert.ok(check(c), `should block: ${c}`);

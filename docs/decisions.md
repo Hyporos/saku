@@ -30,4 +30,5 @@ Decisions are split by number range to keep each file under about 20 KB. Each ke
 None. Brian answered all 25 on 2026-11-28 (decisions 9 to 33). Still his, in one line each:
 
 - The two chat cap numbers (turns a member a day, dollars a day): placeholders until he gives them ([decision 10](decisions/9-to-33.md#10-chat-spending-gets-a-ceiling-2026-11-28)).
-- The host's time zone, checked after the deploy ([decision 21](decisions/9-to-33.md#21-every-scheduled-job-gets-the-americatoronto-zone-2026-11-28)).
+- Whether the Monster Park and weekly checklist posts should follow the game's reset instead of Toronto time: in summer they now fire an hour before it ([decision 21](decisions/9-to-33.md#21-every-scheduled-job-gets-the-americatoronto-zone-2026-11-28)). The host's own time zone was not given; he checks the next posts after the deploy.
+- Which options he picks for the hard-to-read text, once the pick page reaches him ([decision 24](decisions/9-to-33.md#24-hard-to-read-text-a-pick-round-first-2026-11-28)).

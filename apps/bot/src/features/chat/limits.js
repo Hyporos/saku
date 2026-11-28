@@ -1,6 +1,6 @@
 const { CHAT_DAILY_TURNS, CHAT_DAILY_USD } = require("../../config/chat.js");
 const { USERS, isOwner } = require("../../config/ids.js");
-const { loadUsage, estimatedCost, memberTurns, claimPauseNotice } = require("./usage.js");
+const { loadUsage, perModelUsage, memberTurns, claimPauseNotice } = require("./usage.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The daily limits on chat: turns per member, the whole bot's spend, and one turn at a time per
@@ -13,10 +13,11 @@ const BUSY_NOTICE = "Hang on, I'm still answering your last one! 🐝";
 
 const inFlight = new Set();
 
-// The owner is told once a day, on whichever turn first finds the ceiling reached.
+// The owner is told once a day, on whichever turn first finds the ceiling reached. Every model counts,
+// one missing from the price table at the dearest rate, so an unlisted model can't spend past it.
 async function chatPaused(client) {
   await loadUsage();
-  const { usd } = estimatedCost();
+  const usd = perModelUsage().reduce((sum, r) => sum + r.usd, 0);
   if (usd < CHAT_DAILY_USD) return false;
   if (await claimPauseNotice()) {
     const text = `Saku chat is paused for the rest of the day: today's estimated spend is $${usd.toFixed(2)}, past the $${CHAT_DAILY_USD} ceiling in config/chat.js. It comes back when the day turns over at midnight Pacific.`;

@@ -65,6 +65,11 @@ const useCharacter = (characterName: string) => {
         setState((prev) => ({ ...prev, rankingStatus: "ready", ranking: res.data }));
       } catch (error) {
         if (axios.isCancel(error)) return;
+        // 404 is Nexon not knowing the name; anything else (busy, down) says nothing about the character
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          setState((prev) => ({ ...prev, rankingStatus: "ready", ranking: null }));
+          return;
+        }
         console.error("Error fetching rankings:", error);
         setState((prev) => ({ ...prev, rankingStatus: "error" }));
       }

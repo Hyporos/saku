@@ -9,6 +9,7 @@ const {
   updateScoreById,
   deleteScoreById,
   setWeekScores,
+  syncWeekSnapshot,
 } = require("../src/domain/culvert/scores.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -214,6 +215,17 @@ const week = (key) => {
   await setWeekScore("Katie", "2026-11-18", 101, "111");
   weekSchema.findOne = realFindOne;
   eq("two writers at once both land", week("2026-11-18").scores, [{ name: "Katie", score: 101 }, { name: "Zero", score: 9 }]);
+
+  reset();
+  // Two writers on one character: A's roster write lands first, B's second (the roster keeps B's 7),
+  // but A's copy write runs last. The copy follows the roster, not A's stale value.
+  findCharacter("Katie").scores.find((s) => s.date === "2026-11-18").score = 7;
+  await syncWeekSnapshot("2026-11-18", [{ name: "Katie", score: 5 }]);
+  eq("a late copy write takes the roster's value", week("2026-11-18").scores, [{ name: "Katie", score: 7 }, { name: "Zero", score: 0 }]);
+
+  reset();
+  await syncWeekSnapshot("2026-11-18", [{ name: "Gone", score: 50 }]);
+  eq("a name the roster no longer has leaves the copy alone", [weekWrites, week("2026-11-18").submitted], [0, 2]);
 
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

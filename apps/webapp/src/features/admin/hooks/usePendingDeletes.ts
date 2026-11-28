@@ -20,7 +20,10 @@ interface UndoableDelete {
 }
 
 // While the page is going away nothing can wait for axios: keepalive lets the browser finish the request
-const sendOnLeave = (url: string) => fetch(url, { method: "DELETE", credentials: "include", keepalive: true });
+const sendOnLeave = async (url: string) => {
+  const res = await fetch(url, { method: "DELETE", credentials: "include", keepalive: true });
+  if (!res.ok) throw new Error(`Delete failed: ${res.status}`);
+};
 
 /** Row deletes with an Undo toast: see pendingDeletes.ts. */
 export function usePendingDeletes(setHidden: (hidden: ReadonlySet<string>) => void) {
@@ -30,13 +33,19 @@ export function usePendingDeletes(setHidden: (hidden: ReadonlySet<string>) => vo
     queueRef.current = createPendingDeletes(setHidden, { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) });
   }
 
-  // Leaving the site or reloading sends what is waiting; leaving the admin panel inside the app does too
+  // Leaving the site, reloading or hiding the tab sends what is waiting (a phone often drops a hidden
+  // tab without a pagehide); leaving the admin panel inside the app does too
   useEffect(() => {
     const queue = queueRef.current!;
     const onLeave = () => queue.flush(true);
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") queue.flush(true);
+    };
     window.addEventListener("pagehide", onLeave);
+    document.addEventListener("visibilitychange", onHidden);
     return () => {
       window.removeEventListener("pagehide", onLeave);
+      document.removeEventListener("visibilitychange", onHidden);
       queue.flush(false);
     };
   }, []);
@@ -49,11 +58,10 @@ export function usePendingDeletes(setHidden: (hidden: ReadonlySet<string>) => vo
         keys,
         run: async (leaving) => {
           dismiss(toastId);
-          if (leaving) {
-            urls.forEach(sendOnLeave);
-            return;
-          }
-          const results = await Promise.allSettled(urls.map((url) => axios.delete(url)));
+          // Sent before the first await, so a page that is going away still sends them. A page that stays
+          // (a hidden tab, or one kept for the back button) gets the answers and refreshes the list, so a
+          // deleted row never comes back on screen.
+          const results = await Promise.allSettled(urls.map((url) => (leaving ? sendOnLeave(url) : axios.delete(url))));
           await refresh();
           const rejected = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
           if (rejected) throw rejected.reason;

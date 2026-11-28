@@ -31,6 +31,7 @@ const TESTS = [
   "permissions.js",
   "rankings.js",
   "scanMatch.js",
+  "scoreRoutes.js",
   "say.js",
   "scheduleZone.js",
   "starboardPublic.js",
