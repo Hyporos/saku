@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { cn } from "../lib/utils";
 import { useAuth } from "../context/auth";
 import DialogPanel from "./DialogPanel";

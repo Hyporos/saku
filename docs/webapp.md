@@ -6,7 +6,7 @@ The Saku admin panel in `apps/webapp`: what it is built with, how its parts fit,
 
 ## Stack
 
-- React 18, TypeScript in strict mode (`noUnusedLocals`, `noUnusedParameters`), Vite, Tailwind CSS 3.4, React Router 6.
+- React 18, TypeScript in strict mode (`noUnusedLocals`, `noUnusedParameters`), Vite, Tailwind CSS 3.4, React Router 7 (the `react-router` package; import from `react-router`, `react-router-dom` is gone).
 - ESLint 9 flat config (`eslint.config.js`); lint runs with `--max-warnings 0`.
 - `axios` for every request, with credentials. `dayjs` for dates (extend `utc` before UTC maths). `recharts` for graphs, each wrapped in `ResponsiveContainer`.
 - Icons: `react-icons`, the Font Awesome set (`react-icons/fa`).

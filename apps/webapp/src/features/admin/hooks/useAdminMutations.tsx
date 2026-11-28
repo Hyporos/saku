@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { BOT_API } from "../constants";
 import { toStoredDate } from "../utils";
 import { useNotifications } from "../../../context/notifications";

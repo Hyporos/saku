@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router";
 import { FaDiscord } from "react-icons/fa";
 import { useAuth } from "../context/auth";
 import { apiBase } from "../config/apiBase";
