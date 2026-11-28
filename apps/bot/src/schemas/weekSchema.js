@@ -5,7 +5,7 @@ const { Schema, model, models } = require("mongoose");
 const weekSchema = new Schema(
   {
     week: {
-      // ISO date string — the Thursday reset date (YYYY-MM-DD)
+      // ISO date string: the Wednesday before the Thursday reset that opens the week (YYYY-MM-DD)
       type: String,
       required: true,
       unique: true,
