@@ -23,6 +23,7 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 2. The [Reminders](reminders.md#reminders), deploy blockers first, then the Sparked Host panel questions, the switch-over, HTTPS (his domain must go on Cloudflare, or use the host's own proxy), the Discord redirect, and the chat memory dry run once the new bot is live.
 3. He may want to look at the field edge on his phone: he chose it under 3 to 1.
 4. Optionally, a number of chat turns other than 30.
+5. The four pick rounds in the hub. Read his picks from the hub's database, record each as a decision, then build to the pick with a fidelity pass (the `pick-round` skill).
 
 ## Next
 
@@ -31,4 +32,4 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 
 ## Open pages
 
-- The Saku hub: https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS. Nothing is under To pick; the audit, Saku next steps and Hard to read text pages are under Done.
+- The Saku hub: https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS. Under To pick: four rounds for panel parts built without one (Archived characters, Member dashboard, Small states, Words; keys in [decisions.md](decisions.md#open-decisions)). The audit, Saku next steps and Hard to read text pages are under Done.
