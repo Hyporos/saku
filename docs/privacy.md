@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-28
 
-**Internal reference, not a published notice.** Today's facts, for agents and for Brian when he writes the real notice. What should change (a notice, a way to be forgotten, what happens on leave) is an [open decision](decisions.md#open-decisions), not decided here.
+**Internal reference, not a published notice.** Today's facts, for agents and for Brian when he writes the real notice. By Brian's decision 12 (2026-11-28) there is no privacy text and no forget command, and nothing is deleted when someone leaves: that is left as is ([decisions.md](decisions.md#open-decisions) lists what is still open).
 
 ## What is stored (MongoDB, one model per file in `apps/bot/src/schemas/`)
 
