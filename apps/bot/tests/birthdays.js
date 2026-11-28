@@ -9,6 +9,7 @@ dayjs.extend(timezone);
 
 const { announceBirthdays } = require("../src/scheduling/jobs.js");
 const birthdayCmd = require("../src/commands/utility/birthday.js");
+const { BIRTHDAY_TZ } = require("../src/domain/birthdays.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // /birthday and the monthly announcement, driven through the real command and the real announcer
@@ -49,7 +50,7 @@ const interaction = (sub, month, userId) => {
 (async () => {
   await mongoose.connect(testDbUri());
   const users = mongoose.connection.db.collection("user");
-  const now = dayjs().tz("America/Los_Angeles");
+  const now = dayjs().tz(BIRTHDAY_TZ);
   const month = now.month() + 1;
   const nextMonth = (month % 12) + 1;
   const year = now.year();

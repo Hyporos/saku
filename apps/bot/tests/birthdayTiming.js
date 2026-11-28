@@ -2,6 +2,7 @@ const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
 const { announcementTiming } = require("../src/commands/utility/birthday.js");
+const { BIRTHDAY_TZ } = require("../src/domain/birthdays.js");
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -14,7 +15,7 @@ dayjs.extend(timezone);
 //
 // Run: node tests/birthdayTiming.js
 
-const at = (iso) => dayjs.tz(iso, "America/Los_Angeles");
+const at = (iso) => dayjs.tz(iso, BIRTHDAY_TZ);
 
 const CASES = [
   { name: "mid-month, own month", now: "2026-08-15", month: 8, wished: false, expect: /tomorrow, \*\*August 16\*\*/ },

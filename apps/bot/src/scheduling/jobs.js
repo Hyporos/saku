@@ -6,6 +6,7 @@ const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
+const { BIRTHDAY_TZ } = require("../domain/birthdays.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -14,7 +15,6 @@ dayjs.extend(timezone);
 // General, alongside the anniversary announcements — a birthday is for the guild to see, not
 // something buried in the bees' reminder channel.
 const BIRTHDAY_CHANNEL_ID = CHANNELS.SAKU;
-const BIRTHDAY_TZ = "America/Los_Angeles";
 
 // Everyone born this month who hasn't been wished yet, together in one message. Runs every midnight
 // Pacific rather than only on the 1st, so it doubles as the catch-up: the 1st is when the bulk of a

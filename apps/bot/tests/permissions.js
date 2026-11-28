@@ -1,5 +1,4 @@
-const fs = require("node:fs");
-const path = require("node:path");
+const { loadCommands } = require("../src/lib/loadCommands.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Access used to live in hardcoded name lists inside interactionCreate.js, where nothing failed when
@@ -12,15 +11,8 @@ const check = (name, ok, detail = "") => {
   if (!ok) failures++;
 };
 
-const commands = new Map();
-for (const folder of fs.readdirSync(path.join(__dirname, "../src/commands"))) {
-  const dir = path.join(__dirname, "../src/commands", folder);
-  if (!fs.statSync(dir).isDirectory()) continue;
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".js"))) {
-    const mod = require(path.join(dir, file));
-    if (mod.data && mod.execute) commands.set(mod.data.name, mod);
-  }
-}
+// The same loader the bot and deploy-commands use, so this sees exactly the commands they register.
+const commands = new Map(loadCommands().map((command) => [command.data.name, command]));
 
 // The real gate, driven with fake interactions rather than re-implemented here.
 const interactionCreate = require("../src/events/interactionCreate.js");
