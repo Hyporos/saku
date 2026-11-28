@@ -50,7 +50,7 @@ function planDedupe(docs) {
 
 async function main() {
   const apply = process.argv.includes("--apply");
-  await mongoose.connect(process.env.MONGODB_URI ?? process.env.MONGO_URI);
+  await mongoose.connect(process.env.MONGO_URI);
 
   const docs = await culvertSchema.find({ "characters.scores.1": { $exists: true } }, { characters: 1 }).lean();
   const { same, differing } = planDedupe(docs);

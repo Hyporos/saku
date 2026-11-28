@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const actionLogSchema = require("../schemas/actionLogSchema.js");
 const path = require("path");
 const { isBee } = require("../config/ids.js");
+const { escapeRegex } = require("../domain/culvert/utils.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Constants, validators and helpers shared by every resource file under this folder. Anything used by
@@ -25,7 +26,6 @@ const GRAPH_COLOR_NAMES = {
   "216,185,255": "Lavender",
 };
 
-const escapeRegex = (value = "") => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const isDiscordId = (value = "") => /^\d{5,25}$/.test(String(value));
 const isIsoDate = (value = "") => /^\d{4}-\d{2}-\d{2}$/.test(String(value));
 const isStoredDate = (value = "") => /^[A-Za-z]{3} \d{2}, \d{4}$/.test(String(value));

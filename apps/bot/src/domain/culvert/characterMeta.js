@@ -1,6 +1,5 @@
-const axios = require("axios");
 const characterMetaSchema = require("../../schemas/characterMetaSchema.js");
-const { normalizeName, RANKINGS_URL } = require("./utils.js");
+const { normalizeName, lookupRankings } = require("./utils.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Character class and level from the public Nexon rankings, cached in memory and in Mongo. Saku's
@@ -24,8 +23,8 @@ const metaFor = (name) => META_CACHE.get(normalizeName(name)) ?? { found: false,
 // The rankings row for exactly this character, or null. Never the first row as a stand-in: that is
 // somebody else, and their class would be stored under this name for a week.
 async function fetchRanking(name) {
-  const { data } = await axios.get(RANKINGS_URL(name), { timeout: 8000, headers: REQUEST_UA });
-  return (data?.ranks ?? []).find((r) => normalizeName(r.characterName) === normalizeName(name)) ?? null;
+  const ranks = await lookupRankings(name, { timeout: 8000, headers: REQUEST_UA });
+  return ranks.find((r) => normalizeName(r.characterName) === normalizeName(name)) ?? null;
 }
 
 async function fetchCharacterMeta(name) {

@@ -205,7 +205,7 @@ async function buildCases() {
 }
 
 (async () => {
-  await mongoose.connect(process.env.MONGODB_URI ?? process.env.MONGO_URI);
+  await mongoose.connect(process.env.MONGO_URI);
   const { cases, context } = await buildCases();
   console.log(`model ${MODEL_CHAIN[0]} first | roster ${context.roster} characters | last week ${context.lastReset} | top ${context.top} | adeles ${context.adeles}\n`);
 

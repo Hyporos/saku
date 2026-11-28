@@ -1,7 +1,6 @@
 const express = require("express");
-const axios = require("axios");
 const culvertSchema = require("../schemas/culvertSchema.js");
-const { RANKINGS_URL } = require("../domain/culvert/utils.js");
+const { fetchRanking } = require("../domain/culvert/characterMeta.js");
 const { escapeRegex, fail } = require("./shared.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -56,12 +55,9 @@ router.get("/rankings/:name", async (req, res) => {
   try {
     const characterName = String(req.params.name ?? "").trim();
     if (!characterName) return res.status(400).json({ error: "Character name is required" });
-    const response = await axios.get(RANKINGS_URL(characterName));
+    const rank = await fetchRanking(characterName);
 
-    // The API answers 200 with an empty `ranks` for a name that does not exist. Reading [0] straight
-    // out of it threw, which the catch below reported as a 500 — a server fault for what is really
-    // just a character nobody has ranked.
-    const rank = response.data?.ranks?.[0];
+    // Nexon answers 200 with no row for a name that does not exist: that is a 404, not a server fault.
     if (!rank) return res.status(404).json({ error: "Character not found on the rankings" });
 
     res.json({

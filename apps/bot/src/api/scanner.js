@@ -13,7 +13,7 @@ const { getScanBaseData, clearScanCache } = require("./scanCache.js");
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Bulk score entry from screenshots: OCR, matching, logging and finalizing.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
 
 // "this_week", "last_week" or an exact week. An exact date that is not a valid week is refused rather
 // than saved under a key nothing else reads.

@@ -7,7 +7,7 @@ const { isIsoDate, writeActionLog, fail, objectId } = require("./shared.js");
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Individual culvert scores, by character+date or by score id.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
 
 // The same limits /gpq and /character correct apply. A date that is not a past or current week's
 // Wednesday is a key nothing else reads, so the score would sit invisible to graphs and finalize.

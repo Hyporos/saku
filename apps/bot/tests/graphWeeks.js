@@ -47,7 +47,7 @@ s.uncapped = null;
 check("explicit set while clamped survives the trip back", snap(applyCap(s, null)), { weeks: 10, weeksSet: true, restores: null });
 
 (async () => {
-  await mongoose.connect(process.env.MONGODB_URI ?? process.env.MONGO_URI);
+  await mongoose.connect(process.env.MONGO_URI);
   const [index, finalized] = await Promise.all([loadScoreIndex(), loadFinalizedWeeks()]);
   const getScoreIndex = async () => ({ index, finalized });
 

@@ -9,7 +9,7 @@ const { saveMainMapping } = require("../domain/culvert/scanMatch.js");
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // OCR misreads and account-group mains mapped to linked character names, used by the scanner.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
 
 // A misread mapped to a name nobody has sends the row nowhere, so it must point at a linked character,
 // stored with its real casing. Null when the name is not linked.

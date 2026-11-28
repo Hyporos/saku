@@ -9,7 +9,7 @@ const { clearScanCache } = require("./scanCache.js");
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Creating, editing, transferring and removing characters, plus the restorable archive.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
 
 // The rankings' capitalisation of a name, or the name as given when Nexon has no answer.
 async function rankedName(name) {

@@ -60,7 +60,7 @@ app.get("/health", (_req, res) => {
 app.use("/api", routes);
 
 const PORT = process.env.PORT || 25637;
-app.listen(PORT, "0.0.0.0", () => {
+const server = app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server Started at ${PORT}`);
 });
 
@@ -169,6 +169,7 @@ async function shutdown(signal) {
 
   for (const job of [...Object.values(activeJobs), ...otherJobs]) job.stop();
   stopLatencyMonitor();
+  server.close();
   await client.destroy().catch((error) => console.error("Error - Could not close the Discord client:", error));
   await mongoose.disconnect().catch((error) => console.error("Error - Could not close MongoDB:", error));
   process.exit(0);
