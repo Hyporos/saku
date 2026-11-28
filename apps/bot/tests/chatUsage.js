@@ -35,7 +35,10 @@ const MTOK = { input_tokens: 1_000_000, output_tokens: 0, cache_read_input_token
   usage.countTokens("gemini-3.5-flash-lite", MTOK);
   usage.countTokens("gemini-3.5-flash-lite", MTOK);
 
-  check("requests are counted under the model that served them", usage.spentOn("gemini-3.5-flash-lite") === 2 && usage.spentOn("claude-opus-5-5") === 1);
+  const rows = Object.fromEntries(usage.perModelUsage().map((r) => [r.model, r]));
+  check("requests are counted under the model that served them", rows["gemini-3.5-flash-lite"]?.requests === 2 && rows["claude-opus-5-5"]?.requests === 1);
+  check("each row is costed at its own model's rate", Math.abs(rows["claude-opus-5-5"].usd - 4) < 1e-9 && Math.abs(rows["gemini-3.5-flash-lite"].usd - 0.6) < 1e-9);
+  check("the day's estimate is the sum of the rows", usage.estimatedCost().usd === 4.6 && usage.estimatedCost().unpriced.length === 0);
   check("the request count is written with the tokens", writes.some((w) => w.$inc?.["requests.gemini-3_5-flash-lite"] === 1));
   check("the module no longer exports a stale usage snapshot", !("usage" in usage));
 

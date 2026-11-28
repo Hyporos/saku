@@ -1,12 +1,12 @@
-const { MODEL_CHAIN, MAX_TOOL_ROUNDS, MAX_HISTORY, MAX_OUTPUT_TOKENS, MODEL_COOLDOWN_MS, createMessage, textOf, servedBy, echoContent, isMissingModel } = require("./model.js");
-const { usageKey, loadUsage, spentOn, countTurn, modelCost, turnCost, countTokens, estimatedCost } = require("./usage.js");
+const { MODEL_CHAIN, MAX_TOOL_ROUNDS, MAX_HISTORY, MAX_OUTPUT_TOKENS, createMessage, withModelChain, textOf, servedBy, echoContent } = require("./model.js");
+const { loadUsage, countTurn, modelCost, turnCost, countTokens, perModelUsage, estimatedCost } = require("./usage.js");
 const axios = require("axios");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const chatSchema = require("../../schemas/chatSchema.js");
 const { getResetDates, normalizeName } = require("../../domain/culvert/utils.js");
 const { metaFor, loadCharacterMeta, warmCharacterMeta, fillCharacterMeta } = require("../../domain/culvert/characterMeta.js");
 const { loadScoreIndex, computeStats } = require("../../domain/culvert/chart.js");
-const { isTransient, creditsOut } = require("../../lib/transient.js");
+const { creditsOut } = require("../../lib/transient.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
@@ -1019,21 +1019,17 @@ async function runTool(name, args, ctx) {
       averageCostPerRequestUsd: used ? Math.round((cost.usd / used) * 1e6) / 1e6 : 0,
       // Every model that actually ran today, dearest first, each with its own request count, token
       // split and share of the bill. Asked what it costs, this is the answer worth giving.
-      perModel: Object.entries(usage.tokens ?? {})
-        .map(([key, t]) => {
-          const model = MODEL_CHAIN.find((m) => usageKey(m) === key) ?? key.replace(/_/g, ".");
-          const fresh = Math.max(0, (t.prompt ?? 0) - (t.cached ?? 0) - (t.written ?? 0));
-          return {
-            model,
-            requests: spentOn(model),
-            promptTokens: t.prompt ?? 0,
-            cachedTokens: t.cached ?? 0,
-            cacheWriteTokens: t.written ?? 0,
-            freshTokens: fresh,
-            outputTokens: t.output ?? 0,
-            costUsd: Math.round(modelCost(model, { prompt: t.prompt ?? 0, cached: t.cached ?? 0, written: t.written ?? 0, output: t.output ?? 0 }) * 1e6) / 1e6,
-          };
-        })
+      perModel: perModelUsage()
+        .map((r) => ({
+          model: r.model,
+          requests: r.requests,
+          promptTokens: r.prompt,
+          cachedTokens: r.cached,
+          cacheWriteTokens: r.written,
+          freshTokens: Math.max(0, r.prompt - r.cached - r.written),
+          outputTokens: r.output,
+          costUsd: Math.round(r.usd * 1e6) / 1e6,
+        }))
         .sort((a, b) => b.costUsd - a.costUsd),
       note:
         "Billing is on, so there is NO daily cap, NO percentage used and nothing to run out of. Never invent a limit and never say chat is about to stop working. " +
@@ -1435,18 +1431,13 @@ async function explainTurn(record) {
     `If the answer was solid, say that plainly rather than manufacturing doubt. Do not apologise, do not restate the whole answer, ` +
     `and never name a tool or a field: say "the roster" or "last week's scores", not getCharacter or lastCompletedWeekScore.`;
 
-  for (const modelId of availableModels()) {
-    try {
-      const result = await createMessage({ model: modelId, messages: [{ role: "user", content: prompt }] });
-      countTokens(servedBy(result, modelId), result.usage);
-      if (result.stop_reason === "refusal") return null;
-      const text = textOf(result);
-      if (text) return text.slice(0, 1800);
-    } catch (err) {
-      if (!isTransient(err)) break;
-    }
-  }
-  return null;
+  const answer = await withModelChain(async (modelId) => {
+    const result = await createMessage({ model: modelId, messages: [{ role: "user", content: prompt }] });
+    countTokens(servedBy(result, modelId), result.usage);
+    if (result.stop_reason === "refusal") return null;
+    return textOf(result).slice(0, 1800) || undefined;
+  }).catch(() => null);
+  return answer?.value ?? null;
 }
 
 // ⎯⎯ Memory ⎯⎯ //
@@ -1499,23 +1490,18 @@ async function summarize(previous, dropped, sink = null) {
     `Reply with the notes only, as short comma separated clauses, under ${SUMMARY_CAP} characters.\n\n` +
     `Existing notes: ${previous || "(none yet)"}\n\nOlder conversation that is about to be forgotten:\n${transcript}`;
 
-  for (const modelId of availableModels()) {
-    try {
-      const result = await createMessage({ model: modelId, messages: [{ role: "user", content: prompt }] });
-      const served = servedBy(result, modelId);
-      countTokens(served, result.usage);
-      // Billed to the turn that triggered it. The record handed to onTurn holds this same object, so
-      // a 💳 reaction minutes later reads the updated figure rather than the one the reply was sent
-      // with: this request happens after the reply, but the turn is what paid for it.
-      countTurn(sink, served, result.usage);
-      if (result.stop_reason === "refusal") break;
-      const text = textOf(result);
-      if (text) return text.replace(/\s+/g, " ").slice(0, SUMMARY_CAP);
-    } catch (err) {
-      if (!isTransient(err)) break;
-    }
-  }
-  return previous; // couldn't summarise, so keep what we had rather than losing it
+  const folded = await withModelChain(async (modelId) => {
+    const result = await createMessage({ model: modelId, messages: [{ role: "user", content: prompt }] });
+    const served = servedBy(result, modelId);
+    countTokens(served, result.usage);
+    // Billed to the turn that triggered it. The record handed to onTurn holds this same object, so
+    // a 💳 reaction minutes later reads the updated figure rather than the one the reply was sent
+    // with: this request happens after the reply, but the turn is what paid for it.
+    countTurn(sink, served, result.usage);
+    if (result.stop_reason === "refusal") return null;
+    return textOf(result).replace(/\s+/g, " ").slice(0, SUMMARY_CAP) || undefined;
+  }).catch(() => null);
+  return folded?.value ?? previous; // couldn't summarise, so keep what we had rather than losing it
 }
 
 // The document is re-read here rather than reusing what loadHistory returned at the top of the turn,
@@ -2062,12 +2048,6 @@ function trimToBoundary(text) {
 
 
 
-const modelCooldowns = new Map();
-
-function availableModels() {
-  const ready = MODEL_CHAIN.filter((m) => Date.now() > (modelCooldowns.get(m) ?? 0));
-  return ready.length ? ready : MODEL_CHAIN; // everything is cooling down, so try anyway
-}
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -2334,32 +2314,8 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   }
 
   // Walk down the chain on quota and outage errors only; a real error is a bug and should surface.
-  let reply = null;
-  let usedModel = null;
-  let declined = false;
-  for (const modelId of availableModels()) {
-    try {
-      reply = await run(modelId);
-      usedModel = modelId;
-      modelCooldowns.delete(modelId);
-      break;
-    } catch (err) {
-      // Not an outage, so nothing is benched: the next model just gets its turn.
-      if (err?.declined) {
-        declined = true;
-        continue;
-      }
-      // A typo in MODEL_CHAIN shouldn't take chat down, so skip the bad id and say so loudly.
-      if (isMissingModel(err)) {
-        console.error(`Error - Saku chat: model "${modelId}" does not exist. Fix MODEL_CHAIN; skipping it for now.`);
-        modelCooldowns.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
-        continue;
-      }
-      if (!isTransient(err)) throw err;
-      modelCooldowns.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
-      console.warn(`Saku chat: ${modelId} unavailable, benched for a minute (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
-    }
-  }
+  const { value, modelId: usedModel, declined } = await withModelChain(run);
+  let reply = value;
 
   if (reply === null) return declined ? REFUSAL_REPLY : RATE_NOTICE; // don't save a failed turn
 

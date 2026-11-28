@@ -46,8 +46,6 @@ async function loadUsage() {
   return usage;
 }
 
-const spentOn = (model) => usage.requests[usageKey(model)] ?? 0;
-
 const saveUsage = (update) => usageSchema.updateOne({ _id: usage.day }, { ...update, $set: { ...update.$set, updatedAt: new Date() } }, { upsert: true }).catch((err) => console.error("Error - Saku usage write failed:", err?.message));
 
 // The API reports a prompt in three disjoint parts: input_tokens (fresh), cache_read_input_tokens and
@@ -103,29 +101,30 @@ function countTokens(model, meta) {
   saveUsage({ $inc: inc });
 }
 
+// One row per model that ran today, with its requests, tokens and cost. A model missing from PRICES is
+// costed at the dearest chain rate and marked unpriced.
+function perModelUsage() {
+  return Object.entries(usage?.tokens ?? {}).map(([key, t]) => {
+    const model = MODEL_CHAIN.find((m) => usageKey(m) === key) ?? key.replace(/_/g, ".");
+    const tokens = { prompt: t.prompt ?? 0, cached: t.cached ?? 0, written: t.written ?? 0, output: t.output ?? 0 };
+    return { model, requests: usage.requests[key] ?? 0, ...tokens, priced: Boolean(PRICES[model]), usd: modelCost(model, tokens) };
+  });
+}
+
 // Sums the day's tokens against PRICES. Returns the models it couldn't price so a missing entry shows
 // up as a gap to fix instead of quietly understating the bill.
 function estimatedCost() {
-  let usd = 0;
-  const unpriced = [];
-  for (const [key, t] of Object.entries(usage?.tokens ?? {})) {
-    const model = MODEL_CHAIN.find((m) => usageKey(m) === key) ?? key.replace(/_/g, ".");
-    if (!PRICES[model]) {
-      unpriced.push(model);
-      continue;
-    }
-    usd += modelCost(model, { prompt: t.prompt ?? 0, cached: t.cached ?? 0, written: t.written ?? 0, output: t.output ?? 0 });
-  }
-  return { usd: Math.round(usd * 10000) / 10000, unpriced };
+  const rows = perModelUsage();
+  const usd = rows.filter((r) => r.priced).reduce((sum, r) => sum + r.usd, 0);
+  return { usd: Math.round(usd * 10000) / 10000, unpriced: rows.filter((r) => !r.priced).map((r) => r.model) };
 }
 
 module.exports = {
-  usageKey,
   loadUsage,
-  spentOn,
   countTurn,
   modelCost,
   turnCost,
   countTokens,
+  perModelUsage,
   estimatedCost,
 };
