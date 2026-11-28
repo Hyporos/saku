@@ -34,9 +34,8 @@ None is exploitable or loses data unless said; each is a choice or a small job.
 16. **Toasts** carry a second copy for screen readers. Check once with a screen reader that each is read only once.
 17. **Log out is still a link (GET).** Making it a POST needs the two links turned into forms.
 18. **Alliance and Legacy roles** are still matched by name in the leave log: their ids are not in `config/ids.js`.
-19. **CI has not run yet** (Reminders): native installs during `pnpm install --frozen-lockfile` are the main untested risk on a first run.
-20. **`apps/bot/ARCHITECTURE.md` is over 20 KB.** Its scan-matching section is long and still true; a split would break anchors the code links to.
-21. **Not built from the hosting pass:** starting `cloudflared` from the bot's launcher, and a CI step that uploads `apps/webapp/dist` for download. Worth building only if the panel cannot run two programs or cannot build the frontend.
+19. **`apps/bot/ARCHITECTURE.md` is over 20 KB.** Its scan-matching section is long and still true; a split would break anchors the code links to.
+20. **Not built from the hosting pass:** starting `cloudflared` from the bot's launcher, and a CI step that uploads `apps/webapp/dist` for download. Worth building only if the panel cannot run two programs or cannot build the frontend.
 
 ## Major upgrades (decision 30)
 

@@ -8,6 +8,8 @@ What waits on Brian or his PC. Agents add a reminder for anything only he can do
 
 What blocks a deploy first, then what to check right after it, then what waits on a choice or a number from you, then the rest. A push to `main` deploys the site on Vercel, so the first items are cleared before it. Deploy order: the bot before the site, or together; co-hosted they are one start.
 
+The questions in this list (when main moves, the cap numbers, older summaries, the two reset posts and a few more) are also on the **Saku next steps** page in the hub, where they can be answered by tapping: https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS.
+
 1. **Before the deploy: `SESSION_SECRET` is set** wherever the webapp runs: Vercel (the Saku project, Settings, Environment Variables, Production), and the host's variables if you co-host (item 4). The server refuses to start in production without it. If it is missing, add a long random value (for example the output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, run on the PC, never pasted in a chat). The login is a signed cookie (decision 14), so **everyone signed in is signed out once** when this deploys, and again if the value changes. Send back: "SESSION_SECRET set".
 2. **Before anything writes: run the week-score dedupe as a dry run and read its list.**
    1. On the PC, in the repo, with the bot's `.env` in place (it only reads): `pnpm --filter bot dedupe-week-scores`.
@@ -33,13 +35,12 @@ What blocks a deploy first, then what to check right after it, then what waits o
 16. **Cloudflare Tunnel** (decision 13) is one of the HTTPS options in item 5 and is no longer needed for the bot's API when you co-host. Apart (bot on the host, site on Vercel) it is still the fix: [deploy.md](deploy.md#cloudflare-tunnel-in-front-of-the-bots-api); you need a domain on Cloudflare. Send back: "tunnel healthy" and the hostname, then change `BOT_API_URL` on Vercel.
 17. **Set up the weekly database snapshot** (decision 26): [backups.md](backups.md). Send back: "first dump made, test restore OK" or what failed.
 18. **Check the Gemini key's project is billed** (decision 31), because billed projects are not used for training. Google AI Studio, API keys, find the key of `GEMINI_API_KEY` and its project: does the plan say Paid or Free? (Or Google Cloud console, Billing.) Send back: "billed" or "not billed".
-19. **After the first push, look at the GitHub Actions tab** (decision 27). It runs the tests, lint and build on every push and pull request, and uses the free plan's minutes. Send back: "CI green" or the failing step.
-20. **Run gitleaks once on a full clone.** The audit scanned only the last 50 commits. `git clone https://github.com/Hyporos/saku saku-full`, then `gitleaks detect --source saku-full --redact`. Send back: "gitleaks clean" or the rule names and commits (redacted, never the secrets).
-21. **Send the role ids for Alliance and Legacy,** so the leave log can stop matching them by name.
-22. **Check the design-loop copy matches the plugin.** On the PC, in the repo: `node .claude/skills/design-loop-kit/sync.mjs --check`. Send back its last line.
-23. **To run the database tests** (`pnpm test-starboard` and `pnpm --filter bot test-birthdays`), point `MONGO_URI` in the bot's `.env` at a database whose name ends in `-test` (never the live one); they refuse to run otherwise. Send back which passed.
-24. **Optional tidy:** `BEE_ROLE_ID`, `OWNER_ID` and `VITE_OWNER_ID` on Vercel are no longer read and can be removed. `SAKU_GUILD_ID` is now read only by the webapp: remove it from the bot host only if the webapp stays on Vercel; co-hosted it must stay in the bot's `.env`.
+19. **Run gitleaks once on a full clone.** The audit scanned only the last 50 commits. `git clone https://github.com/Hyporos/saku saku-full`, then `gitleaks detect --source saku-full --redact`. Send back: "gitleaks clean" or the rule names and commits (redacted, never the secrets).
+20. **Send the role ids for Alliance and Legacy,** so the leave log can stop matching them by name.
+21. **Check the design-loop copy matches the plugin.** On the PC, in the repo: `node .claude/skills/design-loop-kit/sync.mjs --check`. Send back its last line.
+22. **To run the database tests** (`pnpm test-starboard` and `pnpm --filter bot test-birthdays`), point `MONGO_URI` in the bot's `.env` at a database whose name ends in `-test` (never the live one); they refuse to run otherwise. Send back which passed.
+23. **Optional tidy:** `BEE_ROLE_ID`, `OWNER_ID` and `VITE_OWNER_ID` on Vercel are no longer read and can be removed. `SAKU_GUILD_ID` is now read only by the webapp: remove it from the bot host only if the webapp stays on Vercel; co-hosted it must stay in the bot's `.env`.
 
 ## Cloud files
 
-Git-ignored files made in a cloud session, published as private artifacts so the PC can pull them: none yet. The hard-to-read text pick page is in the Saku hub under To pick (https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS).
+Git-ignored files made in a cloud session, published as private artifacts so the PC can pull them: none yet. The hard-to-read text pick page and the Saku next steps page are in the Saku hub under To pick (https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS).

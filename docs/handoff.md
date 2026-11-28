@@ -14,7 +14,7 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 - **Brian's 25 picks are built** (decisions 9 to 33), with a reviewed second pass.
 - **Co-hosting on Sparked Host** (decision 34): `SERVE_WEBAPP` runs the webapp inside the bot's process; the bot's API then listens on localhost only. Vercel keeps working until he drops it. [deploy.md](deploy.md) has the steps, and the weekly dump steps moved to [backups.md](backups.md).
 - **The archived view with Restore** (decision 35): one Characters table with an Active / Archived switch; panel unlinks are restorable like Discord ones. The daylight saving button is gone.
-- **Checks at hand-off:** `pnpm docs:check` says "docs:check: 29 docs and both env examples are in step." The coordinator quotes `pnpm check`. Nothing was run against a real database, Discord or Sparked Host.
+- **Checks at hand-off:** `pnpm check` passes: bot tests "all 31 passed", webapp lint clean, build done, "Tests  55 passed (55)" and the server tests "all passed", "docs:check: 29 docs and both env examples are in step." GitHub Actions ran the same check green on both pushes. Nothing was run against a real database, Discord or Sparked Host.
 
 ## Waiting on Brian
 
@@ -30,4 +30,4 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 
 ## Open pages
 
-- The Saku hub: https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS (the audit page and the hard-to-read text pick are under To pick).
+- The Saku hub: https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS. Under To pick: Saku next steps (what waits on Brian and eight questions, saved as `picks/saku-next-2026-11`) and Hard to read text (`picks/saku-contrast-2026-11`). The audit page is under Done.
