@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { FaDiscord } from "react-icons/fa";
 import useAuth from "../hooks/useAuth";
 import { apiBase } from "../config/apiBase";
+import logo from "../assets/logo.webp";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -32,7 +33,7 @@ const Login = () => {
       {/* Login card */}
       <div className="flex flex-col items-center bg-panel rounded-xl drop-shadow-[0_0_12px_rgba(0,0,0,0.4)] gap-6 px-12 py-10 w-full max-w-sm">
         <div className="flex flex-col items-center gap-3">
-          <img src="src/assets/logo.webp" width={56} height={56} />
+          <img src={logo} width={56} height={56} alt="Saku" />
           <h1 className="text-3xl">Saku</h1>
         </div>
 
@@ -47,7 +48,7 @@ const Login = () => {
 
         {/* OAuth2 error feedback */}
         {errorKey && ERROR_MESSAGES[errorKey] && (
-          <div className="bg-accent/10 border border-accent/20 rounded-lg px-4 py-3 w-full">
+          <div role="alert" className="bg-accent/10 border border-accent/20 rounded-lg px-4 py-3 w-full">
             <p className="text-accent/80 text-sm text-center">
               {ERROR_MESSAGES[errorKey]}
             </p>
