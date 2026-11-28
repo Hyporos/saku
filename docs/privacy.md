@@ -1,0 +1,46 @@
+# Privacy: what Saku keeps about people
+
+Last updated: 2026-11-28
+
+**Internal reference, not a published notice.** Today's facts, for agents and for Brian when he writes the real notice. What should change (a notice, a way to be forgotten, what happens on leave) is an [open decision](decisions.md#open-decisions), not decided here.
+
+## What is stored (MongoDB, one model per file in `apps/bot/src/schemas/`)
+
+| Model | About a person | Kept |
+|---|---|---|
+| `user` | Discord id, birthday month (no day, no year), the year their birthday was last announced, level and XP | Until deleted by hand |
+| `culvert` | Discord id, their characters (name, member since, graph colour, every weekly score) | Until deleted by hand: the score history is kept on purpose |
+| `weeks` | Each week's snapshot: character names and scores | Never expires: the guild's record |
+| `saku_chats` | Discord id, recent chat turns as text, a summary and facts Saku learned | 30 days after the last chat |
+| `saku_usage` | Chat spend per day (requests and tokens) | 30 days |
+| `actionLog` | Admin actions with the bee's Discord id; an unlinked character's snapshot, so `/character restore` can put it back | 90 days |
+| `starboard` | A starred message's text, attachment links, author id and name | Until deleted; removed when the original message is deleted |
+| `event` | Discord id, mob count for the guild event | Until deleted by hand |
+| `saku_character_meta` | Character name, class and level from Nexon's public rankings | Until deleted by hand |
+| `exceptions` | Character names and how the screenshot reader misreads them | Until deleted by hand |
+
+On the bot host, each scan submit also writes a full copy of every `culvert` row to `apps/bot/backups/` (git-ignored). Nothing prunes those files.
+
+The webapp keeps a login session for bees: Discord id, username, avatar link and whether they are a bee, in one first-party cookie (`httpOnly`, `sameSite=lax`, `secure` in production, 24 hours).
+
+## Where it is sent
+
+| To | What | Why |
+|---|---|---|
+| Anthropic (Claude) | Chat messages, recent channel messages Saku reads for context, chat memory, tool results; screenshots of guild lists | Saku's chat and the screenshot reader |
+| Google (Gemini) | The same, only while the Anthropic credits are out and `GEMINI_API_KEY` is set | Fallback |
+| quickchart.io | Score series and character names in graphs | Rendering `/graph` and friends |
+| Nexon | Character names, to look up rankings | `/profile`, `/rankings`, chat lookups |
+| Discord | Everything the bot posts | It is a Discord bot |
+
+## When someone leaves the guild
+
+`events/guildMemberRemove.js` posts a log message and deletes nothing. Chat memory expires on its own after 30 days; `user`, `culvert`, `event` and `starboard` rows stay.
+
+## What members can do today
+
+Clear their birthday with `/birthday clear`. There is no command to see or delete their stored data, and no privacy notice anywhere.
+
+## Discord's privileged intents
+
+The bot asks for Server Members (birthdays, member log, rankings by member) and Message Content (Saku's chat reads mentions, the emoji and gif filters, the starboard copies text). Setup: [deploy.md](deploy.md#discord-developer-portal).

@@ -1,8 +1,10 @@
 # Saku bot — architecture
 
+Last updated: 2026-11-28
+
 How the bot is laid out, why, and the rules that keep it that way. Read this before moving a file or
-adding a folder. `CLAUDE.md` at the repo root carries the same rules in shorter form; this file
-explains the reasoning behind them.
+adding a folder. `AGENTS.md` at the repo root holds the rules for the whole repo and points here for
+the bot's; this file explains the reasoning behind them.
 
 ---
 
@@ -53,7 +55,7 @@ src/
 - **`domain/` must not import discord.js.** That is what makes it testable without a client.
 - **No `utils/`, `helpers/`, `types/`, `constants/`, `middleware/`.** A folder named after a part of
   speech describes nothing, and every one of those has a home above. `utility/` used to exist and had
-  become a junk drawer of twelve unrelated files — that is what this layout replaced.
+  become a junk drawer of unrelated files — that is what this layout replaced.
 - **The command loaders read exactly one level deep.** `index.js`, `deploy-commands.js` and `/reload`
   all `readdirSync(commands/<cat>)`. A subfolder under a command category is silently ignored.
 - **One file per top-level command**, subcommands included. A file under `commands/` without
@@ -88,11 +90,14 @@ drifted, and they had:
 Both are fixed. `tests/permissions.js` asserts every command declares a valid tier and that every
 `[BEE]`/`[OWNER]` description tag matches the tier actually enforced, so the two cannot drift again.
 
+How a command, its `/help` entry, a schema and a scheduled job are written:
+[docs/bot.md](../../docs/bot.md).
+
 ---
 
 ## The API (`src/api/`)
 
-Was one 1,648-line `routes.js`. Now one file per resource:
+Was one large `routes.js`. Now one file per resource:
 
 | File | Serves |
 |---|---|
@@ -112,8 +117,15 @@ gets its own module rather than a circular import.
 `/getAll` alone returns every character and their full score history. Do not re-apply it per file;
 `tests/api.js` asserts no resource file does.
 
-`tests/api.js` walks the mounted router tree and compares it against the 35 paths the single file
-served. If you add or rename a route, update that list in the same change.
+`tests/api.js` walks the mounted router tree and compares it against its list of every path. If you
+add or rename a route, update that list in the same change.
+
+- Admin identity reaches the bot in headers the webapp's proxy sets after its own bee check:
+  `x-admin-user-id` (read by `getActorId` for the action log), `x-admin-username`, `x-admin-is-owner`.
+- The scanner routes take a week as an ISO date; anything else falls back to `lastReset` (or `reset`
+  for `"this_week"`). They build `historicalNames` from the finalized week snapshots, which is what flags
+  a name read off a screenshot as "renamed or unlinked".
+- Catch blocks answer with `fail(res, error, "what was attempted")` from `api/shared.js`.
 
 ---
 
@@ -287,7 +299,7 @@ copy it; that duplication is what caused the bug.
 | Suite | Guards |
 |---|---|
 | `pnpm test-symbols` | **Every identifier is declared, imported, or a real global** |
-| `pnpm test-api` | All 35 API routes still mounted, secret gate applied once |
+| `pnpm test-api` | Every API route still mounted, secret gate applied once |
 | `pnpm test-permissions` | Every command's tier, and tags matching enforcement |
 | `pnpm test-scan-match` | Screenshot matching: truncation, confusables, junk input, main mappings, declared groups and every scan rule |
 | `pnpm test-chat-modules` | Chat exports exist, no import cycles, public surface intact |
@@ -346,6 +358,7 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 | The OCR prompts, the reader, attachment fetching | `features/scan/ocr.js` |
 | API validators, `fail`, `objectId`, `getGuild` | `api/shared.js` |
 | Pagination chevrons | `EMOJIS.NAV` in `config/ids.js` |
+| The primary graph colour (`255,189,213`, Saku pink) | `GRAPH_COLOR` in `domain/culvert/chart.js` |
 
 **Read role and channel ids from `config/ids.js`, not from `process.env`.** Both `api/users.js` and
 `api/actionLog.js` read `process.env.BEE_ROLE_ID`/`OWNER_ID`, and an unset variable makes
