@@ -21,16 +21,24 @@ const metaAge = (entry) => Date.now() - new Date(entry.updatedAt ?? 0).getTime()
 const metaFresh = (entry) => Boolean(entry) && metaAge(entry) < (entry.error ? META_ERROR_TTL : entry.found ? META_TTL : META_MISS_TTL);
 const metaFor = (name) => META_CACHE.get(normalizeName(name)) ?? { found: false, job: null, level: null };
 
-async function fetchCharacterMeta(name) {
+// The rankings row for exactly this character, or null. Never the first row as a stand-in: that is
+// somebody else, and their class would be stored under this name for a week.
+async function fetchRanking(name) {
   const { data } = await axios.get(RANKINGS_URL(name), { timeout: 8000, headers: REQUEST_UA });
-  const ranks = data?.ranks ?? [];
-  const hit = ranks.find((r) => normalizeName(r.characterName) === normalizeName(name)) ?? ranks[0];
+  return (data?.ranks ?? []).find((r) => normalizeName(r.characterName) === normalizeName(name)) ?? null;
+}
+
+async function fetchCharacterMeta(name) {
+  const hit = await fetchRanking(name);
   return hit ? { found: true, job: hit.jobName ?? null, level: hit.level ?? null } : { found: false, job: null, level: null };
 }
 
+// A failed refresh keeps what was known. Nexon 403s on bursts, and wiping a known class for the five
+// minutes until the retry made roster answers undercount it.
 async function storeCharacterMeta(name, entry) {
   const _id = normalizeName(name);
-  const doc = { name, job: null, level: null, found: false, error: false, ...entry, updatedAt: new Date() };
+  const prev = entry.error ? META_CACHE.get(_id) : null;
+  const doc = { name, job: prev?.job ?? null, level: prev?.level ?? null, found: prev?.found ?? false, error: false, ...entry, updatedAt: new Date() };
   META_CACHE.set(_id, doc);
   await characterMetaSchema.updateOne({ _id }, { $set: doc }, { upsert: true }).catch((err) => console.error("Error - Saku meta write failed:", err?.message));
 }
@@ -98,4 +106,4 @@ async function fillCharacterMeta(names) {
   if (fetched || failed) console.log(`Saku roster class data: ${fetched} fetched, ${failed} failed`);
 }
 
-module.exports = { metaFor, loadCharacterMeta, warmCharacterMeta, fillCharacterMeta };
+module.exports = { metaFor, fetchRanking, loadCharacterMeta, warmCharacterMeta, fillCharacterMeta };
