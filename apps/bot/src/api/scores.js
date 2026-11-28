@@ -1,7 +1,14 @@
 const express = require("express");
 const culvertSchema = require("../schemas/culvertSchema.js");
 const { nameMatch, validWeek, MAX_SCORE } = require("../domain/culvert/utils.js");
-const { setWeekScore } = require("../domain/culvert/scores.js");
+const {
+  setWeekScore,
+  replaceWeekScore,
+  deleteWeekScore,
+  updateScoreById,
+  deleteScoreById,
+  snapshotNote,
+} = require("../domain/culvert/scores.js");
 const { isIsoDate, writeActionLog, fail, objectId } = require("./shared.js");
 const { clearScanCache } = require("./scanCache.js");
 
@@ -14,14 +21,15 @@ const router = express.Router({ caseSensitive: true });
 // Wednesday is a key nothing else reads, so the score would sit invisible to graphs and finalize.
 const validScore = (score) => Number.isFinite(score) && score >= 0 && score <= MAX_SCORE;
 
-// The score a character already has for a week, or undefined. Read before an edit or a delete so the
-// action log can say what the value actually was, which is the only reason the write is preceded by a
-// read at all.
+// The character's stored name and the score it already has for a week (undefined when none). Read
+// before an edit or a delete so the action log can say what the value actually was, and so the write
+// and the finalized week's copy use the name as stored.
 async function existingScoreFor(character, safeDate) {
   const doc = await culvertSchema
     .findOne({ "characters.name": nameMatch(character), "characters.scores.date": safeDate }, { "characters.$": 1 })
     .lean();
-  return doc?.characters?.[0]?.scores?.find((s) => s.date === safeDate);
+  const stored = doc?.characters?.[0];
+  return { name: stored?.name, score: stored?.scores?.find((s) => s.date === safeDate) };
 }
 
 router.get("/admin/scores/:character", async (req, res) => {
@@ -49,12 +57,14 @@ router.post("/admin/scores", async (req, res) => {
     if (!linked) return res.status(404).json({ error: "Character not found" });
 
     const existing = linked.scores?.find((s) => s.date === date);
-    await setWeekScore(linked.name, date, score, owner._id);
+    const { snapshot } = await setWeekScore(linked.name, date, score, owner._id);
     clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: existing ? "Edit Score" : "Create Score",
       target: linked.name,
-      details: existing ? `Score updated from ${Number(existing.score)} to ${score} for ${date}` : `Date: ${date} | Score: ${score}`,
+      details:
+        (existing ? `Score updated from ${Number(existing.score)} to ${score} for ${date}` : `Date: ${date} | Score: ${score}`) +
+        snapshotNote(snapshot),
       category: existing ? "edit" : "create",
     });
     res.json({ success: true });
@@ -71,21 +81,13 @@ router.patch("/admin/scores/:character/:date(\\d{4}-\\d{2}-\\d{2})", async (req,
     if (!isIsoDate(safeDate) || !validScore(score)) {
       return res.status(400).json({ error: "Invalid score payload" });
     }
-    const existingScore = await existingScoreFor(character, safeDate);
-
-    await culvertSchema.findOneAndUpdate(
-      {
-        "characters.name": nameMatch(character),
-        "characters.scores.date": safeDate,
-      },
-      { $set: { "characters.$[c].scores.$[s].score": score } },
-      { arrayFilters: [{ "c.name": nameMatch(character) }, { "s.date": safeDate }] }
-    );
+    const { name, score: existingScore } = await existingScoreFor(character, safeDate);
+    const { snapshot } = name ? await replaceWeekScore(name, safeDate, score) : { snapshot: null };
     clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: "Edit Score",
       target: String(req.params.character),
-      details: `Score updated from ${Number(existingScore?.score ?? 0)} to ${score}`,
+      details: `Score updated from ${Number(existingScore?.score ?? 0)} to ${score}${snapshotNote(snapshot)}`,
       category: "edit",
     });
     res.json({ success: true });
@@ -100,17 +102,13 @@ router.delete("/admin/scores/:character/:date(\\d{4}-\\d{2}-\\d{2})", async (req
     const safeDate = String(req.params.date ?? "").trim();
     if (!isIsoDate(safeDate)) return res.status(400).json({ error: "Invalid score date" });
 
-    const existingScore = await existingScoreFor(character, safeDate);
-
-    await culvertSchema.findOneAndUpdate(
-      { "characters.name": nameMatch(character) },
-      { $pull: { "characters.$.scores": { date: safeDate } } }
-    );
+    const { name, score: existingScore } = await existingScoreFor(character, safeDate);
+    const { snapshot } = name ? await deleteWeekScore(name, safeDate) : { snapshot: null };
     clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: "Delete Score",
       target: String(req.params.character),
-      details: `Deleted score of ${Number(existingScore?.score ?? 0)} for date ${safeDate}`,
+      details: `Deleted score of ${Number(existingScore?.score ?? 0)} for date ${safeDate}${snapshotNote(snapshot)}`,
       category: "delete",
     });
     res.json({ success: true });
@@ -173,14 +171,10 @@ router.patch("/admin/scores/by-id/:scoreId", async (req, res) => {
       }
     }
 
-    const setFields = {};
-    if (scoreProvided) setFields["characters.$[].scores.$[s].score"] = score;
-    if (dateProvided) setFields["characters.$[].scores.$[s].date"] = nextDate;
-
-    await culvertSchema.findOneAndUpdate(
-      { "characters.scores._id": scoreId },
-      { $set: setFields },
-      { arrayFilters: [{ "s._id": scoreId }] }
+    const { snapshots } = await updateScoreById(
+      scoreId,
+      { name: ownerCharacter.name, date: existingScore.date, score: Number(existingScore.score) },
+      { ...(scoreProvided ? { score } : {}), ...(dateProvided ? { date: nextDate } : {}) }
     );
 
     const detailsParts = [];
@@ -195,7 +189,7 @@ router.patch("/admin/scores/by-id/:scoreId", async (req, res) => {
     await writeActionLog(req, {
       action: "Edit Score",
       target: String(ownerCharacter.name),
-      details: detailsParts.length > 0 ? detailsParts.join(" | ") : "Score updated",
+      details: (detailsParts.length > 0 ? detailsParts.join(" | ") : "Score updated") + snapshotNote(...snapshots),
       category: "edit",
     });
     res.json({ success: true });
@@ -228,16 +222,13 @@ router.delete("/admin/scores/by-id/:scoreId", async (req, res) => {
       }
     }
 
-    await culvertSchema.findOneAndUpdate(
-      { "characters.scores._id": scoreId },
-      { $pull: { "characters.$[c].scores": { _id: scoreId } } },
-      { arrayFilters: [{ "c.scores._id": scoreId }] }
-    );
+    const found = ownerCharacterName !== String(req.params.scoreId);
+    const { snapshot } = await deleteScoreById(scoreId, found ? { name: ownerCharacterName, date: deletedScoreDate } : undefined);
     clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: "Delete Score",
       target: ownerCharacterName,
-      details: `Deleted score of ${deletedScoreValue} for date ${deletedScoreDate || "unknown"}`,
+      details: `Deleted score of ${deletedScoreValue} for date ${deletedScoreDate || "unknown"}${snapshotNote(snapshot)}`,
       category: "delete",
     });
     res.json({ success: true });

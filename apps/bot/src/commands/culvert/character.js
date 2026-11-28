@@ -11,12 +11,11 @@ const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const exceptionSchema = require("../../schemas/exceptionSchema.js");
 const actionLogSchema = require("../../schemas/actionLogSchema.js");
-const weekSchema = require("../../schemas/weekSchema.js");
 const userSchema = require("../../schemas/userSchema.js");
 const starboardSchema = require("../../schemas/starboardSchema.js");
 const { nameMatch, getResetDates, validWeek, lookupRankings, MAX_SCORE } = require("../../domain/culvert/utils.js");
 const { VALID_NAME, memberSinceFrom, linkCharacter, renameCharacter } = require("../../domain/culvert/roster.js");
-const { setWeekScore } = require("../../domain/culvert/scores.js");
+const { setWeekScore, snapshotNote } = require("../../domain/culvert/scores.js");
 const { planGroup, parseGroupList, GROUP_SIZE } = require("../../domain/culvert/scanMatch.js");
 const { readImage, fetchAttachment, attachmentProblem, GROUP_LIST_PROMPT } = require("../../features/scan/ocr.js");
 const { CHANNELS, isBee } = require("../../config/ids.js");
@@ -166,30 +165,6 @@ async function latestSnapshot(name) {
     .lean();
 
   return entries.find((entry) => entry.snapshot?.character?.scores?.length) ?? entries[0] ?? null;
-}
-
-async function correctInWeek(week, name, score) {
-  const record = await weekSchema.findOne({ week }, { scores: 1, submitted: 1 }).lean();
-  if (!record) return false;
-
-  const scores = (record.scores ?? []).map((entry) => ({ name: entry.name, score: entry.score }));
-  const existing = scores.find((entry) => entry.name?.toLowerCase() === name.toLowerCase());
-  if (existing) existing.score = score;
-  else scores.push({ name, score });
-
-  // Kept in the order finalize wrote it in.
-  scores.sort((a, b) => b.score - a.score);
-
-  // `submitted` is finalize's own count and its definition belongs to finalize, so it is only nudged
-  // when this genuinely adds a scoring row that was not counted before. Editing an existing score
-  // leaves it alone.
-  const update = { scores };
-  if (!existing && score > 0) update.submitted = (record.submitted ?? 0) + 1;
-
-  // Written with an explicit update rather than save(), which cannot be trusted on a document that
-  // was fetched with a projection.
-  await weekSchema.updateOne({ week }, { $set: update });
-  return true;
 }
 
 // ⎯⎯ link ⎯⎯ //
@@ -603,19 +578,16 @@ async function correct(interaction) {
   const characterNameCased = character.name;
   const existing = character.scores?.find((score) => score.date === date);
 
-  await setWeekScore(characterNameCased, date, scoreOption, owner._id);
-
-  // A finalized week is served from its snapshot, so an edit that stops at the character never shows
-  // up in /graph, the guild median or /weekly. Done quietly: it is part of correcting a score, not a
-  // separate thing worth reporting.
-  await correctInWeek(date, characterNameCased, scoreOption);
+  // A finalized week's saved copy follows inside setWeekScore, quietly: it is part of correcting a
+  // score, not a separate thing worth reporting, so only the action log says so.
+  const { snapshot } = await setWeekScore(characterNameCased, date, scoreOption, owner._id);
 
   await logAction({
     action: existing ? "Edit Score" : "Create Score",
     target: String(characterNameCased),
-    details: existing
-      ? `Score updated from ${Number(existing.score)} to ${scoreOption} for ${date}`
-      : `Date: ${date} | Score: ${scoreOption}`,
+    details:
+      (existing ? `Score updated from ${Number(existing.score)} to ${scoreOption} for ${date}` : `Date: ${date} | Score: ${scoreOption}`) +
+      snapshotNote(snapshot),
     category: existing ? "edit" : "create",
     actorId: String(interaction.user.id),
   });

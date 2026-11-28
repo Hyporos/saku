@@ -25,9 +25,11 @@ const TESTS = [
   "guardUnit.js",
   "modelChain.js",
   "permissions.js",
+  "rankings.js",
   "scanMatch.js",
   "starboardRace.js",
   "undefinedSymbols.js",
+  "weekSnapshot.js",
 ];
 
 let failed = 0;

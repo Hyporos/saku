@@ -66,6 +66,7 @@ router.get("/rankings/:name", async (req, res) => {
       characterClassName: rank.characterClassName ?? null,
     });
   } catch (error) {
+    if (error?.busy) return res.status(503).json({ error: error.message });
     fail(res, error, "fetching character");
   }
 });

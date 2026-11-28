@@ -1,12 +1,10 @@
 const express = require("express");
-const fs = require("fs");
-const path = require("path");
 const weekSchema = require("../schemas/weekSchema.js");
 const { readImage, base64Problem, CULVERT_SCAN_PROMPT } = require("../features/scan/ocr.js");
 const { getResetDates, validWeek } = require("../domain/culvert/utils.js");
 const { resolveScan, parseScanEntries, splitScannedName, saveLearned } = require("../domain/culvert/scanMatch.js");
-const { setWeekScores } = require("../domain/culvert/scores.js");
-const { finalizeWeek } = require("../domain/culvert/finalize.js");
+const { setWeekScores, snapshotNote } = require("../domain/culvert/scores.js");
+const { finalizeWeek, writeRosterDump } = require("../domain/culvert/finalize.js");
 const { BACKUPS_DIR, writeActionLog, fail } = require("./shared.js");
 const { getScanBaseData, clearScanCache } = require("./scanCache.js");
 
@@ -62,7 +60,16 @@ router.post("/admin/scanner/scan", async (req, res) => {
     const { scores: rows } = parseScanEntries(entryArray);
     const result = resolveScan({ rows, roster: allUsers, mappings: exceptions, week: selectedWeek });
 
-    await setWeekScores(result.saves, selectedWeek);
+    const { snapshot } = await setWeekScores(result.saves, selectedWeek);
+    const note = snapshotNote(snapshot);
+    if (note) {
+      await writeActionLog(req, {
+        action: "Edit Finalized Week",
+        target: `Week of ${selectedWeek}`,
+        details: `Scanner saved ${result.saves.length} score(s)${note}`,
+        category: "scan",
+      });
+    }
     const learned = await saveLearned(result.learned, (entry) => writeActionLog(req, entry));
     // Cleared after every save, not only after learning, so the next image's report (personal bests,
     // checks) reads these scores. The write itself no longer depends on the cache being fresh.
@@ -172,12 +179,7 @@ router.post("/admin/scanner/finalize", async (req, res) => {
     const selectedWeek = weekFrom(week);
     if (!selectedWeek) return res.status(400).json({ error: "Invalid week" });
 
-    const backup = async (data) => {
-      const name = `saku_culvert_${selectedWeek}_${Date.now()}.json`;
-      fs.mkdirSync(BACKUPS_DIR, { recursive: true });
-      fs.writeFileSync(path.join(BACKUPS_DIR, name), JSON.stringify(data, null, 2), "utf-8");
-      return name;
-    };
+    const backup = async (data) => writeRosterDump(BACKUPS_DIR, selectedWeek, data);
 
     const result = await finalizeWeek(selectedWeek, {
       override: Boolean(override),

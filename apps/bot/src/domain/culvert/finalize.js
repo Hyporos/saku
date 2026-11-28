@@ -1,3 +1,5 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const weekSchema = require("../../schemas/weekSchema.js");
@@ -95,4 +97,49 @@ async function finalizeWeek(week, { override = false, backup, log }) {
   return { finalized: true, overrideUsed, backupName, ...plan };
 }
 
-module.exports = { planFinalize, checkMissing, finalizeWeek };
+// ⎯⎯ Roster dumps ⎯⎯ //
+
+// Finalizing from the panel writes the whole roster to the bot host first. Only the newest are kept
+// (decision 26); anything else in the folder is never touched.
+const ROSTER_DUMPS_KEPT = 10;
+const ROSTER_DUMP = /^saku_culvert_\d{4}-\d{2}-\d{2}_(\d+)\.json$/;
+
+/**
+ * The roster dumps to remove so only the newest `keep` remain, newest judged by the time in each
+ * file's own name. Names that are not roster dumps are never listed. Pure.
+ *
+ * @param {string[]} names - Every file name in the folder.
+ * @param {number} [keep]
+ * @returns {string[]}
+ */
+function dumpsToPrune(names, keep = ROSTER_DUMPS_KEPT) {
+  return names
+    .map((name) => ({ name, at: Number(ROSTER_DUMP.exec(name)?.[1]) }))
+    .filter((dump) => Number.isFinite(dump.at))
+    .sort((a, b) => b.at - a.at || b.name.localeCompare(a.name))
+    .slice(keep)
+    .map((dump) => dump.name);
+}
+
+/**
+ * Write a week's roster dump into `dir`, then prune the folder to the newest dumps. A failed prune is
+ * logged and never fails the finalize that asked for the dump.
+ *
+ * @param {string} dir
+ * @param {string} week
+ * @param {Object[]} data
+ * @returns {string} - The dump's file name, for the action log.
+ */
+function writeRosterDump(dir, week, data) {
+  const name = `saku_culvert_${week}_${Date.now()}.json`;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, name), JSON.stringify(data, null, 2), "utf-8");
+  try {
+    for (const old of dumpsToPrune(fs.readdirSync(dir))) fs.unlinkSync(path.join(dir, old));
+  } catch (error) {
+    console.error("Error - Could not prune old roster dumps:", error?.message ?? error);
+  }
+  return name;
+}
+
+module.exports = { planFinalize, checkMissing, finalizeWeek, ROSTER_DUMPS_KEPT, dumpsToPrune, writeRosterDump };
