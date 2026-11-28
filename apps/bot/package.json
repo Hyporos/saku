@@ -1,8 +1,9 @@
 {
   "name": "bot",
   "version": "1.0.0",
+  "private": true,
   "description": "",
-  "main": "index.js",
+  "main": "src/index.js",
   "scripts": {
     "dev": "node --disable-warning=DEP0040 src/index.js",
     "deploy-commands": "node --disable-warning=DEP0040 src/deploy-commands.js",
