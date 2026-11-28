@@ -53,14 +53,14 @@ const ProtectedRoute = ({
   return <>{children}</>;
 };
 
-// All /admin/* routes render the same component — extract once to avoid repeating
-// the entire ProtectedRoute + AppLayout wrapper tree six times.
 // "/" is where login lands: bees (and the owner) go to the admin, everyone else to /bees-only
 const RootRedirect = () => {
   const { user } = useAuth();
   return <Navigate to={user?.isBee ? "/admin" : "/bees-only"} replace />;
 };
 
+// All /admin/* routes render the same component — extract once to avoid repeating
+// the entire ProtectedRoute + AppLayout wrapper tree six times.
 const AdminRoute = () => (
   <ProtectedRoute requireBee>
     <AppLayout noFooter>
