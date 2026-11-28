@@ -8,6 +8,7 @@ import Header from "./components/Header";
 import Dashboard from "./pages/Dashboard";
 import AdminPanel from "./pages/AdminPanel";
 import Login from "./pages/Login";
+import BeesOnly from "./pages/BeesOnly";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -20,8 +21,8 @@ const AppLayout = ({ children, noFooter = false }: { children: React.ReactNode; 
   </div>
 );
 
-// Redirect to /login if unauthenticated; redirect to / if bee access is required
-// but the user isn't a bee. Shows a blank loading state while the session resolves.
+// Redirect to /login if unauthenticated; send a member who is not a bee to /bees-only when the
+// page needs a bee (never back to "/", which would bounce them to /admin again).
 const ProtectedRoute = ({
   children,
   requireBee = false,
@@ -40,14 +41,19 @@ const ProtectedRoute = ({
   }
 
   if (!user) return <Navigate to="/login" replace />;
-  if (requireBee && !user.isBee)
-    return <Navigate to="/" replace />;
+  if (requireBee && !user.isBee) return <Navigate to="/bees-only" replace />;
 
   return <>{children}</>;
 };
 
 // All /admin/* routes render the same component — extract once to avoid repeating
 // the entire ProtectedRoute + AppLayout wrapper tree six times.
+// "/" is where login lands: bees (and the owner) go to the admin, everyone else to /bees-only
+const RootRedirect = () => {
+  const { user } = useAuth();
+  return <Navigate to={user?.isBee ? "/admin" : "/bees-only"} replace />;
+};
+
 const AdminRoute = () => (
   <ProtectedRoute requireBee>
     <AppLayout noFooter>
@@ -67,8 +73,23 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
 
-          {/* Root redirects to admin */}
-          <Route path="/" element={<Navigate to="/admin" replace />} />
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <RootRedirect />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/bees-only"
+            element={
+              <ProtectedRoute>
+                <BeesOnly />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Dashboard still accessible directly */}
           <Route
@@ -94,7 +115,7 @@ function App() {
           <Route path="/admin/scheduled-tasks"   element={<AdminRoute />} />
 
           {/* Catch-all redirect */}
-          <Route path="*" element={<Navigate to="/admin" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </BrowserRouter>
       </AuthProvider>

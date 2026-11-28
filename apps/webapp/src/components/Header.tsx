@@ -3,21 +3,8 @@ import { useLocation } from "react-router-dom";
 import { cn } from "../lib/utils";
 import useAuth from "../hooks/useAuth";
 import logo from "../assets/logo.webp";
-import { apiBase } from "../config/apiBase";
+import { LOGOUT_URL, clearSessionCache } from "../lib/logout";
 import { FaSignOutAlt, FaShieldAlt, FaUserAlt } from "react-icons/fa";
-
-// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-
-const LOGOUT_URL = `${apiBase}/auth/logout`;
-
-// The admin keeps its lists in sessionStorage; drop them so the next person on this browser starts clean
-const clearSessionCache = () => {
-  try {
-    sessionStorage.clear();
-  } catch {
-    // storage blocked: nothing cached
-  }
-};
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
