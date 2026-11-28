@@ -189,7 +189,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
       isOpen={isOpen}
       onClose={onClose}
       title="Link Character"
-      subtitle="Link a new character for a user in the guild."
+      subtitle="Link a new character for a member of Saku."
       footer={
         <>
           <Button

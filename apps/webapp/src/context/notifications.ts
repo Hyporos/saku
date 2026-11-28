@@ -12,10 +12,20 @@ export interface NotificationItem {
   duration?: number;
   /** If true the bar animation is playing; false when animating out */
   exiting?: boolean;
+  /** A button in the toast (the Undo of a row delete). */
+  action?: { label: string; onClick: () => void };
+  /** Runs when the person closes the toast with its close button. */
+  onClose?: () => void;
+}
+
+export interface NotificationOptions {
+  action?: NotificationItem["action"];
+  onClose?: () => void;
 }
 
 export interface NotificationActions {
-  notify: (type: NotificationType, message: string, duration?: number) => void;
+  /** Shows a toast and returns its id, for dismiss. */
+  notify: (type: NotificationType, message: string, duration?: number, options?: NotificationOptions) => string;
   dismiss: (id: string) => void;
 }
 

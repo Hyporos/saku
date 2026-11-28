@@ -10,7 +10,7 @@ import logo from "../assets/logo.webp";
 const ERROR_MESSAGES: Record<string, string> = {
   friends:
     "Your Discord account has the Friends role and cannot access Saku.",
-  not_in_guild: "Your Discord account is not a member of the Saku guild.",
+  not_in_guild: "Your Discord account is not a member of Saku.",
   auth_failed: "Authentication failed. Please try again.",
   no_code: "Authorization was denied. Please try again.",
 };

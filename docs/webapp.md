@@ -33,6 +33,7 @@ The Saku admin panel in `apps/webapp`: what it is built with, how its parts fit,
 - Detail pages go back with the context's `backTrail` / `goBackFromTrail`, never `navigate(-1)` or a hard-coded path. Load the target's data before navigating, so the page doesn't flash.
 - `tabs/` has one tab per admin section; `scanner/` the scanner tab's parts and logic (`useScanner.ts`, `logic.ts`, its panels); `hooks/` the shared data fetching and state (`useDataFetching`, `useAdminMutations`, `useModals` and the like); `types.ts` every shape the admin area shares; `components/` its own parts.
 - List data loads cache-first and refreshes in the background. Nexon rankings responses are not cached.
+- **Deletes** (decision 25 in [decisions.md](decisions.md)): deleting a score or an exception, one row or a selection, takes the rows out of the list at once and shows a toast with Undo for about six seconds (`UNDO_MS`). The DELETE is sent only when the toast runs out or is closed, or at once when the page is left (a `keepalive` request on `pagehide`, or when the admin panel unmounts). A failed delete puts the rows back and says so. The queue is `pendingDeletes.ts` (with a test), driven by `hooks/usePendingDeletes.ts`; the waiting rows are left out of every view in `useDataFetching`. Deleting a user or a character takes their characters or scores with it, so those keep the confirm dialog, and so does clearing the action log.
 - Tables: with no rows, show the empty-state icon and words instead of column headers. Header sorting cycles ascending, descending, none. The Exceptions tab sorts by character name, descending, by default.
 - `DatePicker` (`src/components/DatePicker.tsx`): `allowedDays` (0 is Sunday; `[3]` is Wednesday only, preferred over the older `wednesdayOnly`), `compact`, `align="right"`, and `clearable`, which only real filters use, never edit or create forms.
 
@@ -50,6 +51,7 @@ The Saku admin panel in `apps/webapp`: what it is built with, how its parts fit,
 - **Types:** props interfaces sit in the component's file, named after it (`PreviousScoreProps`); no `any` (use `unknown` and narrow); type hook results that aren't trivial; `as` only where TypeScript can't infer.
 - **Names:** components `PascalCase.tsx` (pages are default exports in `pages/`, shared components named exports in `components/`); hooks `useThing.tsx` (or `.ts`); helpers `camelCase.tsx`.
 - **Errors** from a request are logged or shown, never swallowed.
+- **The guild's name is Saku.** Where a sentence needs it, write "a member of Saku" (decision 25), never "the Saku guild" or "the guild".
 - **Select:** pickers use `components/Select.tsx`; the old Dropdown is gone.
 - **Done** means `pnpm webapp:lint` (0 warnings), `pnpm webapp:build` and `pnpm webapp:test` pass (Vitest, then `tests/server.js`, which drives the proxy, login and the session cookie over HTTP with signed cookies and a fake bot; no Discord, no network): a type error fails the Vercel build.
 

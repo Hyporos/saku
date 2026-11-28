@@ -4,12 +4,23 @@ import { BOT_API } from "../constants";
 import { toStoredDate } from "../utils";
 import { useNotifications } from "../../../context/notifications";
 import { useNotifyError } from "./useNotifyError";
+import { usePendingDeletes } from "./usePendingDeletes";
+import { exceptionKey, scoreKey } from "../pendingDeletes";
 import type { useDataFetching } from "./useDataFetching";
 import type { useTabState } from "./useTabState";
 import type { useDetailState } from "./useDetailState";
 import type { useModals } from "./useModals";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+const scoreUrl = (character: string, date: string) => `${BOT_API}/bot/api/admin/scores/${encodeURIComponent(character)}/${date}`;
+const scoreUrlById = (id: string) => `${BOT_API}/bot/api/admin/scores/by-id/${id}`;
+const exceptionUrl = (id: string) => `${BOT_API}/bot/api/admin/exceptions/${id}`;
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+const notAllDeleted = (n: number, noun: string) =>
+  n === 1
+    ? `The ${noun} could not be deleted, so it is back in the list.`
+    : `Not every one of the ${count(n, noun)} could be deleted; the ones that failed are back in the list.`;
 
 interface AdminMutationsInput {
   fetched: ReturnType<typeof useDataFetching>;
@@ -24,7 +35,8 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   const navigate = useNavigate();
   const { notify } = useNotifications();
   const notifyError = useNotifyError();
-  const { liveUsers, liveCharacters, liveScores, exceptionsData, refreshUsers, refreshExceptions } = fetched;
+  const { liveUsers, liveCharacters, liveScores, exceptionsData, refreshUsers, refreshExceptions, setHiddenRows } = fetched;
+  const deleteWithUndo = usePendingDeletes(setHiddenRows);
   const {
     selUsers, setSelUsers, selChars, setSelChars, selScores, setSelScores, selExcs, setSelExcs,
     scoreTabInlineEdit, setScoreTabInlineEdit, excInlineEdit, setExcInlineEdit,
@@ -351,65 +363,41 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
       },
     });
 
+  // Scores and exceptions take nothing else with them: they go at once with an Undo toast. Users and
+  // characters take their scores along, so those keep the confirm dialog.
   const deleteScore = (character: string, date: string, scoreId?: string) =>
-    confirm({
-      variant: "confirm",
-      confirmDanger: true,
-      title: "Delete score",
-      description: `Delete the score for ${character} on ${date}?`,
-      onConfirm: async () => {
-        try {
-          if (scoreId) {
-            await axios.delete(`${BOT_API}/bot/api/admin/scores/by-id/${scoreId}`);
-          } else {
-            await axios.delete(`${BOT_API}/bot/api/admin/scores/${character}/${date}`);
-          }
-          await refreshUsers();
-          notify("success", "Score deleted");
-        } catch (e) { notifyError(e, "Delete failed"); }
-        closeModal();
-      },
+    deleteWithUndo({
+      keys: [scoreKey(character, date)],
+      urls: [scoreId ? scoreUrlById(scoreId) : scoreUrl(character, date)],
+      done: "Score deleted",
+      failed: `The score for ${character} on ${date} could not be deleted, so it is back in the list.`,
+      refresh: refreshUsers,
     });
 
   const deleteException = (id: string, name: string) =>
-    confirm({
-      variant: "confirm",
-      confirmDanger: true,
-      title: "Delete exception",
-      description: `Delete the exception for ${name}?`,
-      onConfirm: async () => {
-        try {
-          await axios.delete(`${BOT_API}/bot/api/admin/exceptions/${id}`);
-          await refreshExceptions();
-          notify("success", `Exception for ${name} deleted`);
-        } catch (e) { notifyError(e, "Delete failed"); }
-        closeModal();
-      },
+    deleteWithUndo({
+      keys: [exceptionKey(id)],
+      urls: [exceptionUrl(id)],
+      done: `Exception for ${name} deleted`,
+      failed: `The exception for ${name} could not be deleted, so it is back in the list.`,
+      refresh: refreshExceptions,
     });
 
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
   // Batch delete actions
 
-  const batchDeleteDetailScores = () =>
-    confirm({
-      variant: "confirm",
-      confirmDanger: true,
-      title: `Delete ${selDetailScores.size} score${selDetailScores.size > 1 ? "s" : ""}`,
-      description: "This will permanently remove the selected scores.",
-      onConfirm: async () => {
-        try {
-          await Promise.all(
-            [...selDetailScores].map((date) =>
-              axios.delete(`${BOT_API}/bot/api/admin/scores/${encodeURIComponent(charDetail!.name)}/${date}`)
-            )
-          );
-          setSelDetailScores(new Set());
-          await refreshUsers();
-          notify("success", `${selDetailScores.size} score${selDetailScores.size !== 1 ? "s" : ""} deleted`);
-        } catch (e) { notifyError(e, "Batch delete failed"); }
-        closeModal();
-      },
+  const batchDeleteDetailScores = () => {
+    const name = charDetail!.name;
+    const dates = [...selDetailScores];
+    setSelDetailScores(new Set());
+    deleteWithUndo({
+      keys: dates.map((date) => scoreKey(name, date)),
+      urls: dates.map((date) => scoreUrl(name, date)),
+      done: `${count(dates.length, "score")} deleted`,
+      failed: notAllDeleted(dates.length, "score"),
+      refresh: refreshUsers,
     });
+  };
 
   const batchDeleteUserDetailChars = () => openBatchUnlinkModal("user-detail");
 
@@ -491,46 +479,32 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
     closeBatchUnlinkModal();
   };
 
-  const batchDeleteScores = () =>
-    confirm({
-      variant: "confirm",
-      confirmDanger: true,
-      title: `Delete ${selScores.size} score${selScores.size > 1 ? "s" : ""}`,
-      description: "This will permanently remove the selected scores.",
-      onConfirm: async () => {
-        try {
-          await Promise.all(
-            [...selScores].map((key) => {
-              const sepIdx = key.lastIndexOf("|");
-              const character = key.slice(0, sepIdx);
-              const date = key.slice(sepIdx + 1);
-              return axios.delete(`${BOT_API}/bot/api/admin/scores/${character}/${date}`);
-            })
-          );
-          setSelScores(new Set());
-          await refreshUsers();
-          notify("success", `${selScores.size} score${selScores.size !== 1 ? "s" : ""} deleted`);
-        } catch (e) { notifyError(e, "Batch delete failed"); }
-        closeModal();
-      },
+  const batchDeleteScores = () => {
+    const rows = [...selScores].map((key) => {
+      const sepIdx = key.lastIndexOf("|");
+      return { character: key.slice(0, sepIdx), date: key.slice(sepIdx + 1) };
     });
+    setSelScores(new Set());
+    deleteWithUndo({
+      keys: rows.map((r) => scoreKey(r.character, r.date)),
+      urls: rows.map((r) => scoreUrl(r.character, r.date)),
+      done: `${count(rows.length, "score")} deleted`,
+      failed: notAllDeleted(rows.length, "score"),
+      refresh: refreshUsers,
+    });
+  };
 
-  const batchDeleteExcs = () =>
-    confirm({
-      variant: "confirm",
-      confirmDanger: true,
-      title: `Delete ${selExcs.size} exception${selExcs.size > 1 ? "s" : ""}`,
-      description: "This will permanently remove the selected exceptions.",
-      onConfirm: async () => {
-        try {
-          await Promise.all([...selExcs].map((id) => axios.delete(`${BOT_API}/bot/api/admin/exceptions/${id}`)));
-          setSelExcs(new Set());
-          await refreshExceptions();
-          notify("success", `${selExcs.size} exception${selExcs.size !== 1 ? "s" : ""} deleted`);
-        } catch (e) { notifyError(e, "Batch delete failed"); }
-        closeModal();
-      },
+  const batchDeleteExcs = () => {
+    const ids = [...selExcs];
+    setSelExcs(new Set());
+    deleteWithUndo({
+      keys: ids.map(exceptionKey),
+      urls: ids.map(exceptionUrl),
+      done: `${count(ids.length, "exception")} deleted`,
+      failed: notAllDeleted(ids.length, "exception"),
+      refresh: refreshExceptions,
     });
+  };
 
   return {
     handleSave, saveCharEdits, saveMemberSince, saveGraphColor,

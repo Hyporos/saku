@@ -3,6 +3,7 @@ import {
   NotificationActionsContext,
   NotificationListContext,
   type NotificationItem,
+  type NotificationOptions,
   type NotificationType,
 } from "./notifications";
 
@@ -37,13 +38,13 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
   }, [schedule]);
 
   const notify = useCallback(
-    (type: NotificationType, message: string, requested = 4000) => {
+    (type: NotificationType, message: string, requested = 4000, options: NotificationOptions = {}) => {
       const duration = type === "error" && requested > 0 ? Math.max(requested, ERROR_MIN_MS) : requested;
       const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       setNotifications((prev) => {
         // Keep at most 5 visible; drop oldest if needed
         const next = prev.length >= 5 ? prev.slice(1) : prev;
-        return [...next, { id, type, message, duration }];
+        return [...next, { id, type, message, duration, ...options }];
       });
 
       if (duration > 0) schedule(id, duration, () => dismiss(id));
