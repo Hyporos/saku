@@ -54,7 +54,7 @@ model.createMessage = async () => {
 };
 
 const { MAX_HISTORY } = model;
-const { saveTurn } = require("../src/features/chat/index.js");
+const { saveTurn } = require("../src/features/chat/memory.js");
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
