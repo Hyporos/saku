@@ -27,6 +27,7 @@ import { useDetailState } from "./hooks/useDetailState";
 import { useModals } from "./hooks/useModals";
 import { useActionLog } from "./hooks/useActionLog";
 import { useNotifications } from "../../context/notifications";
+import { isSessionExpired } from "../../context/auth";
 import type {
   Section,
   DrawerState,
@@ -445,6 +446,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   // Extracts a user-friendly error message from an Axios error response
   const notifyError = useCallback((e: unknown, fallback = "Something went wrong") => {
+    if (isSessionExpired(e)) return;
     const ax = e as import("axios").AxiosError<{ error?: string }>;
     const status = ax?.response?.status;
     if (status === 409) notify("error", ax?.response?.data?.error ?? "Name already in use");

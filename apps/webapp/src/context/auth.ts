@@ -20,3 +20,13 @@ export const AuthContext = createContext<AuthContextValue>({
   user: null,
   isLoading: true,
 });
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+// Request errors the session-expiry handler already told the user about, so callers skip their own toast
+const expiredErrors = new WeakSet<object>();
+
+export const markSessionExpired = (error: object) => expiredErrors.add(error);
+
+export const isSessionExpired = (error: unknown) =>
+  typeof error === "object" && error !== null && expiredErrors.has(error);
