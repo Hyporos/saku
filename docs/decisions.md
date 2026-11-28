@@ -89,7 +89,7 @@ Brian decides these; agents never do. Each has the recommendation from the 2026-
 
 ### Running it
 
-18. **Backups.** Each scan submit writes a full roster copy on the bot host and none is ever removed; there is no plan for backing up Mongo. <!-- gaps-9 -->
+18. **Backups.** Each week finalized from the panel writes a full roster copy on the bot host and none is ever removed; there is no plan for backing up Mongo. <!-- gaps-9 -->
 19. **Automatic checks on GitHub.** Running the tests, lint and build on each push uses GitHub Actions minutes. <!-- gaps-6 -->
 20. **Broken image links.** Embed icons and the dannis images point at Discord attachment links that have expired. They need hosting somewhere that lasts. <!-- gaps-11 -->
 21. **How main moves:** a pull request Brian merges (as in DeskHoppr) or agents fast-forward it after the checks pass (as in Farwand). Until he picks, agents push their own branch only. <!-- main-flow -->

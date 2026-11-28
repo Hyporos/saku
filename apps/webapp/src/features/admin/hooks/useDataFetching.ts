@@ -53,6 +53,10 @@ export function useDataFetching() {
   const exceptionsInFlightRef = useRef<Promise<void> | null>(null);
   // While the cached copy is on screen the mount fetch runs without a spinner
   const usersCachedRef = useRef(userData.length > 0);
+  // Only the latest request writes: an older one that answers late (the mount fetch racing a save's
+  // refresh) would put the pre-save list back on screen
+  const usersSeqRef = useRef(0);
+  const exceptionsSeqRef = useRef(0);
   const exceptionsCachedRef = useRef(exceptionsData.length > 0);
 
   const refreshUsers = useCallback((force = true): Promise<void> => {
@@ -60,9 +64,11 @@ export function useDataFetching() {
     if (!force && usersInFlightRef.current) return usersInFlightRef.current;
     if (!usersCachedRef.current) setUsersLoading(true);
     usersCachedRef.current = false;
+    const seq = ++usersSeqRef.current;
     const request = axios
       .get<UserDoc[]>(`${BOT_API}/bot/api/admin/users`)
       .then((res) => {
+        if (seq !== usersSeqRef.current) return;
         const next = Array.isArray(res.data) ? res.data : [];
         setUserData(next);
         setUsersError(false);
@@ -71,10 +77,12 @@ export function useDataFetching() {
       })
       .catch((e) => {
         console.error(e);
+        if (seq !== usersSeqRef.current) return;
         setUsersError(true);
         if (!isSessionExpired(e)) notify("error", "Couldn't load users and scores");
       })
       .finally(() => {
+        if (seq !== usersSeqRef.current) return;
         usersInFlightRef.current = null;
         setUsersLoading(false);
       }) as Promise<void>;
@@ -87,9 +95,11 @@ export function useDataFetching() {
     if (!force && exceptionsInFlightRef.current) return exceptionsInFlightRef.current;
     if (!exceptionsCachedRef.current) setExceptionsLoading(true);
     exceptionsCachedRef.current = false;
+    const seq = ++exceptionsSeqRef.current;
     const request = axios
       .get<ExceptionDoc[]>(`${BOT_API}/bot/api/admin/exceptions`)
       .then((res) => {
+        if (seq !== exceptionsSeqRef.current) return;
         const next = Array.isArray(res.data) ? res.data : [];
         setExceptionsData(next);
         setExceptionsError(false);
@@ -98,10 +108,12 @@ export function useDataFetching() {
       })
       .catch((e) => {
         console.error(e);
+        if (seq !== exceptionsSeqRef.current) return;
         setExceptionsError(true);
         if (!isSessionExpired(e)) notify("error", "Couldn't load exceptions");
       })
       .finally(() => {
+        if (seq !== exceptionsSeqRef.current) return;
         exceptionsInFlightRef.current = null;
         setExceptionsLoading(false);
       }) as Promise<void>;

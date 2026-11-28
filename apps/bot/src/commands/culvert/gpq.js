@@ -3,6 +3,7 @@ const culvertSchema = require("../../schemas/culvertSchema.js");
 const { EMOJI_IDS } = require("../../config/ids.js");
 const { getResetDates, MAX_SCORE } = require("../../domain/culvert/utils.js");
 const { setWeekScore } = require("../../domain/culvert/scores.js");
+const { clearScanCache } = require("../../api/scanCache.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -87,6 +88,7 @@ module.exports = {
       .reduce((best, score) => Math.max(best, score.score), 0);
 
     const { created } = await setWeekScore(character.name, reset, scoreOption, interaction.user.id);
+    clearScanCache(); // the webapp scanner holds its own copy of the scores
 
     // Handle Responses
     const isNewPB = scoreOption > bestScore;

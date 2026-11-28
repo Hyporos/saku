@@ -98,9 +98,12 @@ const adminSpellings = [
 ];
 for (const p of adminSpellings) {
   const { status, hit } = await forwarded(member, "GET", p);
-  // An encoded slash stays encoded, so the bot sees /rankings with an odd name, never an admin route.
   const reachedAdmin = hit && hit.path.toLowerCase().startsWith("/api/admin");
   check(`a member cannot reach an admin route through ${p}`, !reachedAdmin, `${status} ${hit?.path ?? "not forwarded"}`);
+}
+for (const p of ["/bot/api/rankings/..%2F..%2Fadmin/users", "/bot/api/user/%2e%2e%5cadmin"]) {
+  const { status, hit } = await forwarded(bee, "GET", p);
+  check(`an encoded slash is never forwarded: ${p}`, status === 404 && !hit, `${status}`);
 }
 
 const getAll = await forwarded(member, "GET", "/bot/api/getAll");

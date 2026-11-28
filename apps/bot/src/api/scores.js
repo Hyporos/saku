@@ -3,6 +3,7 @@ const culvertSchema = require("../schemas/culvertSchema.js");
 const { nameMatch, validWeek, MAX_SCORE } = require("../domain/culvert/utils.js");
 const { setWeekScore } = require("../domain/culvert/scores.js");
 const { isIsoDate, writeActionLog, fail, objectId } = require("./shared.js");
+const { clearScanCache } = require("./scanCache.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Individual culvert scores, by character+date or by score id.
@@ -49,6 +50,7 @@ router.post("/admin/scores", async (req, res) => {
 
     const existing = linked.scores?.find((s) => s.date === date);
     await setWeekScore(linked.name, date, score, owner._id);
+    clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: existing ? "Edit Score" : "Create Score",
       target: linked.name,
@@ -79,6 +81,7 @@ router.patch("/admin/scores/:character/:date(\\d{4}-\\d{2}-\\d{2})", async (req,
       { $set: { "characters.$[c].scores.$[s].score": score } },
       { arrayFilters: [{ "c.name": nameMatch(character) }, { "s.date": safeDate }] }
     );
+    clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: "Edit Score",
       target: String(req.params.character),
@@ -103,6 +106,7 @@ router.delete("/admin/scores/:character/:date(\\d{4}-\\d{2}-\\d{2})", async (req
       { "characters.name": nameMatch(character) },
       { $pull: { "characters.$.scores": { date: safeDate } } }
     );
+    clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: "Delete Score",
       target: String(req.params.character),
@@ -187,6 +191,7 @@ router.patch("/admin/scores/by-id/:scoreId", async (req, res) => {
       detailsParts.push(`Date updated from ${existingScore.date} to ${nextDate}`);
     }
 
+    clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: "Edit Score",
       target: String(ownerCharacter.name),
@@ -228,6 +233,7 @@ router.delete("/admin/scores/by-id/:scoreId", async (req, res) => {
       { $pull: { "characters.$[c].scores": { _id: scoreId } } },
       { arrayFilters: [{ "c.scores._id": scoreId }] }
     );
+    clearScanCache(); // the scanner's report reads these scores
     await writeActionLog(req, {
       action: "Delete Score",
       target: ownerCharacterName,

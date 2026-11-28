@@ -244,6 +244,9 @@ export function createApp({ sessionMiddleware } = {}) {
     if (!req.session.user) return res.status(401).json({ error: "Unauthorized" });
     const targetPath = new URL(req.path.replace(/^\/bot/, ""), "http://bot").pathname;
     const lower = targetPath.toLowerCase();
+    // An encoded slash or backslash names no real route, and a bot that ever decodes before routing
+    // would read it as a separator the checks below never saw.
+    if (/%(2f|5c)/.test(lower)) return res.status(404).json({ error: "Not found" });
     if (!FORWARDED_PREFIXES.some((prefix) => lower.startsWith(prefix)) && !isAdminPath(lower)) {
       return res.status(404).json({ error: "Not found" });
     }

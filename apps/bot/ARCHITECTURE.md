@@ -24,17 +24,21 @@ src/
     culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs
     culvert/chart.js    score index, percentiles, QuickChart URLs
     culvert/scanMatch.js turning a name read off a screenshot into a linked character
-    starboard.js
-    levels.js
+    culvert/scores.js   setting a character's score for a week: the one writer every path uses
+    culvert/finalize.js checking who is missing, then freezing a week's snapshot
+    culvert/roster.js   linking and renaming characters
+    culvert/characterMeta.js  class and level lookups from Nexon's rankings
+    birthdays.js  starboard.js  levels.js
 
   features/           self-contained features that own their whole pipeline
     chat/             Saku's AI (see "The chat feature" below)
-    scan/ocr.js       Claude OCR (Gemini when credits are out): the reader, the scan and group prompts, attachment fetching
+    scan/ocr.js       the screenshot reader (Claude, Gemini when credits are out), the prompts, attachment fetching.
+                      It reads images only: matching is in domain/culvert/scanMatch.js, writes in domain/culvert/scores.js
 
-  scheduling/         registry.js (cron jobs + DST), jobs.js, health.js, latencyMonitor.js
+  scheduling/         registry.js (cron jobs + DST), jobs.js, health.js, latencyMonitor.js, checklist.js
   api/                the Express API the webapp consumes (see "The API" below)
   canvas/             image generation (@napi-rs/canvas)
-  lib/                genuinely generic helpers: pagination, checklist, transient
+  lib/                genuinely generic helpers: pagination, transient, actionLog, loadCommands
 ```
 
 ### Where new code goes
@@ -54,8 +58,7 @@ src/
   existing folder.
 - **`domain/` must not import discord.js.** That is what makes it testable without a client.
 - **No `utils/`, `helpers/`, `types/`, `constants/`, `middleware/`.** A folder named after a part of
-  speech describes nothing, and every one of those has a home above. `utility/` used to exist and had
-  become a junk drawer of unrelated files — that is what this layout replaced.
+  speech describes nothing, and every one of those has a home above.
 - **The command loaders read exactly one level deep.** `index.js`, `deploy-commands.js` and `/reload`
   all `readdirSync(commands/<cat>)`. A subfolder under a command category is silently ignored.
 - **One file per top-level command**, subcommands included. A file under `commands/` without
@@ -78,17 +81,10 @@ module.exports = {
 
 `events/interactionCreate.js` reads those three fields and nothing else.
 
-**Why it changed.** It used to hold three hardcoded arrays of command names. Nothing failed when they
-drifted, and they had:
-
-- `/weekly` was documented in `/help` as bee and its description said `[BEE]`, but it was never in
-  `beeCommands` — so anyone could run it.
-- `"subtract"` was listed, but it is a subcommand of `/event`. The gate matched on
-  `interaction.commandName`, which is `"event"`, so that entry could never fire and `/event subtract`
-  was open to everyone.
-
-Both are fixed. `tests/permissions.js` asserts every command declares a valid tier and that every
-`[BEE]`/`[OWNER]` description tag matches the tier actually enforced, so the two cannot drift again.
+**Why.** It used to hold hardcoded arrays of command names, which drifted: `/weekly` was never in
+them, and `"subtract"` is a subcommand of `/event`, so a match on `commandName` could never fire.
+`tests/permissions.js` asserts every command declares a valid tier and that every `[BEE]`/`[OWNER]`
+description tag matches the tier actually enforced.
 
 How a command, its `/help` entry, a schema and a scheduled job are written:
 [docs/bot.md](../../docs/bot.md).
@@ -101,8 +97,8 @@ Was one large `routes.js`. Now one file per resource:
 
 | File | Serves |
 |---|---|
-| `index.js` | Mounts every resource router and applies the shared-secret gate **once** |
-| `shared.js` | Validators (`isDiscordId`, `isIsoDate`…), `writeActionLog`, `getActorId`, constants |
+| `index.js` | Mounts every resource router; applies the rate limit, the shared-secret gate and the admin gate **once**, then the body parsers |
+| `shared.js` | The two gates (`requireApiSecret`, `requireAdminActor`), validators (`isDiscordId`, `isIsoDate`…), `writeActionLog`, `getActorId`, constants |
 | `scanCache.js` | The scanner's short-lived view of characters + exceptions |
 | `public.js` | Read-only lookups the webapp renders from |
 | `users.js` `characters.js` `scores.js` `weeks.js` `exceptions.js` | Admin CRUD, one resource each |
@@ -113,15 +109,24 @@ Was one large `routes.js`. Now one file per resource:
 invalidate the scanner's cache, and those two routes now live in different files. Shared mutable state
 gets its own module rather than a circular import.
 
-**The secret gate is applied once in `index.js`.** Every route needs it, not just the admin ones —
-`/getAll` alone returns every character and their full score history. Do not re-apply it per file;
-`tests/api.js` asserts no resource file does.
+**The gates are applied once in `index.js`, in this order:** a rate limit (a backstop above the
+webapp's own per-user limits), the shared secret, the body parsers, then the admin check. Every route
+needs the secret, not just the admin ones: `/getAll` alone returns every character and their full
+score history. The secret check runs before any body is read, so an anonymous caller cannot make the
+bot buffer an upload. Do not re-apply a gate per file; `tests/api.js` asserts no resource file does.
+`GET /health` is the one open route, in `src/index.js` outside the router: status and uptime only.
 
 `tests/api.js` walks the mounted router tree and compares it against its list of every path. If you
-add or rename a route, update that list in the same change.
+add or rename a route, update that list in the same change. `tests/apiGate.js` drives the gates over
+real HTTP with a fake guild.
 
-- Admin identity reaches the bot in headers the webapp's proxy sets after its own bee check:
-  `x-admin-user-id` (read by `getActorId` for the action log), `x-admin-username`, `x-admin-is-owner`.
+- **Who is calling.** The webapp's proxy sends `x-admin-secret` and `x-admin-user-id`, nothing else.
+  Every `/admin` path (any letter case) then needs that id to be a bee, which the bot checks itself
+  against the guild (`actorIsBee`): the answer is cached for 60 seconds and, when the guild or the
+  member can't be fetched, the caller is not a bee (the owner still passes). A missing or malformed
+  id is a 401. Owner-only routes (the action log's clear, the DST switch) check `isOwner` on that id;
+  there is no owner header.
+- **Limits.** Bodies are 100 KB, except the scanner's scan route at 10 MB; 600 requests a minute.
 - The scanner routes take a week as an ISO date; anything else falls back to `lastReset` (or `reset`
   for `"this_week"`). They build `historicalNames` from the finalized week snapshots, which is what flags
   a name read off a screenshot as "renamed or unlinked".
@@ -158,24 +163,22 @@ Dependencies only point one way: `gameData` and `access` need nothing from the f
 `tools`, `wiki`, `guards`, `context` and `roster` need only `gameData`, `access`, `wiki` and `usage`;
 `memory` and `recall` need `model` and `usage`. Nothing requires `index.js`. `tests/chatModules.js` asserts
 there are no cycles, that each file exports only what it defines, and that `index.js` still exports
-the 19 names the rest of the bot uses.
+every name the rest of the bot uses.
 
-The split was made by cutting the original source text into the new files with a script, never by
-retyping, and checked by rendering the full prompt and tool list for a fixed set of turns before and
-after: byte-identical. Do the same for any further move: the persona and tool wording are tuned by
-hand against the live model and a retyped character changes Saku.
+Move text between these files by script, never by retyping, and check by rendering the full prompt and
+tool list for a fixed set of turns before and after: the persona and tool wording are tuned by hand
+against the live model and a retyped character changes Saku.
 
 All three model-chain walks (the turn, the summary fold, the ❓ explanation) go through
 `withModelChain` in `model.js`, so a model benched by one is skipped by all.
 
-### The trap this split has already sprung once
+### The trap
 
-Moving a block into a new module and forgetting to export one symbol **passes `node --check`, and the
-module still loads.** It only fails when that code path runs. `MAX_HISTORY` did exactly this and took
-the chat regression from 11/11 to 0/11. `tests/chatModules.js` and `tests/undefinedSymbols.js` now
-catch it.
+Forgetting to export one symbol from a moved block **passes `node --check`, and the module still
+loads**; it fails only when that path runs (`MAX_HISTORY` did this). `tests/chatModules.js` and
+`tests/undefinedSymbols.js` catch it.
 
-**After touching anything in this folder, run `pnpm test-chat` — a load check is not enough.**
+**After touching anything in this folder, a load check is not enough: ask Brian to run `pnpm test-chat`** (it calls the real model and costs credits, so never run it unasked).
 
 ---
 
@@ -191,29 +194,25 @@ match them against linked characters. That logic existed **three times** and the
 | I↔l retry | no | no | yes |
 | re-read the exception table per name | yes | yes | no |
 
-Whichever one you were reading, the other two were quietly worse at the same job. It is now one
-module. `/scan` and the scanner route hand a whole screenshot to `resolveScan`, which decides every
+It is now one module. `/scan` and the scanner route hand a whole screenshot to `resolveScan`, which decides every
 row (who it is, what is saved, what was learned, what a bee must check) without touching the database,
-and then do only the writes and the reporting. `/culvertping` only needs names, so it uses
+and then do only the writes (`setWeekScores` in `domain/culvert/scores.js`, which decides add or replace in
+the database so two screenshots of the same row can't both add one) and the reporting. `/culvertping` only needs names, so it uses
 `matchScannedName` and never learns anything.
 
 Nothing in `scanMatch.js` touches Discord. The pure part (`resolveScan`, `matchScannedName` and their
 helpers) is tested directly in `tests/scanMatch.js`; the small database helpers below it
-(`loadScanRoster`, `saveScanScores`, `saveMainMapping`, `saveLearned`, `undoMainMappings`) only read
+(`loadScanRoster`, `saveMainMapping`, `saveLearned`, `undoMainMappings`) only read
 and write what the pure part decided.
 
-**Three bugs the unification fixed**, all confirmed against the real 202-character roster:
+**Three bugs the unification fixed:**
 
 - An empty or `..`-only OCR line matched **whoever sorted first in the roster**. With no name to work
   from, the pattern became `^|$`, which matches every string there is.
 - Regex metacharacters were interpolated raw, so `a+b` matched `abrese` and an unbalanced bracket
   threw mid-scan.
 - Both commands re-queried the whole exception collection **once per scanned name** — a full guild
-  list cost ~200 queries to answer a question that cannot change mid-scan.
-
-A differential run over the real roster (994 realistic OCR inputs: clean reads, truncations, l/I and
-o/0 swaps, case drift, junk) matched the old behaviour on 991 and differed only on those three, in
-each case by correctly returning "no match" where the old code invented one.
+  list cost a query per row to answer a question that cannot change mid-scan.
 
 **Bracketed names and main mappings (guild list layout from 2026-11).** Guild membership belongs to
 an account group of up to six characters, and a row reads `Character(Main)`: whichever character the
@@ -285,13 +284,11 @@ renames the name inside groups too.
 `domain/culvert/utils.js` exports `normalizeName`. It deliberately folds characters people confuse in
 a name: `l`/`1`/`i` → `i`, and `o`/`0` → `o`.
 
-The cached rankings metadata (`characterMetaSchema`) is **keyed by it**. Anything reading that
-collection must key through the same function. A plain `toLowerCase()` missed **73 of 202** linked
-characters — `Adeldruu` is stored as `adeidruu`, `Rally` as `raiiy` — which silently emptied the
-`/rankings` class filter for a third of the roster.
+The cached rankings metadata (`characterMetaSchema`) is **keyed by it**: anything reading it must key
+through the same function. A plain `toLowerCase()` missed about a third of the
+linked characters (`Rally` is stored as `raiiy`), which silently emptied the `/rankings` class filter.
 
-It lives in `domain/` and both `features/chat` and `commands/culvert/rankings.js` import it. Do not
-copy it; that duplication is what caused the bug.
+Import it from `domain/`; never copy it.
 
 ---
 
@@ -299,8 +296,11 @@ copy it; that duplication is what caused the bug.
 
 | Suite | Guards |
 |---|---|
+| `pnpm test` | Every test that needs no database and no API key, in one run (`tests/run.js` lists them) |
 | `pnpm test-symbols` | **Every identifier is declared, imported, or a real global** |
 | `pnpm test-api` | Every API route still mounted, secret gate applied once |
+| `tests/apiGate.js` | The secret, bee and owner gates over real HTTP with a fake guild |
+| `tests/culvertWrites.js` | One score per week however many writes race; finalize planning |
 | `pnpm test-permissions` | Every command's tier, and tags matching enforcement |
 | `pnpm test-scan-match` | Screenshot matching: truncation, confusables, junk input, main mappings, declared groups and every scan rule |
 | `pnpm test-chat-modules` | Chat exports exist, no import cycles, public surface intact |
@@ -308,22 +308,16 @@ copy it; that duplication is what caused the bug.
 | `pnpm test-canvas` | Level card + leaderboard rendering, stall handling |
 | `pnpm test-graph` `test-birthday` `test-starboard` | Week clamping, birthday timing, starboard |
 
-`test-chat` calls the real model, so a run costs a little and one network-flaky case can fail on its
-own; re-run before assuming a break.
+`test-chat` calls the real model, so a run costs credits (ask Brian first) and one network-flaky case can
+fail on its own; re-run before assuming a break. `pnpm test` leaves out `test-starboard` and
+`test-birthdays`, which write rows and refuse to run unless `MONGO_URI` names a database ending in
+`-test` (`tests/testDb.js`), `test-graph`, which reads real weeks, and `test-chat`.
 
 ### `test-symbols` is the one to run after moving code
 
 Splitting a file breaks in a way nothing else catches: the code moves, the `require` at the top does
-not follow, and **`node --check` passes and the module still loads**. The failure waits until that one
-line runs — and if it sits inside a `catch`, possibly never, visibly.
-
-Splitting `routes.js` did this three times and none of it surfaced for weeks:
-
-| File | Lost | What it looked like |
-|---|---|---|
-| `api/characters.js` | `axios` | Renames silently stopped picking up a character's real capitalisation — the `ReferenceError` landed in a `catch {}` whose comment said "fallback to requested name" |
-| `api/actionLog.js` | `writeActionLog` | `POST /admin/action-log` answered 500 |
-| `api/exceptions.js` | `mongoose` | Editing or deleting an exception answered 500 |
+not follow, and the failure waits until that one line runs, possibly inside a `catch` where nobody sees it.
+Splitting `routes.js` did this three times and none of it surfaced for weeks (a lost `axios`, `writeActionLog` and `mongoose`; [mistakes-log.md](../../docs/mistakes-log.md#a-file-split-lost-three-imports)).
 
 `tests/undefinedSymbols.js` walks every file's scopes with acorn and reports any identifier that is
 neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDependency.
@@ -332,21 +326,14 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 
 ## Things that look wrong but are deliberate
 
-- **`/rankings` and `/profile` rank from live characters, not finalized week snapshots.** The
-  snapshots include everyone who has since left; placing a current member behind departed ones is not
-  a rank anyone wants. `/weekly` and `/graph`'s rank/median views *do* read snapshots, so historical
-  guild totals don't shrink as members leave. A finalized week can therefore show slightly different
-  numbers in `/rankings` than in `/weekly`, and that is correct.
-- **`/character link` never restores history.** It always starts a character at zero; putting an old
-  history back is `/character restore`'s job.
-- **The unlink snapshot expires after 90 days; finalized week history never does.** They are different
-  stores with different purposes — one is an undo button, the other is the guild's permanent record.
-- **`canvas/userRankingsCanvas.js` does not use `canvasUtils`' cached `avatarFor`, and must not.** A
-  page of thirty rows is a different problem from the level card's single avatar. Routing it through
-  the shared cache, or raising its 1500 ms deadline to match, was tried and reverted: every version
-  that shared the machinery ended with real members rendering as "Unknown Member". Only the default
-  avatar URL is shared, because a second copy of that literal is just a second thing to get wrong.
-  Its member lookups are one-at-a-time for the same reason.
+- **`/rankings` and `/profile` rank from live characters, not finalized week snapshots; `/weekly` and
+  `/graph`'s rank/median views read snapshots** ([decisions.md](../../docs/decisions.md), 5). A
+  finalized week can show different numbers in the two, on purpose.
+- **`/character link` never restores history, and the unlink snapshot expires after 90 days** while
+  finalized week history never does ([decisions.md](../../docs/decisions.md), 6).
+- **`canvas/userRankingsCanvas.js` does not use `canvasUtils`' cached `avatarFor`, and must not**
+  ([decisions.md](../../docs/decisions.md), 7): sharing it was tried and reverted, every version left
+  real members drawn as "Unknown Member". Only the default avatar URL is shared.
 
 ---
 
@@ -357,14 +344,16 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 | Any Discord role, channel, user or emoji id | `config/ids.js` |
 | The MapleStory rankings URLs | `domain/culvert/utils.js` |
 | The OCR prompts, the reader, attachment fetching | `features/scan/ocr.js` |
+| The webapp server's own copy of the role and owner ids (it can't import the bot's) | `apps/webapp/src/config/ids.js` |
+| Setting a week's score, finalizing, linking and renaming | `domain/culvert/scores.js`, `finalize.js`, `roster.js` |
 | API validators, `fail`, `objectId`, `getGuild` | `api/shared.js` |
 | Pagination chevrons | `EMOJIS.NAV` in `config/ids.js` |
 | The primary graph colour (`255,189,213`, Saku pink) | `GRAPH_COLOR` in `domain/culvert/chart.js` |
 
-**Read role and channel ids from `config/ids.js`, not from `process.env`.** Both `api/users.js` and
-`api/actionLog.js` read `process.env.BEE_ROLE_ID`/`OWNER_ID`, and an unset variable makes
-`roles.cache.has(undefined)` a silent false — every bee rendered in the admin panel as a plain member.
-It fails as "wrong answer", never as "misconfigured".
+**Read role and channel ids from `config/ids.js`, not from `process.env`.** An unset variable makes
+`roles.cache.has(undefined)` a silent false: every bee rendered in the admin panel as a plain member.
+It fails as "wrong answer", never as "misconfigured". The webapp server follows the same rule with
+`apps/webapp/src/config/ids.js`; no id comes from env in either app.
 
 **Do not alias a config value to a local constant** (`const BEE_ROLE_ID = ROLES.BEE`). Three files did
 it and it buys nothing; use `ROLES.BEE`, or `isBee(member, userId)` where the check is what you want.

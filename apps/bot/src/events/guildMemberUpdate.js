@@ -6,6 +6,9 @@ const { CHANNELS } = require("../config/ids.js");
 module.exports = {
   name: Events.GuildMemberUpdate,
   async execute(oldMember, newMember) {
+    // An uncached old member arrives as a partial with no nickname, which would log a false "added"
+    if (oldMember.partial) return;
+
     // Only send a log if the user nickname was changed
     if (oldMember.nickname === newMember.nickname) return;
 

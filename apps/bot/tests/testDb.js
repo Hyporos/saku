@@ -13,7 +13,7 @@ function testDbUri() {
   // The database is the path after the host list. The URI itself is never printed: it holds the password.
   const name = uri.match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]*)/)?.[1] ?? "";
   if (!name.endsWith("-test")) {
-    console.log(`Refusing to run: this test writes rows, so MONGO_URI must name a database ending in "-test" (it names "${name || "none"}").`);
+    console.log(`Refusing to run: this test writes rows, so MONGO_URI must name a database ending in "-test" (it names "${/^[\w-]+$/.test(name) ? name : "none it can read"}").`);
     process.exit(1);
   }
   return uri;

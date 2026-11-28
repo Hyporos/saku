@@ -63,6 +63,12 @@ const PORT = process.env.PORT || 25637;
 const server = app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server Started at ${PORT}`);
 });
+// A bot with no API looks alive on Discord while the panel is dead, so a failed listen ends the
+// process and lets the host restart it.
+server.on("error", (error) => {
+  console.error(`Error - The API could not listen on port ${PORT}:`, error);
+  process.exit(1);
+});
 
 // Create a new client instance
 const client = new Client({

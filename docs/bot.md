@@ -20,8 +20,10 @@ module.exports = {
 - Anything that hits the database, Nexon or a model calls `await interaction.deferReply()` first,
   then `interaction.editReply()`. Instant answers use `interaction.reply()`.
 - Errors meant for the user start `Error - ` and are ephemeral where only the caller needs to see them.
-- Discord error `10062` (unknown interaction: the member dismissed it before the bot answered) is
-  swallowed; anything else is re-thrown.
+- A command that throws is caught in `events/interactionCreate.js`, logged, and answered with a plain
+  "Something went wrong" reply so the member never sees "Saku is thinking..." forever. A command that
+  can outlive its interaction (Discord error `10062`, unknown interaction) swallows that code and
+  re-throws anything else.
 - Event handlers in `events/` export `{ name: Events.SomeEvent, async execute(...args) }` and are
   loaded by `index.js` on their own.
 
@@ -81,5 +83,12 @@ What each collection holds about people and how long: [privacy.md](privacy.md).
   Repeating times for one job come from a helper (`culvertReminder`), not written out per firing.
 - `createScheduledJob(client, channelId, cronExpression, messageFn)` in `scheduling/health.js` wraps
   `CronJob`; cron expressions have five fields.
-- `baseHour` is the intended Eastern hour; the DST offset in `src/data/dst-state.json`, toggled from the
-  admin panel, shifts it. Whether to keep that file is an [open decision](decisions.md#open-decisions).
+- `baseHour` is the intended Eastern hour; the DST offset in `src/data/dst-state.json`, switched by the owner from
+  the admin panel, shifts it. Whether to keep that file is an [open decision](decisions.md#open-decisions).
+
+## Writing culvert scores
+
+Every path that sets a character's score for a week (`/scan`, the panel's scanner, `/gpq`, `/character correct`, the scores API) goes
+through `domain/culvert/scores.js`; finalizing goes through `domain/culvert/finalize.js` and linking or renaming through
+`domain/culvert/roster.js`. Don't write `characters.scores` from a new place: add to those files so a week keeps one score per character.
+The week-score dedupe script (`apps/bot/scripts/dedupeWeekScores.js`) cleans what older writes left.

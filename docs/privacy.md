@@ -19,7 +19,7 @@ Last updated: 2026-11-28
 | `saku_character_meta` | Character name, class and level from Nexon's public rankings | Until deleted by hand |
 | `exceptions` | Character names and how the screenshot reader misreads them | Until deleted by hand |
 
-On the bot host, each scan submit also writes a full copy of every `culvert` row to `apps/bot/backups/` (git-ignored). Nothing prunes those files.
+On the bot host, each week finalized from the panel also writes a full copy of every `culvert` row to `apps/bot/backups/` (git-ignored). Nothing prunes those files. `/finalize` in Discord posts the same copy as a file instead.
 
 The webapp keeps a login session for bees: Discord id, username, avatar link and whether they are a bee, in one first-party cookie (`httpOnly`, `sameSite=lax`, `secure` in production, 24 hours).
 

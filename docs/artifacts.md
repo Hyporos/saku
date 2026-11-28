@@ -6,7 +6,7 @@ Pages made for Brian (pick rounds, reports, questions) are private artifacts. Th
 
 ## The Saku hub
 
-One private hub page holds every Saku page, in To pick, To view and Done; the `hub` skill keeps it and reads back the picks pages save into it. Its link is `hub.url` in `.claude/design-loop.json`; while that is empty, the next session that makes a page starts the hub with the `hub` skill and writes the link there in the same change.
+One private hub page holds every Saku page, in To pick, To view and Done; the `hub` skill keeps it and reads back the picks pages save into it. Its link is `hub.url` in `.claude/design-loop.json`: https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS.
 
 ## Master Index
 

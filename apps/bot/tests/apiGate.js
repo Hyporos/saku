@@ -1,5 +1,5 @@
 const express = require("express");
-const { ROLES, USERS } = require("../src/config/ids.js");
+const { ROLES, USERS, GUILD_ID } = require("../src/config/ids.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The bot's own gate, driven over real HTTP with a fake guild and no database. A capital letter in
@@ -8,7 +8,6 @@ const { ROLES, USERS } = require("../src/config/ids.js");
 
 const SECRET = "test-secret-0123456789";
 process.env.ADMIN_API_SECRET = SECRET;
-process.env.SAKU_GUILD_ID = "100000000000000001";
 
 const BEE_ID = "200000000000000002";
 const MEMBER_ID = "300000000000000003";
@@ -29,7 +28,7 @@ const guild = {
     },
   },
 };
-const client = { guilds: { cache: new Map([[process.env.SAKU_GUILD_ID, guild]]), fetch: async () => guild } };
+const client = { guilds: { cache: new Map([[GUILD_ID, guild]]), fetch: async () => guild } };
 
 let dstOffset = 0;
 const registry = {

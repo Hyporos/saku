@@ -2,7 +2,7 @@ const crypto = require("node:crypto");
 const mongoose = require("mongoose");
 const actionLogSchema = require("../schemas/actionLogSchema.js");
 const path = require("path");
-const { isBee } = require("../config/ids.js");
+const { isBee, GUILD_ID } = require("../config/ids.js");
 const { escapeRegex } = require("../domain/culvert/utils.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -98,10 +98,7 @@ const objectId = (value) =>
  */
 const getGuild = async (req) => {
   const client = req.app.get("client");
-  const guildId = process.env.SAKU_GUILD_ID;
-  return (
-    client?.guilds.cache.get(guildId) ?? (await client?.guilds.fetch(guildId).catch(() => null)) ?? null
-  );
+  return client?.guilds.cache.get(GUILD_ID) ?? (await client?.guilds.fetch(GUILD_ID).catch(() => null)) ?? null;
 };
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //

@@ -20,7 +20,7 @@ const CONTEXT_TOTAL_CAP = 4500;
 const cleanName = (name) =>
   String(name ?? "")
     .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
-    .replace(/[<>`"\\]/g, "")
+    .replace(/[<>`"\\\u201c\u201d\u201e\u201f\u2033\uff02]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 const speaker = (m) => cleanName(m.member?.displayName || m.author.username);

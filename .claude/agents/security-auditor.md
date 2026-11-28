@@ -10,8 +10,8 @@ You are an application-security reviewer for Saku. Read-only: report findings wi
 ## Facts to hold constant (verify each before relying on it; say so if one changed)
 
 - The bot's API (`apps/bot/src/api/`, mounted by `api/index.js`) is reachable from the internet. Every route, read ones included, sits behind the shared secret the webapp sends as `x-admin-secret`; read routes return the whole roster and score history.
-- Admin identity reaches the bot only through headers the webapp's proxy sets after its own role check (`x-admin-user-id`, `x-admin-username`, `x-admin-is-owner`). Nothing else may set them.
-- The webapp's server (`apps/webapp/src/server.js`, served on Vercel through `apps/webapp/api/index.js`) runs Discord OAuth, keeps the session, gates `/bot/api/admin/*` to bees and the owner, and forwards everything under `/bot/` to the bot.
+- Admin identity reaches the bot as `x-admin-user-id`, set by the webapp's proxy from the session; the bot checks that id's bee role itself against the guild (cached 60 seconds, denied when the guild can't be reached) and owner routes check `isOwner` on it. There is no owner header. The bot's only open route is `GET /health`.
+- The webapp's server (`apps/webapp/src/server.js`, served on Vercel through `apps/webapp/api/index.js`) runs Discord OAuth, keeps the session, needs a session on every `/bot/*` path, gates admin paths to bees, and forwards only the prefixes in `FORWARDED_PREFIXES`.
 - Ids come from `apps/bot/src/config/ids.js` in the bot. An unset id from `process.env` makes a role check silently false.
 - Secrets: AGENTS.md, Non-negotiables. Never print one while auditing; that a name is read is the check.
 - What goes to Anthropic, Google and quickchart.io: `docs/privacy.md`.

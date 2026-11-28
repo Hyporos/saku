@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-28
 
-The Saku admin panel in `apps/webapp`: what it is built with, how its parts fit, and its rules. Hosting and env vars: [deploy.md](deploy.md). File names inside `src/features/admin/` are moving in the current clean-up; trust the folder, check the file.
+The Saku admin panel in `apps/webapp`: what it is built with, how its parts fit, and its rules. Hosting and env vars: [deploy.md](deploy.md).
 
 ## Stack
 
@@ -16,26 +16,29 @@ The Saku admin panel in `apps/webapp`: what it is built with, how its parts fit,
 
 ## How it fits together
 
-- `src/server.js` is an Express server: Discord OAuth (`/auth/login`, `/auth/callback`, `/auth/me`, `/auth/logout`), the session cookie, and `/bot/*`, which forwards to the bot's API with the shared secret after a bee check on admin paths. In dev it runs on 8000 beside Vite on 5173; on Vercel it runs as a function (`api/index.js`).
+- `src/server.js` is an Express server: Discord OAuth (`/auth/login`, `/auth/callback`, `/auth/me`, `/auth/logout`), the session cookie, and the `/bot/*` proxy to the bot's API. In dev it runs on 8000 beside Vite on 5173; on Vercel it runs as a function (`api/index.js`).
+- **The proxy** needs a signed-in session on every `/bot/*` path (401 otherwise). It decides on the path the bot will receive (dot segments resolved, lowercased) and forwards only `FORWARDED_PREFIXES`: `/api/admin/`, `/api/character/`, `/api/rankings/` and `/api/user/`; anything else is a 404 even for a signed-in member, and so is any path with an encoded slash or backslash. Admin paths also need a bee in the session (403). It adds `x-admin-secret` and `x-admin-user-id` and nothing else; the bot checks the bee role again itself, live ([ARCHITECTURE.md](../apps/bot/ARCHITECTURE.md#the-api-srcapi)). Limits: 300 requests a minute per signed-in user, 60 for the scanner's scan path, 60 a minute per address on `/auth`; bodies 100 KB, 10 MB for scans.
+- **Login:** the OAuth `state` lives in its own short-lived cookie (path `/auth`), checked on the callback, so it survives another server instance answering; the session id is regenerated on login. The session itself is in the server's memory ([open decision 6](decisions.md#open-decisions)). CORS allows `http://localhost:5173`, `WEB_ORIGIN`, `sakubot.com`, `www.sakubot.com` and a request's own origin, with credentials. In production the server refuses to start without `SESSION_SECRET`.
+- **Ids:** the bee, Friends and owner ids the server checks are literals in `src/config/ids.js` (the same values as the bot's `config/ids.js`, which a Vercel deploy can't import). No id is read from env: `BEE_ROLE_ID`, `OWNER_ID` and `VITE_OWNER_ID` are gone.
 - The browser never calls the bot directly. API calls go to `/bot/...` on the webapp's own origin; `src/config/apiBase.ts` picks the base.
-- Login: Discord returns to `/auth/callback`, the server reads the person's roles in the Saku guild, and stores `{ id, username, avatar, isBee }` in the session. `src/context/AuthContext.tsx` loads `/auth/me` on start; `useAuth()` reads it.
-- Routes are in `src/App.tsx`. `/` goes to `/admin`; the `/admin/*` paths (users, characters, scores, exceptions, action log, scanner, scheduled tasks, and the user and character detail pages) all render `AdminPanel` behind a bee check. New protected routes use the same gate.
+- Login: Discord returns to `/auth/callback`, the server reads the person's roles in the Saku guild, and stores `{ id, username, avatar, isBee }` in the session (24 hours; `isOwner` is worked out from the id). `src/context/AuthContext.tsx` loads `/auth/me` on start; `useAuth()` reads it.
+- Routes are in `src/App.tsx`. `/` goes to `/admin` for a bee and to `/bees-only` (a plain page, `pages/BeesOnly.tsx`) for anyone else; the `/admin/*` paths (users, characters, scores, exceptions, action log, scanner, scheduled tasks, and the user and character detail pages) all render `AdminPanel` behind `ProtectedRoute requireBee`, which sends a non-bee to `/bees-only`. `/dashboard` (`pages/Dashboard.tsx`) is the half-built member page, open to any signed-in person ([open decision 15](decisions.md#open-decisions)). New protected routes use the same gate.
 - `AppLayout` in `App.tsx` is `flex flex-col h-dvh`; a page that fills the rest of the height puts `flex flex-1 min-h-0` on its outer element.
 
 ## The admin panel (`src/features/admin/`)
 
 - `context.tsx` holds what crosses tabs: navigation, the back trail, batch actions, modals. Add cross-tab behaviour there before patching a tab.
 - Detail pages go back with the context's `backTrail` / `goBackFromTrail`, never `navigate(-1)` or a hard-coded path. Load the target's data before navigating, so the page doesn't flash.
-- `tabs/` has one tab per admin section; `hooks/` the shared data fetching and state; `types.ts` every shape the admin area shares; `components/` its own parts.
+- `tabs/` has one tab per admin section; `scanner/` the scanner tab's parts and logic (`useScanner.ts`, `logic.ts`, its panels); `hooks/` the shared data fetching and state (`useDataFetching`, `useAdminMutations`, `useModals` and the like); `types.ts` every shape the admin area shares; `components/` its own parts.
 - List data loads cache-first and refreshes in the background. Nexon rankings responses are not cached.
 - Tables: with no rows, show the empty-state icon and words instead of column headers. Header sorting cycles ascending, descending, none. The Exceptions tab sorts by character name, descending, by default.
 - `DatePicker` (`src/components/DatePicker.tsx`): `allowedDays` (0 is Sunday; `[3]` is Wednesday only, preferred over the older `wednesdayOnly`), `compact`, `align="right"`, and `clearable`, which only real filters use, never edit or create forms.
 
 ### The scanner tab
 
-- `getCulvertWednesday(weekOffset)` gives the culvert Wednesday as an ISO date; `-1` is last week.
-- `imageNotFoundNamesRef` maps each screenshot to the names read off it that matched nobody, so adding an exception can target that image.
-- `historicalNames` (from finalized week snapshots) is what flags a name as "renamed or unlinked".
+- `getCulvertWednesday(weekOffset)` (`src/lib/culvertWeek.ts`) gives the culvert Wednesday as an ISO date; `-1` is last week.
+- `imageNotFoundNamesRef` (in `scanner/useScanner.ts`) maps each screenshot to the names read off it that matched nobody, so adding an exception can target that image.
+- The bot's scanner route builds `historicalNames` from the finalized week snapshots, which flags a name as "renamed or unlinked"; the tab only shows it.
 - The coverage panel is always shown, whatever the phase.
 
 ## Rules
@@ -45,7 +48,8 @@ The Saku admin panel in `apps/webapp`: what it is built with, how its parts fit,
 - **Types:** props interfaces sit in the component's file, named after it (`ChatMessageProps`); no `any` (use `unknown` and narrow); type hook results that aren't trivial; `as` only where TypeScript can't infer.
 - **Names:** components `PascalCase.tsx` (pages are default exports in `pages/`, shared components named exports in `components/`); hooks `useThing.tsx` (or `.ts`); helpers `camelCase.tsx`.
 - **Errors** from a request are logged or shown, never swallowed.
-- **Done** means `pnpm webapp:lint` (0 warnings) and `pnpm webapp:build` pass: a type error fails the Vercel build.
+- **Select:** pickers use `components/Select.tsx`; the old Dropdown is gone.
+- **Done** means `pnpm webapp:lint` (0 warnings), `pnpm webapp:build` and `pnpm webapp:test` pass (Vitest, then `tests/server.js`, which drives the proxy and login over HTTP with a fake session and a fake bot; no Discord, no network): a type error fails the Vercel build.
 
 ## Tailwind theme
 

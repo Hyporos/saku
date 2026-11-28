@@ -228,6 +228,29 @@ eq("before the game", memberSinceFrom("2004-01-01"), { reason: "tooEarly" });
   const cleaned = [{ ...docs[0], characters: [{ ...docs[0].characters[0], scores: docs[0].characters[0].scores.filter((s) => s._id !== "b") }] }];
   eq("a second run finds nothing more to remove", planDedupe(cleaned).same, []);
 
+  // An id-less copy would make the pull `_id: {$in: [null]}`, which takes every id-less score the
+  // character has, other weeks included.
+  const legacy = planDedupe([
+    {
+      _id: "111",
+      characters: [
+        {
+          name: "Katie",
+          scores: [
+            { date: "2026-11-18", score: 100 },
+            { _id: "b", date: "2026-11-18", score: 100 },
+            { date: "2026-11-11", score: 90 },
+            { date: "2026-11-11", score: 90 },
+            { date: "2026-11-04", score: 80 },
+          ],
+        },
+      ],
+    },
+  ]);
+  check("never plans to remove a copy with no id", legacy.same.every((r) => r.remove.every((id) => id != null)));
+  eq("an id-less copy is kept and the id'd one removed", legacy.same.map((r) => [r.week, r.remove]), [["2026-11-18", ["b"]]]);
+  eq("two id-less copies go to the by-hand list", legacy.differing.map((r) => [r.week, r.reason]), [["2026-11-11", "copies have no id"]]);
+
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);
 })();

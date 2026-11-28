@@ -219,7 +219,8 @@ const header = (count, channelId) => `${STAR_EMOJI} **${count}** <#${channelId}>
 async function syncStarboard(message, { reason = "reaction", allowRemoval = true } = {}) {
   if (!message?.guild || message.channelId === STARBOARD_CHANNEL_ID) return;
   if (inFlight.has(message.id)) {
-    rerun.set(message.id, { reason, allowRemoval });
+    // A live removal stays allowed even if the boot sweep (removal off) queues behind it.
+    rerun.set(message.id, { reason, allowRemoval: allowRemoval || Boolean(rerun.get(message.id)?.allowRemoval) });
     return;
   }
   inFlight.add(message.id);

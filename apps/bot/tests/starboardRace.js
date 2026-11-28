@@ -112,6 +112,28 @@ const check = async (name, fn) => {
     assert.strictEqual(rows.get(MESSAGE)?.count, 13);
   });
 
+  await check("a live removal queued behind the boot sweep still comes down", async () => {
+    rows.clear();
+    const board = stubBoard();
+    const deleted = [];
+    board.messages.delete = async (id) => deleted.push(id);
+    const gate = gateOnce();
+    const reactors = people(12);
+    const msg = stubMessage(reactors, board, gate);
+    rows.set(MESSAGE, { _id: MESSAGE, starboardId: "post0", count: 12, starrers: reactors.map((r) => r.id) });
+
+    const running = [syncStarboard(msg, { reason: "star added" })];
+    await new Promise((resolve) => setImmediate(resolve));
+    reactors.splice(5);
+    running.push(syncStarboard(msg, { reason: "star removed" }));
+    running.push(syncStarboard(msg, { reason: "startup", allowRemoval: false }));
+    gate.open();
+    await Promise.all(running);
+
+    assert.deepStrictEqual(deleted, ["post0"], "the post stayed up after the removal was queued");
+    assert.strictEqual(rows.has(MESSAGE), false);
+  });
+
   console.log(failed ? `\n${failed} failed` : "\nall passed");
   process.exit(failed ? 1 : 0);
 })();

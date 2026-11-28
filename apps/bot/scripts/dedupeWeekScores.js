@@ -36,8 +36,15 @@ function planDedupe(docs) {
       for (const [week, entries] of byWeek) {
         if (entries.length < 2) continue;
         const row = { ownerId: String(doc._id), name: character.name, week, scores: entries.map((e) => e.score) };
-        if (entries.every((e) => e.score === entries[0].score)) {
-          same.push({ ...row, remove: entries.slice(1).map((e) => e._id) });
+        // A copy with no _id cannot be pulled on its own: `_id: {$in: [null]}` matches every id-less
+        // score the character has, other weeks included. So an id-less copy is the one kept, and two
+        // of them go to the by-hand list.
+        const withoutId = entries.filter((e) => e._id == null).length;
+        if (withoutId > 1) {
+          differing.push({ ...row, reason: "copies have no id" });
+        } else if (entries.every((e) => e.score === entries[0].score)) {
+          const withId = entries.filter((e) => e._id != null);
+          same.push({ ...row, remove: (withoutId ? withId : withId.slice(1)).map((e) => e._id) });
         } else {
           differing.push(row);
         }
@@ -59,7 +66,9 @@ async function main() {
   for (const row of same) console.log(`  ${row.name}  ${row.week}  ${row.scores.join(" / ")}`);
 
   console.log(`\n${differing.length} duplicated week(s) whose copies differ, to settle by hand:`);
-  for (const row of differing) console.log(`  ${row.name}  ${row.week}  ${row.scores.join(" / ")}  (owner ${row.ownerId})`);
+  for (const row of differing) {
+    console.log(`  ${row.name}  ${row.week}  ${row.scores.join(" / ")}  (owner ${row.ownerId})${row.reason ? `  ${row.reason}` : ""}`);
+  }
 
   if (apply) {
     let removed = 0;
