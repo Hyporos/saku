@@ -30,10 +30,8 @@ const guild = {
 };
 const client = { guilds: { cache: new Map([[GUILD_ID, guild]]), fetch: async () => guild } };
 
-let dstOffset = 0;
 const registry = {
-  getDstOffset: () => dstOffset,
-  setDstOffset: (value) => { dstOffset = value; },
+  timeZone: "America/Toronto",
   getDefinitions: () => [],
   computeNextRun: () => null,
 };
@@ -117,13 +115,7 @@ const concrete = (routePath) =>
   check("the owner reaches a bee route", (await call("GET", "/admin/scheduled-tasks", { headers: owner })) === 200);
   check("a bee reaches nothing through /ADMIN", (await call("GET", "/ADMIN/scheduled-tasks", { headers: bee })) === 404);
 
-  const beeDst = await call("PATCH", "/admin/scheduled-tasks/dst", {
-    headers: { ...bee, "x-admin-is-owner": "true" },
-    body: JSON.stringify({ dstOffset: 1 }),
-  });
-  check("a bee with the owner header cannot change DST", beeDst === 403 && dstOffset === 0, `${beeDst}`);
-  const ownerDst = await call("PATCH", "/admin/scheduled-tasks/dst", { headers: owner, body: JSON.stringify({ dstOffset: 1 }) });
-  check("the owner can change DST", ownerDst === 200 && dstOffset === 1, `${ownerDst}`);
+  check("the daylight saving switch is gone", (await call("PATCH", "/admin/scheduled-tasks/dst", { headers: owner, body: JSON.stringify({ dstOffset: 1 }) })) === 404);
 
   const beeClear = await call("DELETE", "/admin/action-log", { headers: { ...bee, "x-admin-is-owner": "true" } });
   check("a bee with the owner header cannot clear the action log", beeClear === 403, `${beeClear}`);
@@ -136,8 +128,8 @@ const concrete = (routePath) =>
   const huge = `{"x":"${"a".repeat(5 * 1024 * 1024)}`; // broken JSON on purpose: parsing it would 400
   check("an oversized body without the secret is refused before parsing", (await call("POST", "/admin/scanner/scan", { body: huge })) === 403);
 
-  const big = JSON.stringify({ dstOffset: 1, pad: "a".repeat(200 * 1024) });
-  check("a 200 KB body on an ordinary route is refused", (await call("PATCH", "/admin/scheduled-tasks/dst", { headers: owner, body: big })) === 413);
+  const big = JSON.stringify({ name: "x", pad: "a".repeat(200 * 1024) });
+  check("a 200 KB body on an ordinary route is refused", (await call("POST", "/admin/exceptions", { headers: owner, body: big })) === 413);
 
   server.close();
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");

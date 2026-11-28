@@ -81,9 +81,10 @@ const safeTick = (label, fn) => async () => {
  * @param {string} channel - The channel id for the message to be sent to.
  * @param {string} schedule - The cron schedule to be used for the job.
  * @param {string|Function} message - The message to be sent to the channel, or a function that returns the message.
+ * @param {string} timeZone - The IANA zone the schedule is read in, so the host's own zone never matters.
  */
 
-const createScheduledJob = (client, channelId, schedule, message) => {
+const createScheduledJob = (client, channelId, schedule, message, timeZone) => {
   return new CronJob(
     schedule,
     safeTick(`message to ${channelId}`, async () => {
@@ -96,7 +97,10 @@ const createScheduledJob = (client, channelId, schedule, message) => {
 
       const messageContent = typeof message === "function" ? message() : message;
       await channel.send(messageContent);
-    })
+    }),
+    null,
+    false,
+    timeZone
   );
 };
 

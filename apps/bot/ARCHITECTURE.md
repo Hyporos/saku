@@ -35,7 +35,7 @@ src/
     scan/ocr.js       the screenshot reader (Claude, Gemini when credits are out), the prompts, attachment fetching.
                       It reads images only: matching is in domain/culvert/scanMatch.js, writes in domain/culvert/scores.js
 
-  scheduling/         registry.js (cron jobs + DST), jobs.js, health.js, latencyMonitor.js, checklist.js
+  scheduling/         registry.js (cron jobs, Toronto time), jobs.js, health.js, latencyMonitor.js, checklist.js
   api/                the Express API the webapp consumes (see "The API" below)
   canvas/             image generation (@napi-rs/canvas)
   lib/                genuinely generic helpers: pagination, transient, actionLog, loadCommands
@@ -124,7 +124,7 @@ real HTTP with a fake guild.
   Every `/admin` path (any letter case) then needs that id to be a bee, which the bot checks itself
   against the guild (`actorIsBee`): the answer is cached for 60 seconds and, when the guild or the
   member can't be fetched, the caller is not a bee (the owner still passes). A missing or malformed
-  id is a 401. Owner-only routes (the action log's clear, the DST switch) check `isOwner` on that id;
+  id is a 401. Owner-only routes (the action log's clear) check `isOwner` on that id;
   there is no owner header.
 - **Limits.** Bodies are 100 KB, except the scanner's scan route at 10 MB; 600 requests a minute.
 - The scanner routes take a week as an ISO date; anything else falls back to `lastReset` (or `reset`
