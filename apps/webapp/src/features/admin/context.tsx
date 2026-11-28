@@ -2,6 +2,9 @@ import {
   createContext,
   useContext,
   useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
   useState,
   useEffect,
   type ReactNode,
@@ -26,6 +29,7 @@ import { useTabState } from "./hooks/useTabState";
 import { useDetailState } from "./hooks/useDetailState";
 import { useModals } from "./hooks/useModals";
 import { useActionLog } from "./hooks/useActionLog";
+import { AdminDataContext, type AdminDataValue } from "./dataContext";
 import { useNotifications } from "../../context/notifications";
 import { isSessionExpired } from "../../context/auth";
 import type {
@@ -1319,5 +1323,27 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     refreshScheduledTasks, toggleScheduledTasksDst,
   };
 
-  return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
+  // openCharDetail is rebuilt every render; the scanner gets a stable wrapper around the latest one
+  const openCharDetailRef = useRef(openCharDetail);
+  useLayoutEffect(() => {
+    openCharDetailRef.current = openCharDetail;
+  });
+  const stableOpenCharDetail = useCallback<AdminDataValue["openCharDetail"]>(
+    (...args) => openCharDetailRef.current(...args),
+    []
+  );
+
+  const dataValue = useMemo<AdminDataValue>(
+    () => ({
+      refreshUsers, refreshActionLog, openCharDetail: stableOpenCharDetail,
+      liveCharacters, liveScores, activeToolSection,
+    }),
+    [refreshUsers, refreshActionLog, stableOpenCharDetail, liveCharacters, liveScores, activeToolSection]
+  );
+
+  return (
+    <AdminDataContext.Provider value={dataValue}>
+      <AdminContext.Provider value={value}>{children}</AdminContext.Provider>
+    </AdminDataContext.Provider>
+  );
 };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { PAGE_SIZE, DATE_SORT_FIELDS } from "../constants";
 import { normalizeCharName } from "../utils";
@@ -82,32 +82,57 @@ export function useTabState({
 
   // ⎯⎯ Derived filtered + paginated views ⎯⎯ //
 
-  const filteredUsers = liveUsers.filter((u) =>
-    normalizeCharName(u.id).toLowerCase().includes(normalizeCharName(userSearch).toLowerCase()) ||
-    normalizeCharName(u.username ?? "").toLowerCase().includes(normalizeCharName(userSearch).toLowerCase())
+  // Memoized so typing in one tab's search doesn't re-filter and re-sort the other three
+  const filteredUsers = useMemo(() => {
+    const q = normalizeCharName(userSearch).toLowerCase();
+    return liveUsers.filter((u) =>
+      normalizeCharName(u.id).toLowerCase().includes(q) ||
+      normalizeCharName(u.username ?? "").toLowerCase().includes(q)
+    );
+  }, [liveUsers, userSearch]);
+  const { pageCount: userPageCount, paged: pagedUsers } = useMemo(
+    () => applySortAndPage(filteredUsers, userSort, userPage),
+    [filteredUsers, userSort, userPage]
   );
-  const { pageCount: userPageCount, paged: pagedUsers } = applySortAndPage(filteredUsers, userSort, userPage);
 
-  const filteredChars = liveCharacters.filter(
-    (c) =>
-      normalizeCharName(c.name).toLowerCase().includes(normalizeCharName(charSearch).toLowerCase()) ||
-      String(c.userId).toLowerCase().includes(charSearch.toLowerCase())
+  const filteredChars = useMemo(() => {
+    const q = normalizeCharName(charSearch).toLowerCase();
+    return liveCharacters.filter(
+      (c) =>
+        normalizeCharName(c.name).toLowerCase().includes(q) ||
+        String(c.userId).toLowerCase().includes(charSearch.toLowerCase())
+    );
+  }, [liveCharacters, charSearch]);
+  const { pageCount: charPageCount, paged: pagedChars } = useMemo(
+    () => applySortAndPage(filteredChars, charSort, charPage),
+    [filteredChars, charSort, charPage]
   );
-  const { pageCount: charPageCount, paged: pagedChars } = applySortAndPage(filteredChars, charSort, charPage);
 
-  const filteredScores = liveScores.filter(
-    (s) =>
-      normalizeCharName(s.character).toLowerCase().includes(normalizeCharName(scoreSearch).toLowerCase()) &&
-      (!scoreDateFilter || s.date === scoreDateFilter)
+  const filteredScores = useMemo(() => {
+    const q = normalizeCharName(scoreSearch).toLowerCase();
+    return liveScores.filter(
+      (s) =>
+        normalizeCharName(s.character).toLowerCase().includes(q) &&
+        (!scoreDateFilter || s.date === scoreDateFilter)
+    );
+  }, [liveScores, scoreSearch, scoreDateFilter]);
+  const { pageCount: scorePageCount, paged: pagedScores } = useMemo(
+    () => applySortAndPage(filteredScores, scoreSort, scorePage),
+    [filteredScores, scoreSort, scorePage]
   );
-  const { pageCount: scorePageCount, paged: pagedScores } = applySortAndPage(filteredScores, scoreSort, scorePage);
 
-  const filteredExceptions = [...exceptionsData].filter(
-    (e) =>
-      normalizeCharName(e.name).toLowerCase().includes(normalizeCharName(excSearch).toLowerCase()) ||
-      normalizeCharName(e.exception).toLowerCase().includes(normalizeCharName(excSearch).toLowerCase())
+  const filteredExceptions = useMemo(() => {
+    const q = normalizeCharName(excSearch).toLowerCase();
+    return exceptionsData.filter(
+      (e) =>
+        normalizeCharName(e.name).toLowerCase().includes(q) ||
+        normalizeCharName(e.exception).toLowerCase().includes(q)
+    );
+  }, [exceptionsData, excSearch]);
+  const { pageCount: excPageCount, paged: pagedExcs } = useMemo(
+    () => applySortAndPage(filteredExceptions, excSort, excPage),
+    [filteredExceptions, excSort, excPage]
   );
-  const { pageCount: excPageCount, paged: pagedExcs } = applySortAndPage(filteredExceptions, excSort, excPage);
 
   return {
     // Users

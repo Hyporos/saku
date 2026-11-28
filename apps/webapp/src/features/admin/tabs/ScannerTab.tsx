@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { memo, useState, useRef, useCallback, useEffect } from "react";
 import {
   FaCamera,
   FaCloudUploadAlt,
@@ -14,7 +14,7 @@ import axios from "axios";
 import { cn } from "../../../lib/utils";
 import { getCulvertWednesday } from "../../../lib/culvertWeek";
 import { BOT_API } from "../constants";
-import { useAdminContext } from "../context";
+import { useAdminData } from "../dataContext";
 import { useNotifications } from "../../../context/notifications";
 import AutocompleteInput from "../../../components/AutocompleteInput";
 import DatePicker from "../../../components/DatePicker";
@@ -170,8 +170,9 @@ const Tooltip = ({ text, children }: { text: string; children: React.ReactNode }
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-export const ScannerTab = () => {
-  const { refreshUsers, refreshActionLog, openCharDetail, liveCharacters, liveScores, activeToolSection } = useAdminContext();
+// memo: the scanner stays mounted behind every other tab, so it must not re-render with them
+const ScannerTabView = () => {
+  const { refreshUsers, refreshActionLog, openCharDetail, liveCharacters, liveScores, activeToolSection } = useAdminData();
   const { notify } = useNotifications();
 
   const [images, setImages] = useState<ImageFile[]>([]);
@@ -1940,3 +1941,5 @@ const CoveragePanel = ({ liveCharacters, liveScores, selectedWeek, lastScan, onV
     </div>
   );
 };
+
+export const ScannerTab = memo(ScannerTabView);

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { BOT_API } from "../constants";
 import { useNotifications } from "../../../context/notifications";
@@ -111,16 +111,17 @@ export function useDataFetching() {
 
   // ⎯⎯ Derived flat views ⎯⎯ //
 
-  const liveUsers: LiveUser[] = userData.map((u) => ({
+  // Memoized on the raw data: rebuilding these (every score, sorted) on each render made typing slow
+  const liveUsers: LiveUser[] = useMemo(() => userData.map((u) => ({
     id: u._id,
     graphColor: u.graphColor,
     characterCount: u.characters.length,
     username: u.username ?? null,
     nickname: u.nickname ?? null,
     role: u.role ?? null,
-  }));
+  })), [userData]);
 
-  const liveCharacters: CharDetail[] = userData.flatMap((u) =>
+  const liveCharacters: CharDetail[] = useMemo(() => userData.flatMap((u) =>
     u.characters.map((c) => {
       const participated = c.scores.filter((s) => s.score > 0).length;
       const total = c.scores.length;
@@ -131,9 +132,9 @@ export function useDataFetching() {
         participationRate: total > 0 ? Math.round((participated / total) * 100) : 0,
       };
     })
-  );
+  ), [userData]);
 
-  const liveScores: LiveScore[] = liveCharacters
+  const liveScores: LiveScore[] = useMemo(() => liveCharacters
     .flatMap((c) =>
       c.scores.map((s) => ({
         _id: s._id,
@@ -143,7 +144,7 @@ export function useDataFetching() {
         score: s.score,
       }))
     )
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => b.date.localeCompare(a.date)), [liveCharacters]);
 
   return {
     userData, setUserData, usersLoading, usersError,
