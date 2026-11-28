@@ -1,5 +1,5 @@
 const { MODEL_CHAIN, MAX_TOOL_ROUNDS, MAX_HISTORY, MAX_OUTPUT_TOKENS, MODEL_COOLDOWN_MS, createMessage, textOf, servedBy, echoContent, isMissingModel } = require("./model.js");
-const { usageKey, loadUsage, spentOn, countRequest, countTurn, modelCost, turnCost, countTokens, estimatedCost } = require("./usage.js");
+const { usageKey, loadUsage, spentOn, countTurn, modelCost, turnCost, countTokens, estimatedCost } = require("./usage.js");
 const axios = require("axios");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const chatSchema = require("../../schemas/chatSchema.js");
@@ -999,7 +999,7 @@ async function runTool(name, args, ctx) {
 
   if (name === "getUsage") {
     const usage = await loadUsage();
-    const used = MODEL_CHAIN.reduce((sum, m) => sum + spentOn(m), 0);
+    const used = Object.values(usage.requests ?? {}).reduce((sum, n) => sum + n, 0);
     const totals = Object.values(usage.tokens ?? {}).reduce(
       (sum, t) => ({
         prompt: sum.prompt + (t.prompt ?? 0),
@@ -1437,7 +1437,6 @@ async function explainTurn(record) {
 
   for (const modelId of availableModels()) {
     try {
-      countRequest(modelId);
       const result = await createMessage({ model: modelId, messages: [{ role: "user", content: prompt }] });
       countTokens(servedBy(result, modelId), result.usage);
       if (result.stop_reason === "refusal") return null;
@@ -1502,7 +1501,6 @@ async function summarize(previous, dropped, sink = null) {
 
   for (const modelId of availableModels()) {
     try {
-      countRequest(modelId);
       const result = await createMessage({ model: modelId, messages: [{ role: "user", content: prompt }] });
       const served = servedBy(result, modelId);
       countTokens(served, result.usage);
@@ -2215,7 +2213,6 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // automatic cache breakpoint rides the end of the conversation, so each tool round reads the
     // rounds before it from cache instead of paying for them again.
     const send = async ({ last = false } = {}) => {
-      countRequest(modelId);
       const result = await createMessage({
         model: modelId,
         system,

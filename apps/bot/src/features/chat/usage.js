@@ -1,7 +1,9 @@
 const usageSchema = require("../../schemas/usageSchema.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
+const timezone = require("dayjs/plugin/timezone");
 dayjs.extend(utc);
+dayjs.extend(timezone);
 const { MODEL_CHAIN } = require("./model.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -11,7 +13,8 @@ const { MODEL_CHAIN } = require("./model.js");
 // The chat key is on billing, so there is no daily ceiling to ration and nothing to run out of.
 // Counting stays: it is the only record of what a day actually cost.
 
-// USD per 1,000,000 tokens, from Anthropic's model pricing on 2026-10-29. Correct them there, not
+// USD per 1,000,000 tokens, from Anthropic's model pricing on 2026-10-29 (Sonnet 5.5's cache read
+// corrected to 0.10 on 2026-11-28). Correct them there, not
 // from memory. `cached` is the cache-read rate; cache writes (5-minute TTL) bill at 1.25x `in`.
 // Thinking bills at the output rate and is already inside output_tokens. claude-opus-5 is here
 // because it is where a refusal fallback can land, and Gemini because an empty balance lands there.
@@ -19,7 +22,7 @@ const { MODEL_CHAIN } = require("./model.js");
 // so the table can be filled in.
 const PRICES = {
   "claude-opus-5-5": { in: 4, out: 20, cached: 0.2 },
-  "claude-sonnet-5-5": { in: 2, out: 10, cached: 0.2 },
+  "claude-sonnet-5-5": { in: 2, out: 10, cached: 0.1 },
   "claude-opus-5": { in: 5, out: 25, cached: 0.5 },
   // Prompts over 100K tokens bill at 0.5 / 2.5; a chat request never gets near that.
   "claude-haiku-5-5": { in: 0.1, out: 0.5, cached: 0.01 },
@@ -46,13 +49,6 @@ async function loadUsage() {
 const spentOn = (model) => usage.requests[usageKey(model)] ?? 0;
 
 const saveUsage = (update) => usageSchema.updateOne({ _id: usage.day }, { ...update, $set: { ...update.$set, updatedAt: new Date() } }, { upsert: true }).catch((err) => console.error("Error - Saku usage write failed:", err?.message));
-
-function countRequest(model) {
-  if (!usage) return;
-  const key = usageKey(model);
-  usage.requests[key] = (usage.requests[key] ?? 0) + 1;
-  saveUsage({ $inc: { [`requests.${key}`]: 1 } }); // fire and forget, a counter isn't worth the latency
-}
 
 // The API reports a prompt in three disjoint parts: input_tokens (fresh), cache_read_input_tokens and
 // cache_creation_input_tokens. prompt is their sum, so the 💳 card and getUsage read the whole prompt.
@@ -88,12 +84,16 @@ function modelCost(model, t) {
 
 const turnCost = (turn) => Object.entries(turn.byModel).reduce((sum, [model, t]) => sum + modelCost(model, t), 0);
 
+// Requests are counted here too, under the model that served them, so a row's request count and its
+// tokens describe the same requests: counted by the chain model, a Gemini or refusal-fallback row
+// showed tokens with no requests. Fire and forget, a counter isn't worth the latency.
 function countTokens(model, meta) {
   if (!usage || !meta) return;
   const key = usageKey(model);
   const add = tokensOf(meta);
+  usage.requests[key] = (usage.requests[key] ?? 0) + 1;
   const current = (usage.tokens[key] ??= { prompt: 0, output: 0, cached: 0, written: 0 });
-  const inc = {};
+  const inc = { [`requests.${key}`]: 1 };
   // All four go in every time, zeros included. A cached count of 0 is the single most useful number
   // here, and skipping it would leave the field absent and indistinguishable from never measured.
   for (const [field, value] of Object.entries(add)) {
@@ -121,10 +121,8 @@ function estimatedCost() {
 
 module.exports = {
   usageKey,
-  usage,
   loadUsage,
   spentOn,
-  countRequest,
   countTurn,
   modelCost,
   turnCost,
