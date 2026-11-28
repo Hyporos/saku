@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
@@ -5,10 +6,16 @@ import Notifications from "./components/Notifications";
 import useAuth from "./hooks/useAuth";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
-import Dashboard from "./pages/Dashboard";
-import AdminPanel from "./pages/AdminPanel";
-import Login from "./pages/Login";
 import BeesOnly from "./pages/BeesOnly";
+
+// Each page is its own chunk: the admin never downloads the dashboard's chart library
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const AdminPanel = lazy(() => import("./pages/AdminPanel"));
+const Login = lazy(() => import("./pages/Login"));
+
+// Fallbacks take the box of the page that replaces them, so nothing jumps when it arrives
+const PAGE_FALLBACK = <div className="flex flex-1 min-h-0" />;
+const LOGIN_FALLBACK = <div className="bg-background h-dvh" />;
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -57,7 +64,9 @@ const RootRedirect = () => {
 const AdminRoute = () => (
   <ProtectedRoute requireBee>
     <AppLayout noFooter>
-      <AdminPanel />
+      <Suspense fallback={PAGE_FALLBACK}>
+        <AdminPanel />
+      </Suspense>
     </AppLayout>
   </ProtectedRoute>
 );
@@ -71,7 +80,14 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          <Route
+            path="/login"
+            element={
+              <Suspense fallback={LOGIN_FALLBACK}>
+                <Login />
+              </Suspense>
+            }
+          />
 
           <Route
             path="/"
@@ -97,7 +113,9 @@ function App() {
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <Dashboard />
+                  <Suspense fallback={PAGE_FALLBACK}>
+                    <Dashboard />
+                  </Suspense>
                 </AppLayout>
               </ProtectedRoute>
             }
