@@ -39,15 +39,23 @@ export function useDataFetching() {
   const [exceptionsData, setExceptionsData] = useState<ExceptionDoc[]>(() => readCache<ExceptionDoc[]>(exceptionsCacheKey) ?? []);
   const [exceptionsLoading, setExceptionsLoading] = useState(false);
 
-  // Refs track whether data has been loaded so refreshX(false) can short-circuit
-  // without closing over state (which would cause new callback refs on every load).
-  const usersLoadedRef = useRef((readCache<UserDoc[]>(usersCacheKey)?.length ?? 0) > 0);
-  const exceptionsLoadedRef = useRef((readCache<ExceptionDoc[]>(exceptionsCacheKey)?.length ?? 0) > 0);
+  // The cache only paints the first frame: each mount still fetches once, so a reload shows
+  // what changed since. The refs let a section switch (force=false) skip a list already
+  // fetched, and share a request still in flight, without closing over state.
+  const usersLoadedRef = useRef(false);
+  const exceptionsLoadedRef = useRef(false);
+  const usersInFlightRef = useRef<Promise<void> | null>(null);
+  const exceptionsInFlightRef = useRef<Promise<void> | null>(null);
+  // While the cached copy is on screen the mount fetch runs without a spinner
+  const usersCachedRef = useRef(userData.length > 0);
+  const exceptionsCachedRef = useRef(exceptionsData.length > 0);
 
   const refreshUsers = useCallback((force = true): Promise<void> => {
     if (!force && usersLoadedRef.current) return Promise.resolve();
-    setUsersLoading(true);
-    return axios
+    if (!force && usersInFlightRef.current) return usersInFlightRef.current;
+    if (!usersCachedRef.current) setUsersLoading(true);
+    usersCachedRef.current = false;
+    const request = axios
       .get<UserDoc[]>(`${BOT_API}/bot/api/admin/users`)
       .then((res) => {
         const next = Array.isArray(res.data) ? res.data : [];
@@ -56,13 +64,20 @@ export function useDataFetching() {
         writeCache(usersCacheKey, next);
       })
       .catch(console.error)
-      .finally(() => setUsersLoading(false)) as Promise<void>;
+      .finally(() => {
+        usersInFlightRef.current = null;
+        setUsersLoading(false);
+      }) as Promise<void>;
+    usersInFlightRef.current = request;
+    return request;
   }, []);
 
   const refreshExceptions = useCallback((force = true): Promise<void> => {
     if (!force && exceptionsLoadedRef.current) return Promise.resolve();
-    setExceptionsLoading(true);
-    return axios
+    if (!force && exceptionsInFlightRef.current) return exceptionsInFlightRef.current;
+    if (!exceptionsCachedRef.current) setExceptionsLoading(true);
+    exceptionsCachedRef.current = false;
+    const request = axios
       .get<ExceptionDoc[]>(`${BOT_API}/bot/api/admin/exceptions`)
       .then((res) => {
         const next = Array.isArray(res.data) ? res.data : [];
@@ -71,7 +86,12 @@ export function useDataFetching() {
         writeCache(exceptionsCacheKey, next);
       })
       .catch(console.error)
-      .finally(() => setExceptionsLoading(false)) as Promise<void>;
+      .finally(() => {
+        exceptionsInFlightRef.current = null;
+        setExceptionsLoading(false);
+      }) as Promise<void>;
+    exceptionsInFlightRef.current = request;
+    return request;
   }, []);
 
   // ⎯⎯ Derived flat views ⎯⎯ //

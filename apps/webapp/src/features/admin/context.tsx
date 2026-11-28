@@ -496,16 +496,14 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       refreshUsers(false);
     }
     if (activeSection === "exceptions") refreshExceptions(false);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSection]);
+  }, [activeSection, refreshUsers, refreshExceptions]);
 
-  // Warm caches on initial mount so tab switches feel instant
+  // Fetch everything once on mount (over the cached copy) so tab switches feel instant
   useEffect(() => {
     refreshUsers(false);
     refreshExceptions(false);
     refreshScheduledTasks();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refreshUsers, refreshExceptions, refreshScheduledTasks]);
 
   // Keep character detail in sync with route slug
   useEffect(() => {
