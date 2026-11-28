@@ -16,7 +16,7 @@ Every artifact made for Brian goes into the Master Index the same day: https://c
 |---|---|
 | `title` | Starts with "Saku" |
 | `url` | The artifact's link |
-| `project` | `Other` (the index has no Saku project yet; an open decision) |
+| `project` | `Saku`: every Saku page is filed under the Saku project |
 | `kind` | Mockups and picks, Questions, Plan, Checklist, Report, Update, Database page, Research, Reference or Tool |
 | `state` | `open`, `on hold`, `done` or `dropped` |
 | `next` | What's left and who it waits on, at most 12 words; empty when done or dropped |
