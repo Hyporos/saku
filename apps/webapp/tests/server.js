@@ -5,8 +5,8 @@ import path from "node:path";
 import express from "express";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-// The webapp server's /bot/* proxy and /auth routes, driven over HTTP with a fake session and a fake
-// bot. Run with `node tests/server.js` from apps/webapp. No Discord, no network.
+// The webapp server's /bot/* proxy and /auth routes, driven over HTTP with signed session cookies and
+// a fake bot. Run with `node tests/server.js` from apps/webapp. No Discord, no network.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OWNER_ID = "631337640754675725";
@@ -54,25 +54,19 @@ const botServer = await listen(bot);
 
 process.env.LOCAL_BOT_API_URL = `http://127.0.0.1:${botServer.address().port}`;
 process.env.ADMIN_API_SECRET = "proxy-test-secret";
-const { createApp } = await import("../src/server.js");
+const SECRET = "session-test-secret";
+process.env.SESSION_SECRET = SECRET;
+const { createApp, encodeSession, decodeSession } = await import("../src/server.js");
 
-// The session is whatever the x-test-user header says, so each request picks who is calling.
-const fakeSession = (req, _res, next) => {
-  const raw = req.headers["x-test-user"];
-  req.session = {
-    user: raw ? JSON.parse(raw) : undefined,
-    regenerate: (cb) => cb(),
-    destroy: (cb) => cb(),
-  };
-  next();
-};
-const web = await listen(createApp({ sessionMiddleware: fakeSession }));
+const web = await listen(createApp());
 const port = web.address().port;
 
-const as = (user) => (user ? { "x-test-user": JSON.stringify(user) } : {});
-const member = { id: MEMBER_ID, username: "member", avatar: "", isBee: false };
-const bee = { id: BEE_ID, username: "bee", avatar: "", isBee: true };
-const owner = { id: OWNER_ID, username: "owner", avatar: "", isBee: false };
+// Each request carries the cookie login would have set for that person.
+const cookieFor = (user, secret = SECRET, now = Date.now()) => `saku_session=${encodeSession(user, secret, now)}`;
+const as = (user) => (user ? { cookie: cookieFor(user) } : {});
+const member = { id: MEMBER_ID, username: "member", avatar: "", isBee: false, isOwner: false };
+const bee = { id: BEE_ID, username: "bee", avatar: "", isBee: true, isOwner: false };
+const owner = { id: OWNER_ID, username: "owner", avatar: "", isBee: true, isOwner: true };
 
 const forwarded = async (user, method, rawPath, opts = {}) => {
   const before = seen.length;
@@ -128,6 +122,27 @@ check("/auth/me for a bee", meBee.isOwner === false && meBee.isBee === true && m
 const meMember = JSON.parse((await request(port, "GET", "/auth/me", { headers: as(member) })).body);
 check("/auth/me for a member", meMember.isOwner === false && meMember.isBee === false);
 check("/auth/me without a session is 401", (await request(port, "GET", "/auth/me")).status === 401);
+
+// ⎯⎯ The session cookie ⎯⎯ //
+const meWith = async (cookie) => request(port, "GET", "/auth/me", { headers: { cookie } });
+const [payload, signature] = encodeSession(member, SECRET).split(".");
+const promoted = Buffer.from(JSON.stringify({ ...member, isBee: true, exp: Date.now() + 60_000 })).toString("base64url");
+check("a cookie edited to make a member a bee is refused", (await meWith(`saku_session=${promoted}.${signature}`)).status === 401);
+const tamperedAdmin = await forwarded(null, "GET", "/bot/api/admin/users", { headers: { cookie: `saku_session=${promoted}.${signature}` } });
+check("and never reaches an admin route", tamperedAdmin.status === 401 && !tamperedAdmin.hit, `${tamperedAdmin.status}`);
+check("a cookie signed with another secret is refused", (await meWith(cookieFor(bee, "someone-elses-secret"))).status === 401);
+check("a cookie without its signature is refused", (await meWith(`saku_session=${payload}`)).status === 401);
+check("a garbled cookie is refused, not a crash", (await meWith("saku_session=%zz.%%")).status === 401);
+const dayAndAMinute = 24 * 60 * 60 * 1000 + 60_000;
+check("a cookie older than 24 hours is refused", (await meWith(cookieFor(bee, SECRET, Date.now() - dayAndAMinute))).status === 401);
+const expiredProxy = await forwarded(null, "GET", "/bot/api/admin/users", { headers: { cookie: cookieFor(bee, SECRET, Date.now() - dayAndAMinute) } });
+check("an expired cookie never reaches the bot", expiredProxy.status === 401 && !expiredProxy.hit);
+check("a cookie from 23 hours ago still works", (await meWith(cookieFor(bee, SECRET, Date.now() - 23 * 60 * 60 * 1000))).status === 200);
+check("decodeSession keeps only the known fields", Object.keys(decodeSession(encodeSession({ ...bee, extra: "x" }, SECRET), SECRET)).sort().join() === "avatar,id,isBee,isOwner,username");
+
+const logout = await request(port, "GET", "/auth/logout", { headers: as(bee) });
+const cleared = [].concat(logout.headers["set-cookie"] ?? []).find((c) => c.startsWith("saku_session="));
+check("logout clears the session cookie", logout.status === 302 && /^saku_session=;/.test(cleared ?? "") && /Expires=Thu, 01 Jan 1970/.test(cleared ?? ""), cleared ?? "no cookie");
 
 // ⎯⎯ Body limits ⎯⎯ //
 const big = JSON.stringify({ pad: "a".repeat(200 * 1024) });

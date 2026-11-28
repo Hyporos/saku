@@ -2,7 +2,6 @@ import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import express from "express";
 import axios from "axios";
-import session from "express-session";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
 import "dotenv/config";
@@ -13,6 +12,9 @@ const LOCAL_WEB_ORIGIN = "http://localhost:5173";
 const LOCAL_BOT_API_URL = "http://127.0.0.1:25637";
 const DISCORD_API = "https://discord.com/api/v10";
 const OAUTH_STATE_COOKIE = "saku_oauth_state";
+const SESSION_COOKIE = "saku_session";
+const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 24;
+const DEV_SESSION_SECRET = "dev-secret-change-me";
 const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
 
 // The only bot paths the webapp itself calls. Anything else (/getAll hands back the whole roster)
@@ -44,7 +46,12 @@ function getRequestOrigin(req) {
 const readCookie = (req, name) => {
   for (const part of String(req.headers.cookie ?? "").split(";")) {
     const [key, ...rest] = part.trim().split("=");
-    if (key === name) return decodeURIComponent(rest.join("="));
+    if (key !== name) continue;
+    try {
+      return decodeURIComponent(rest.join("="));
+    } catch {
+      return null;
+    }
   }
   return null;
 };
@@ -55,18 +62,57 @@ const sameSecret = (a, b) => {
   return left.length > 0 && left.length === right.length && crypto.timingSafeEqual(left, right);
 };
 
-// Older sessions were stored before isOwner existed, so both flags are worked out from the id here.
-const sessionFlags = (user) => {
-  const owner = isOwner(user.id);
-  return { isBee: Boolean(user.isBee) || owner, isOwner: owner };
-};
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+// The session is the cookie itself: the user and an expiry, signed with SESSION_SECRET, so any
+// server instance can read it and nothing is kept in memory. The expiry inside is what counts; the
+// cookie's own max-age only tidies the browser.
+
+const sign = (payload, secret) => crypto.createHmac("sha256", secret).update(payload).digest("base64url");
+
+export function encodeSession(user, secret, now = Date.now()) {
+  const payload = Buffer.from(
+    JSON.stringify({
+      id: user.id,
+      username: user.username,
+      avatar: user.avatar,
+      isBee: user.isBee,
+      isOwner: user.isOwner,
+      exp: now + SESSION_MAX_AGE_MS,
+    })
+  ).toString("base64url");
+  return `${payload}.${sign(payload, secret)}`;
+}
+
+export function decodeSession(value, secret, now = Date.now()) {
+  const [payload, signature, extra] = String(value ?? "").split(".");
+  if (!payload || !signature || extra !== undefined) return null;
+  if (!sameSecret(signature, sign(payload, secret))) return null;
+  let data;
+  try {
+    data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+  if (typeof data?.id !== "string" || !/^\d+$/.test(data.id)) return null;
+  if (typeof data.exp !== "number" || data.exp <= now) return null;
+  return {
+    id: data.id,
+    username: String(data.username ?? ""),
+    avatar: String(data.avatar ?? ""),
+    isBee: data.isBee === true,
+    isOwner: data.isOwner === true,
+  };
+}
+
+const sessionCookieOptions = { httpOnly: true, sameSite: "lax", secure: isProd, path: "/" };
 
 const isAdminPath = (pathname) => pathname === "/api/admin" || pathname.startsWith("/api/admin/");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-export function createApp({ sessionMiddleware } = {}) {
+export function createApp() {
   const app = express();
+  const sessionSecret = process.env.SESSION_SECRET || DEV_SESSION_SECRET;
   app.set("trust proxy", 1);
 
   const allowedOrigins = new Set(
@@ -91,20 +137,10 @@ export function createApp({ sessionMiddleware } = {}) {
     })
   );
 
-  app.use(
-    sessionMiddleware ??
-      session({
-        secret: process.env.SESSION_SECRET || "dev-secret-change-me",
-        resave: false,
-        saveUninitialized: false,
-        cookie: {
-          httpOnly: true,
-          sameSite: "lax",
-          secure: isProd,
-          maxAge: 1000 * 60 * 60 * 24, // 24 hours
-        },
-      })
-  );
+  app.use((req, _res, next) => {
+    req.session = { user: decodeSession(readCookie(req, SESSION_COOKIE), sessionSecret) };
+    next();
+  });
 
   const authLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false });
   // Per signed-in user, after the session check. Generous: a bee submitting a week of screenshots
@@ -198,16 +234,14 @@ export function createApp({ sessionMiddleware } = {}) {
         ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.webp`
         : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(id) % 5n)}.png`;
 
-      // A fresh session id on login, so one planted before it is worth nothing after.
-      req.session.regenerate((error) => {
-        if (error) {
-          console.error("Session regenerate error:", error);
-          return res.redirect(`${appOrigin}/login?error=auth_failed`);
-        }
-        const user = { id, username, avatar: avatarUrl, isBee: roles.includes(ROLES.BEE) };
-        req.session.user = { ...user, ...sessionFlags(user) };
-        res.redirect(appOrigin);
+      // A new cookie on every login, so one planted before it is worth nothing after.
+      const owner = isOwner(id);
+      const user = { id, username, avatar: avatarUrl, isBee: roles.includes(ROLES.BEE) || owner, isOwner: owner };
+      res.cookie(SESSION_COOKIE, encodeSession(user, sessionSecret), {
+        ...sessionCookieOptions,
+        maxAge: SESSION_MAX_AGE_MS,
       });
+      res.redirect(appOrigin);
     } catch (error) {
       console.error("OAuth2 callback error:", error?.response?.data ?? error);
 
@@ -222,15 +256,13 @@ export function createApp({ sessionMiddleware } = {}) {
   app.get("/auth/me", (req, res) => {
     const user = req.session.user;
     if (!user) return res.status(401).json({ error: "Unauthorized" });
-    res.json({ ...user, ...sessionFlags(user) });
+    res.json(user);
   });
 
-  // Destroy the session and redirect back to the login page
+  // Clear the session cookie and redirect back to the login page
   app.get("/auth/logout", (req, res) => {
-    const appOrigin = getRequestOrigin(req);
-    req.session.destroy(() => {
-      res.redirect(`${appOrigin}/login`);
-    });
+    res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+    res.redirect(`${getRequestOrigin(req)}/login`);
   });
 
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -250,7 +282,7 @@ export function createApp({ sessionMiddleware } = {}) {
     if (!FORWARDED_PREFIXES.some((prefix) => lower.startsWith(prefix)) && !isAdminPath(lower)) {
       return res.status(404).json({ error: "Not found" });
     }
-    if (isAdminPath(lower) && !sessionFlags(req.session.user).isBee) {
+    if (isAdminPath(lower) && !req.session.user.isBee) {
       return res.status(403).json({ error: "Forbidden" });
     }
     res.locals.targetPath = targetPath;
