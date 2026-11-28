@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { cn } from "../../../lib/utils";
 import {
-  FaArrowLeft, FaCheck, FaTimes, FaEdit, FaTrash,
+  FaArrowLeft, FaCheck, FaTimes,
   FaExternalLinkAlt, FaHistory, FaPlus, FaUserAlt,
   FaExchangeAlt, FaUnlink, FaPencilAlt, FaEllipsisV,
 } from "react-icons/fa";
@@ -12,6 +12,7 @@ import Select from "../../../components/Select";
 import { Button } from "../../../components/Button";
 import { SortableHead } from "../components/SortableHead";
 import { BatchPopup } from "../components/BatchPopup";
+import { ScoreEditCells } from "../components/ScoreEditCells";
 import { Pagination } from "../components/Pagination";
 import { useAdminContext } from "../context";
 import { FilterSidebar, FilterTrigger } from "../components/FilterSidebar";
@@ -212,6 +213,9 @@ export const CharacterDetail = () => {
                 size="mobile"
                 onClick={openActions}
                 title="Actions"
+                aria-label="Actions"
+                aria-haspopup="menu"
+                aria-expanded={actionsOpen}
                 className={cn(actionsOpen && "bg-tertiary/[8%] border-tertiary/40 text-white")}
               >
                 <FaEllipsisV size={12} />
@@ -417,7 +421,7 @@ export const CharacterDetail = () => {
               className="md:h-[30px] md:w-auto md:px-3"
             >
               <FaPlus size={11} className="mb-px shrink-0" />
-              <span className="hidden md:inline">Add Score</span>
+              <span className="max-md:sr-only">Add Score</span>
             </Button>
           </div>
         </div>
@@ -465,15 +469,6 @@ export const CharacterDetail = () => {
                 ) : (
                   pagedDetailScores.map((entry, i) => {
                   const isEditing = scoreInlineEdit?.origDate === entry.date;
-                  const hasScoreChange =
-                    isEditing && Number(scoreInlineEdit!.scoreValue) !== entry.score;
-                  const hasDateChange =
-                    isEditing && scoreInlineEdit!.dateValue !== entry.date;
-                  const canConfirm =
-                    isEditing &&
-                    !!scoreInlineEdit!.dateValue.trim() &&
-                    !!scoreInlineEdit!.scoreValue.trim() &&
-                    (hasScoreChange || hasDateChange);
                   return (
                     <tr
                       key={`${entry.date}-${i}`}
@@ -488,99 +483,19 @@ export const CharacterDetail = () => {
                           onChange={() => toggleSel(selDetailScores, entry.date, setSelDetailScores)}
                         />
                       </td>
-                      {/* Date */}
-                      <td className="px-6 py-3.5 text-sm" onClick={(e) => e.stopPropagation()}>
-                        {isEditing ? (
-                          <div className="flex flex-col gap-1">
-                            <DatePicker
-                              subtle compact wednesdayOnly
-                              value={scoreInlineEdit!.dateValue}
-                              onChange={(v) => setScoreInlineEdit((s) => s && { ...s, dateValue: v })}
-                            />
-                            {scoreInlineEdit!.dateValue &&
-                              scoreInlineEdit!.dateValue !== scoreInlineEdit!.origDate &&
-                              liveScores.some(
-                                (s) =>
-                                  s.character === charDetail.name &&
-                                  s.date === scoreInlineEdit!.dateValue
-                              ) && (
-                                <p className="text-danger text-xs">Warning — score exists for selected date</p>
-                              )}
-                          </div>
-                        ) : (
-                          <span>{entry.date}</span>
-                        )}
-                      </td>
-                      {/* Score */}
-                      <td className="px-6 py-3.5 text-sm" onClick={(e) => e.stopPropagation()}>
-                        {isEditing ? (
-                          <input
-                            type="number"
-                            value={scoreInlineEdit!.scoreValue}
-                            onChange={(e) => setScoreInlineEdit((s) => s && { ...s, scoreValue: e.target.value })}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") inlineSaveScore();
-                              if (e.key === "Escape") setScoreInlineEdit(null);
-                            }}
-                            className="w-[74px] bg-background border border-tertiary/20 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-accent/40 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                            autoFocus
-                          />
-                        ) : (
-                          <span className={cn(entry.score === 0 && "text-danger")}>
-                            {entry.score.toLocaleString()}
-                          </span>
-                        )}
-                      </td>
-                      {/* Actions */}
-                      <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-4">
-                          {isEditing ? (
-                            <>
-                              <Button
-                                variant="inline"
-                                onClick={inlineSaveScore}
-                                disabled={!canConfirm}
-                                title="Confirm"
-                                className={cn(
-                                  canConfirm ? "text-success hover:text-white" : "text-success/35 cursor-default"
-                                )}
-                              >
-                                <FaCheck size={14} style={{ marginBottom: "2px" }} />
-                              </Button>
-                              <Button
-                                variant="inline"
-                                onClick={() => setScoreInlineEdit(null)}
-                                title="Cancel"
-                                className="text-danger hover:text-white"
-                              >
-                                <FaTimes size={16} style={{ marginBottom: "2px" }} />
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button
-                                variant="inline"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setScoreInlineEdit({ scoreId: entry._id, origDate: entry.date, dateValue: entry.date, scoreValue: String(entry.score) });
-                                }}
-                                title="Edit"
-                                className="text-tertiary/40 hover:text-accent"
-                              >
-                                <FaEdit size={14} style={{ marginBottom: "2px" }} />
-                              </Button>
-                              <Button
-                                variant="inline"
-                                onClick={(e) => { e.stopPropagation(); deleteScore(charDetail.name, entry.date, entry._id); }}
-                                title="Delete"
-                                className="text-danger/40 hover:text-danger"
-                              >
-                                <FaTrash size={14} style={{ marginBottom: "2px" }} />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </td>
+                      <ScoreEditCells
+                        character={charDetail.name}
+                        date={entry.date}
+                        score={entry.score}
+                        draft={isEditing ? scoreInlineEdit : null}
+                        onDraftChange={(patch) => setScoreInlineEdit((s) => s && { ...s, ...patch })}
+                        onEdit={() => setScoreInlineEdit({ scoreId: entry._id, origDate: entry.date, dateValue: entry.date, scoreValue: String(entry.score) })}
+                        onSave={inlineSaveScore}
+                        onCancel={() => setScoreInlineEdit(null)}
+                        onDelete={() => deleteScore(charDetail.name, entry.date, entry._id)}
+                        liveScores={liveScores}
+                        cellPadding="py-3.5"
+                      />
                     </tr>
                   );
                   })
