@@ -1551,7 +1551,15 @@ const CONTEXT_MESSAGES = 30;
 const CONTEXT_LINE_CAP = 220;
 const CONTEXT_TOTAL_CAP = 4500;
 
-const speaker = (m) => m.member?.displayName || m.author.username;
+// Display names are member-chosen and land in the prompt, so a line break, a tag or a quote in one
+// could pass for a line of the prompt itself. Those are dropped; the name otherwise reads as typed.
+const cleanName = (name) =>
+  String(name ?? "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
+    .replace(/[<>`"\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+const speaker = (m) => cleanName(m.member?.displayName || m.author.username);
 
 // "Name (to Target): text" — who a message was aimed at is what makes a multi-person thread
 // readable, including which of Saku's own replies went to whom.
@@ -1766,7 +1774,7 @@ async function resolveMentions(text, guild) {
   let resolved = String(text);
   const people = ids.map((id) => {
     const member = guild?.members?.cache?.get(id);
-    const name = member?.displayName ?? member?.user?.username ?? `unknown user`;
+    const name = cleanName(member?.displayName ?? member?.user?.username) || "unknown user";
     resolved = resolved.replace(new RegExp(`<@!?${id}>`, "g"), `@${name}`);
     return { name, pronouns: pronounsOf(member), characters: charactersById.get(id) ?? [] };
   });
@@ -2113,7 +2121,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   const server = serverContext(guild, channel);
   const speakerPronouns = pronounsOf(guild?.members?.cache?.get(userId));
   const caller =
-    `You are currently talking to ${username}${bee ? " (a Bee/guild admin)" : ""}${speakerPronouns ? `, pronouns ${speakerPronouns}` : ""}. When they say "me", "my", or "I", that refers to them. ` +
+    `You are currently talking to "${cleanName(username)}"${bee ? " (a Bee/guild admin)" : ""}${speakerPronouns ? `, pronouns ${speakerPronouns}` : ""}. When they say "me", "my", or "I", that refers to them. ` +
     `Their own linked culvert character(s): ${myNames.length ? myNames.join(", ") : "none linked yet"}. ` +
     `Use getMyProfile for their own stats; use getCharacter (by name) for anyone else. ` +
     // To the hour, not the minute. Minute resolution meant the prefix differed on every request, so
@@ -2154,7 +2162,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   const channelBlock = channelContext ? `\n\n${CHANNEL_CONTEXT_RULES}\n\n---\n${channelContext}\n---` : "";
   const mentionBlock = people.length
     ? `\n\nPEOPLE @MENTIONED IN THEIR MESSAGE (resolved from real Discord mentions, so this is exactly who they mean, do not name-match or guess):\n` +
-      people.map((p) => `- ${p.name} (${p.pronouns || "no pronoun role, use they/them"}) plays: ${p.characters.length ? p.characters.join(", ") : "no linked characters"}`).join("\n") +
+      people.map((p) => `- "${p.name}" (${p.pronouns || "no pronoun role, use they/them"}) plays: ${p.characters.length ? p.characters.join(", ") : "no linked characters"}`).join("\n") +
       `\nThose are that person's characters. Look them up with getCharacter to answer anything about their scores. Do not ask which character they meant, and do not tell the asker to go check /profile themselves.`
     : "";
 
@@ -2414,4 +2422,4 @@ async function refreshRosterMeta() {
 // them through live chat proves nothing and they need deterministic cases. unsupportedNames matters
 // most: with the corrective round gone it is the only guard that still ACTS on a reply, and a false
 // positive there costs a sentence, or the whole answer if nothing else is left standing.
-module.exports = { askSaku, saveTurn, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };
+module.exports = { askSaku, saveTurn, cleanName, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };
