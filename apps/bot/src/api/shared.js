@@ -1,6 +1,8 @@
+const crypto = require("node:crypto");
 const mongoose = require("mongoose");
 const actionLogSchema = require("../schemas/actionLogSchema.js");
 const path = require("path");
+const { isBee } = require("../config/ids.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Constants, validators and helpers shared by every resource file under this folder. Anything used by
@@ -112,9 +114,43 @@ const getGuild = async (req) => {
 // Missing config fails closed, which is the right direction: the panel breaks loudly rather than
 // the data quietly staying public.
 const requireApiSecret = (req, res, next) => {
-  const secret = process.env.ADMIN_API_SECRET;
-  if (!secret || req.headers["x-admin-secret"] !== secret) {
+  const secret = Buffer.from(process.env.ADMIN_API_SECRET ?? "");
+  const given = Buffer.from(String(req.headers["x-admin-secret"] ?? ""));
+  if (!secret.length || given.length !== secret.length || !crypto.timingSafeEqual(given, secret)) {
     return res.status(403).json({ error: "Forbidden" });
+  }
+  next();
+};
+
+// Any letter case: Express matched /ADMIN/users to /admin/users, and the webapp only gated the
+// lowercase spelling, so a capital letter skipped the bee check entirely.
+const isAdminPath = (pathname = "") => /^\/admin(\/|$)/i.test(pathname);
+
+const BEE_CHECK_TTL_MS = 60_000;
+const beeChecks = new Map();
+
+// The webapp's session says who is calling, but its bee flag was frozen at login for a day. This asks
+// the guild itself, so a demoted bee loses the panel within a minute. No guild, no answer: denied.
+const actorIsBee = async (req, actorId) => {
+  const cached = beeChecks.get(actorId);
+  if (cached && Date.now() - cached.at < BEE_CHECK_TTL_MS) return cached.bee;
+
+  const guild = await getGuild(req);
+  if (!guild) return isBee(null, actorId);
+  const member = await guild.members.fetch(actorId).catch(() => null);
+  const bee = isBee(member, actorId);
+  beeChecks.set(actorId, { bee, at: Date.now() });
+  return bee;
+};
+
+const requireAdminActor = async (req, res, next) => {
+  if (!isAdminPath(req.path)) return next();
+  const actorId = getActorId(req);
+  if (!actorId || !isDiscordId(actorId)) return res.status(401).json({ error: "Unauthorized" });
+  try {
+    if (!(await actorIsBee(req, actorId))) return res.status(403).json({ error: "Forbidden" });
+  } catch (error) {
+    return fail(res, error, "checking the caller's bee role");
   }
   next();
 };
@@ -132,6 +168,8 @@ module.exports = {
   writeActionLog,
   getActorId,
   requireApiSecret,
+  requireAdminActor,
+  isAdminPath,
   fail,
   objectId,
   getGuild,
