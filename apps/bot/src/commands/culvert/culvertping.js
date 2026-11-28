@@ -1,8 +1,7 @@
-const { SlashCommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
-const { nameMatch } = require("../../domain/culvert/utils.js");
 const { matchScannedName, displayScannedName, loadScanRoster } = require("../../domain/culvert/scanMatch.js");
-const { readImage, fetchAttachment, CULVERTPING_PROMPT } = require("../../features/scan/ocr.js");
+const { readImage, fetchAttachment, attachmentProblem, CULVERTPING_PROMPT } = require("../../features/scan/ocr.js");
 require("dotenv").config();
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -23,6 +22,9 @@ module.exports = {
     // Parse the command arguments
     const imageOption = interaction.options.getAttachment("attach");
 
+    const problem = attachmentProblem(imageOption);
+    if (problem) return interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
+
     // Command may take longer to execute. Defer the initial reply.
     await interaction.deferReply();
 
@@ -30,7 +32,13 @@ module.exports = {
     await interaction.editReply("Preparing to analyze image...");
 
     // Read once, not once per scanned name.
-    const { linkedNames, applyException, groups } = await loadScanRoster();
+    const [{ linkedNames, applyException, groups }, owners] = await Promise.all([
+      loadScanRoster(),
+      culvertSchema.find({}, { "characters.name": 1 }).lean(),
+    ]);
+    const ownerOf = new Map(
+      owners.flatMap((owner) => (owner.characters ?? []).map((c) => [c.name.toLowerCase(), { discordId: String(owner._id), name: c.name }]))
+    );
 
     await interaction.editReply("Analyzing image...");
 
@@ -63,23 +71,12 @@ module.exports = {
       // a name /scan matched happily came back "could not be found" here.
       const { name: matchedName } = matchScannedName(checkedName, linkedNames, applyException, groups);
 
-      const user = matchedName
-        ? await culvertSchema.findOne(
-            { "characters.name": nameMatch(matchedName) },
-            { "characters.$": 1, _id: 1 }
-          )
-        : null;
-      const character = user?.characters[0];
-      const userDiscordId = user?._id;
+      const owner = matchedName ? ownerOf.get(matchedName.toLowerCase()) : null;
 
-      // Add matched user to the list
-      if (character && userDiscordId) {
+      if (owner) {
         // Check if we already have this user in the list (in case they have multiple characters)
-        if (!usersNeedingCulvert.find(u => u.discordId === userDiscordId)) {
-          usersNeedingCulvert.push({
-            discordId: userDiscordId,
-            characterName: character.name
-          });
+        if (!usersNeedingCulvert.find((u) => u.discordId === owner.discordId)) {
+          usersNeedingCulvert.push({ discordId: owner.discordId, characterName: owner.name });
         }
       } else {
         // Character not found in database
@@ -105,6 +102,11 @@ module.exports = {
       }
     }
 
-    await interaction.editReply(response);
+    // Discord caps a message at 2000 characters; a long not-found list used to make the edit throw and
+    // leave the progress text up.
+    await interaction.editReply(response.slice(0, 2000));
+    for (let i = 2000; i < response.length; i += 2000) {
+      await interaction.followUp(response.slice(i, i + 2000));
+    }
   },
 };

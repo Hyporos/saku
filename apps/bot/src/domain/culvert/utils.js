@@ -1,9 +1,8 @@
+const axios = require("axios");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
-const updateLocale = require("dayjs/plugin/updateLocale");
 dayjs.extend(utc);
-dayjs.extend(updateLocale);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -11,6 +10,12 @@ dayjs.extend(updateLocale);
 // matched the wrong character ("a.b" matches "axb") or threw and took the command down with it
 // ("Jo(n" is an unterminated group).
 const REGEX_CHARS = /[.*+?^${}()|[\]\\]/g;
+const escapeRegex = (value = "") => String(value).replace(REGEX_CHARS, "\\$&");
+
+// The highest score in this database is a little over 1.1 million, so this is roughly double the real
+// ceiling: high enough never to reject a genuine score, low enough that a fat-fingered extra digit is
+// caught before it skews the guild median and every graph that reads it.
+const MAX_SCORE = 2000000;
 
 // The official rankings, which is where a character's real capitalisation, class and level come from.
 // This query string was written out in five separate files — /character, /profile, Saku's chat, and
@@ -26,6 +31,19 @@ const RANKINGS_URL = (name) =>
 // The human-facing page for the same character, for linking out to.
 const RANKINGS_PAGE = (name) =>
   `https://www.nexon.com/maplestory/rankings/north-america/overall-ranking/legendary?world_type=heroic&search_type=character-name&search=${encodeURIComponent(name)}`;
+
+/**
+ * Every entry the rankings hold for a name, empty when it is not ranked. Rejects when Nexon cannot be
+ * reached, so callers can tell "no such character" from "try again".
+ *
+ * @param {string} name - The character name to look up.
+ * @param {{timeout?: number, headers?: Object}} [options] - Without a timeout a stalled Nexon hangs the caller.
+ * @returns {Promise<Object[]>}
+ */
+async function lookupRankings(name, { timeout = 10000, headers } = {}) {
+  const { data } = await axios.get(RANKINGS_URL(name), { timeout, headers });
+  return data?.ranks ?? [];
+}
 
 /**
  * The key a character name is stored under in the cached rankings metadata.
@@ -55,7 +73,7 @@ function normalizeName(name) {
  */
 
 const nameMatch = (characterName) => ({
-  $regex: `^${String(characterName).replace(REGEX_CHARS, "\\$&")}$`,
+  $regex: `^${escapeRegex(characterName)}$`,
   $options: "i",
 });
 
@@ -100,32 +118,49 @@ async function getAllCharacters() {
 /**
  * Gets the current reset and last reset dates based on Thursday 12:00 AM UTC.
  *
+ * Worked out from the weekday rather than with a Thursday week start, which needs dayjs's global
+ * locale changed and would quietly move every other startOf("week") in the process.
+ *
+ * @param {Date|string|Object} [now] - The moment to read the weeks from; defaults to now.
  * @returns {Object} An object containing the current reset, last reset and next reset dates.
  */
 
-function getResetDates() {
-  dayjs.updateLocale("en", {
-    weekStart: 4, // Week starts on Thursday 12:00 AM UTC
-  });
+function getResetDates(now = undefined) {
+  const today = dayjs.utc(now).startOf("day");
+  const thursday = today.subtract((today.day() + 3) % 7, "day");
 
-  const reset = dayjs()
-    .utc()
-    .startOf("week")
-    .subtract(1, "day")
-    .format("YYYY-MM-DD");
+  return {
+    reset: thursday.subtract(1, "day").format("YYYY-MM-DD"),
+    lastReset: thursday.subtract(8, "day").format("YYYY-MM-DD"),
+    nextReset: thursday.add(7, "day"),
+  };
+}
 
-  const lastReset = dayjs()
-    .utc()
-    .startOf("week")
-    .subtract(8, "day")
-    .format("YYYY-MM-DD");
+/**
+ * Whether a date can key a culvert week: a real YYYY-MM-DD, a Wednesday, and not a week still to
+ * come. A score under any other key is invisible to the graphs and to finalize.
+ *
+ * @param {string} date - The week date as given.
+ * @param {Date|string|Object} [now] - The moment "still to come" is measured from.
+ * @returns {{valid: boolean, reason?: "format"|"weekday"|"future"}}
+ */
 
-  const nextReset = dayjs().utc().startOf("week").add(7, "day");
-
-  return { reset, lastReset, nextReset };
+function validWeek(date, now = undefined) {
+  const text = String(date ?? "");
+  const day = dayjs.utc(text);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || !day.isValid() || day.format("YYYY-MM-DD") !== text) {
+    return { valid: false, reason: "format" };
+  }
+  if (day.day() !== 3) return { valid: false, reason: "weekday" };
+  if (text > getResetDates(now).reset) return { valid: false, reason: "future" };
+  return { valid: true };
 }
 
 module.exports = {
+  MAX_SCORE,
+  escapeRegex,
+  lookupRankings,
+  validWeek,
   normalizeName,
   nameMatch,
   RANKINGS_URL,

@@ -23,6 +23,7 @@ const {
   rgbToInt,
   promptWeekCount,
 } = require("../../domain/culvert/chart.js");
+const { nameMatch } = require("../../domain/culvert/utils.js");
 const dayjs = require("dayjs");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -31,8 +32,6 @@ const dayjs = require("dayjs");
 const GUILD_LINE = "255,255,255"; // neutral white for the guild-median line
 const FOOTER = "-# Change your graph color with `/graphcolor`";
 const RANK_LABEL_MAX = 16; // beyond this many weeks the per-point rank labels overlap, so hide them
-
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // datalabels formatter (spliced into the chart as a real function by QuickChart): shows
 // "N/A" for weeks the character didn't submit, otherwise the rank number.
@@ -288,7 +287,7 @@ module.exports = {
     let startIndex = 0;
     if (charOption) {
       const doc = await culvertSchema
-        .findOne({ "characters.name": { $regex: `^${escapeRegex(charOption)}$`, $options: "i" } }, { characters: 1 })
+        .findOne({ "characters.name": nameMatch(charOption) }, { characters: 1 })
         .lean();
       if (!doc) {
         return interaction.reply({ content: `Error - No character named **${charOption}** was found.`, ephemeral: true });
@@ -339,7 +338,7 @@ module.exports = {
     lastUrl = first.url ?? null;
     const message = await interaction.editReply(buildCharPanel(state, characters, { imageUrl: lastUrl, note: first.error }));
 
-    const collector = message.createMessageComponentCollector({ idle: 300_000 });
+    const collector = message.createMessageComponentCollector({ idle: 300_000, time: 14 * 60 * 1000 }); // the token, and with it the end handler, dies at 15 minutes
 
     collector.on("collect", async (i) => {
       try {

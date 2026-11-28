@@ -95,6 +95,35 @@ Bellze
 BellzeBeast
 belzadena`;
 
+// What the image models accept. Anything else came back as a 400 after the paid call, shown as a bare
+// "failed to analyze", so it is refused up front with the reason.
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Why an image cannot be read, or null when it can.
+ *
+ * @param {{mimeType?: string, bytes?: number}} image
+ * @returns {string|null} - A message to show as-is.
+ */
+function imageProblem({ mimeType, bytes }) {
+  const type = String(mimeType ?? "").split(";")[0].trim().toLowerCase();
+  if (!IMAGE_TYPES.has(type)) return "Error - That file is not an image Saku can read. Send a PNG, JPG, GIF or WEBP screenshot.";
+  if (Number(bytes) > MAX_IMAGE_BYTES) return "Error - That image is over 5 MB. Crop it or save it smaller, then try again.";
+  return null;
+}
+
+// The same check for a Discord attachment, before anything is downloaded. Discord can leave the type
+// off, so the file's extension stands in for it.
+const EXTENSION_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+const attachmentType = (attachment) =>
+  attachment?.contentType || EXTENSION_TYPES[String(attachment?.name ?? "").split(".").pop().toLowerCase()];
+const attachmentProblem = (attachment) => imageProblem({ mimeType: attachmentType(attachment), bytes: attachment?.size });
+
+// The same check for base64 data, as the webapp sends it.
+const base64Problem = (data, mimeType) =>
+  imageProblem({ mimeType, bytes: Math.floor((String(data ?? "").replace(/=+$/, "").length * 3) / 4) });
+
 /**
  * Fetch a Discord attachment and return it as base64, ready for readImage.
  *
@@ -108,7 +137,7 @@ async function fetchAttachment(attachment) {
   if (!response.ok) throw new Error("Image fetch failed");
   return {
     data: Buffer.from(await response.arrayBuffer()).toString("base64"),
-    mimeType: attachment.contentType || "image/png",
+    mimeType: attachmentType(attachment) || "image/png",
   };
 }
 
@@ -215,4 +244,12 @@ function busyError(cause) {
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-module.exports = { readImage, fetchAttachment, CULVERT_SCAN_PROMPT, CULVERTPING_PROMPT, GROUP_LIST_PROMPT };
+module.exports = {
+  readImage,
+  fetchAttachment,
+  attachmentProblem,
+  base64Problem,
+  CULVERT_SCAN_PROMPT,
+  CULVERTPING_PROMPT,
+  GROUP_LIST_PROMPT,
+};

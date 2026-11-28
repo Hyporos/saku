@@ -1,14 +1,10 @@
 const { SlashCommandBuilder } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { EMOJI_IDS } = require("../../config/ids.js");
-const { nameMatch, getResetDates } = require("../../domain/culvert/utils.js");
+const { getResetDates, MAX_SCORE } = require("../../domain/culvert/utils.js");
+const { setWeekScore } = require("../../domain/culvert/scores.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-
-// The highest score ever recorded in this database is a little over 1.1 million, so this is roughly
-// double the real ceiling: high enough never to reject a genuine score, low enough that a
-// fat-fingered extra digit is caught before it skews the guild median and every graph reading it.
-const MAX_SCORE = 2000000;
 
 module.exports = {
   culvert: true,
@@ -83,7 +79,6 @@ module.exports = {
     }
 
     const scores = character.scores ?? [];
-    const existing = scores.find((score) => score.date === reset);
 
     // Find the character's best (highest) score, ignoring the week being written so that correcting
     // this week's own entry upward still reads as a personal best.
@@ -91,29 +86,15 @@ module.exports = {
       .filter((score) => score.date !== reset)
       .reduce((best, score) => Math.max(best, score.score), 0);
 
-    if (existing) {
-      await culvertSchema.updateOne(
-        { _id: interaction.user.id, "characters.name": nameMatch(character.name) },
-        { $set: { "characters.$[nameElem].scores.$[dateElem].score": scoreOption } },
-        { arrayFilters: [{ "nameElem.name": nameMatch(character.name) }, { "dateElem.date": reset }] }
-      );
-    } else {
-      // $addToSet compared whole objects, so the same week could be inserted twice with two different
-      // scores. There is only ever one score per week, so it is pushed once and set thereafter.
-      await culvertSchema.updateOne(
-        { _id: interaction.user.id, "characters.name": nameMatch(character.name) },
-        { $push: { "characters.$[nameElem].scores": { score: scoreOption, date: reset } } },
-        { arrayFilters: [{ "nameElem.name": nameMatch(character.name) }] }
-      );
-    }
+    const { created } = await setWeekScore(character.name, reset, scoreOption, interaction.user.id);
 
     // Handle Responses
     const isNewPB = scoreOption > bestScore;
 
     await interaction.reply(
-      existing
-        ? `${character.name}'s score has been updated to **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week! (${reset})`
-        : `${character.name} has scored **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week! (${reset})`
+      created
+        ? `${character.name} has scored **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week! (${reset})`
+        : `${character.name}'s score has been updated to **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week! (${reset})`
     );
 
     // React to the message. A missing or renamed emote must not fail the command after the score has

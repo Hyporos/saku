@@ -1,7 +1,7 @@
 const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const exceptionSchema = require("../../schemas/exceptionSchema.js");
-const { normalizeName, nameMatch, getAllCharacters } = require("./utils.js");
+const { normalizeName, nameMatch, escapeRegex, getAllCharacters } = require("./utils.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Turning a name read off a screenshot into a name that is actually linked.
@@ -19,8 +19,6 @@ const { normalizeName, nameMatch, getAllCharacters } = require("./utils.js");
 // Between the two, an OCR read is rarely character-for-character correct, so a name is matched on its
 // first four and last four letters rather than as a whole.
 const EDGE = 4;
-const REGEX_CHARS = /[.*+?^${}()|[\]\\]/g;
-const escapeRegex = (value) => String(value).replace(REGEX_CHARS, "\\$&");
 
 // The scanned side is normalized with the same folding used everywhere else names are compared, so
 // there is one answer to "are these the same name" rather than one per caller. It also strips accents,
@@ -844,33 +842,6 @@ async function saveLearned(learned, log) {
 }
 
 /**
- * Write a scan's scores in one batch.
- *
- * @param {Array<{name: string, score: number, replace: boolean}>} saves - resolveScan's saves.
- * @param {string} week
- */
-async function saveScanScores(saves, week) {
-  const ops = (saves ?? []).map(({ name, score, replace }) =>
-    replace
-      ? {
-          updateOne: {
-            filter: { "characters.name": name, "characters.scores.date": week },
-            update: { $set: { "characters.$[nameElem].scores.$[dateElem].score": score } },
-            arrayFilters: [{ "nameElem.name": name }, { "dateElem.date": week }],
-          },
-        }
-      : {
-          updateOne: {
-            filter: { "characters.name": name },
-            update: { $addToSet: { "characters.$[nameElem].scores": { score, date: week } } },
-            arrayFilters: [{ "nameElem.name": name }],
-          },
-        }
-  );
-  if (ops.length > 0) await culvertSchema.bulkWrite(ops, { ordered: false });
-}
-
-/**
  * Turn the model's raw output into scored entries.
  *
  * Each line is "CharacterName Score". The name is the first token and the score the last, which is
@@ -909,7 +880,6 @@ module.exports = {
   saveMainMapping,
   undoMainMappings,
   saveLearned,
-  saveScanScores,
   splitScannedName,
   displayScannedName,
   parseScannedName,

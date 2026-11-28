@@ -230,7 +230,7 @@ module.exports = {
       }
 
       const message = await interaction.editReply(buildStatsPanel(first));
-      const collector = message.createMessageComponentCollector({ idle: 300_000 });
+      const collector = message.createMessageComponentCollector({ idle: 300_000, time: 14 * 60 * 1000 }); // the token, and with it the end handler, dies at 15 minutes
 
       collector.on("collect", async (i) => {
         try {
@@ -293,7 +293,7 @@ module.exports = {
       let lastUrl = first.url;
       const message = await interaction.editReply(buildGraphPanel({ ...state, imageUrl: lastUrl }));
 
-      const collector = message.createMessageComponentCollector({ idle: 300_000 });
+      const collector = message.createMessageComponentCollector({ idle: 300_000, time: 14 * 60 * 1000 }); // the token, and with it the end handler, dies at 15 minutes
 
       collector.on("collect", async (i) => {
         try {
