@@ -336,7 +336,9 @@ async function trackEdit(message) {
   if (!entry) return;
   const now = snapshot(message);
   const sameText = now.content === (entry.content ?? "");
-  const sameFiles = now.attachments.map((a) => a.url).join("\n") === (entry.attachments ?? []).map((a) => a.url).join("\n");
+  // Discord re-signs attachment links on every fetch, so the query string is left out of the compare.
+  const files = (list) => (list ?? []).map((a) => String(a.url).split("?")[0]).join("\n");
+  const sameFiles = files(now.attachments) === files(entry.attachments);
   if (sameText && sameFiles) return; // an embed loading is not an edit
 
   await starboardSchema.findByIdAndUpdate(message.id, {

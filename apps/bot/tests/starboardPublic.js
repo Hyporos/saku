@@ -97,6 +97,18 @@ function stubMessage(channel, board, stars, content = "a starred message") {
   await trackEdit(open);
   check("the same text again is not counted as an edit", board.edits.length === editsAfter);
 
+  // A link that only got a fresh signature is the same file, not an edit.
+  const pic = (sig) => new Map([["a1", { url: `https://cdn.discordapp.com/attachments/1/2/pic.png?ex=${sig}`, name: "pic.png", contentType: "image/png" }]]);
+  open.attachments = pic("aaa");
+  await trackEdit(open);
+  const editsWithPic = board.edits.length;
+  open.attachments = pic("bbb");
+  await trackEdit(open);
+  check("a re-signed attachment link is not counted as an edit", board.edits.length === editsWithPic);
+  open.attachments = new Map();
+  await trackEdit(open);
+  check("removing the attachment is an edit, and the stored copy drops it", board.edits.length === editsWithPic + 1 && rows.get(open.id).attachments.length === 0);
+
   console.log(failed ? `\n${failed} FAILED` : "\nall passed");
   process.exit(failed ? 1 : 0);
 })();
