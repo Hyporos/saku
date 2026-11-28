@@ -7,7 +7,6 @@ const {
   ComponentType,
   MessageFlags,
 } = require("discord.js");
-const axios = require("axios");
 const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const exceptionSchema = require("../../schemas/exceptionSchema.js");
@@ -15,26 +14,18 @@ const actionLogSchema = require("../../schemas/actionLogSchema.js");
 const weekSchema = require("../../schemas/weekSchema.js");
 const userSchema = require("../../schemas/userSchema.js");
 const starboardSchema = require("../../schemas/starboardSchema.js");
-const { nameMatch, getResetDates, RANKINGS_URL } = require("../../domain/culvert/utils.js");
+const { nameMatch, getResetDates, validWeek, lookupRankings, MAX_SCORE } = require("../../domain/culvert/utils.js");
+const { VALID_NAME, memberSinceFrom, linkCharacter, renameCharacter } = require("../../domain/culvert/roster.js");
+const { setWeekScore } = require("../../domain/culvert/scores.js");
 const { planGroup, parseGroupList, GROUP_SIZE } = require("../../domain/culvert/scanMatch.js");
-const { readImage, fetchAttachment, GROUP_LIST_PROMPT } = require("../../features/scan/ocr.js");
+const { readImage, fetchAttachment, attachmentProblem, GROUP_LIST_PROMPT } = require("../../features/scan/ocr.js");
 const { CHANNELS, isBee } = require("../../config/ids.js");
 const { clearScanCache } = require("../../api/scanCache.js");
+const { logAction } = require("../../lib/actionLog.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Every operation that edits the roster, in one place: they all resolve a character the same way, all
 // write to the same collections, and all log the same shape.
-
-// MapleStory names are alphanumeric. Checked before anything reaches the database or the rankings API.
-const VALID_NAME = /^[A-Za-z0-9]{2,13}$/;
-
-// GMS opened in May 2005, so nothing predates it and nothing can join in the future.
-const GAME_LAUNCH = "2005-05-11";
-
-// The highest score in this database is a little over 1.1 million, so this is roughly double the real
-// ceiling: high enough never to reject a genuine score, low enough that a fat-fingered extra digit is
-// caught before it skews the guild median and every graph that reads it.
-const MAX_SCORE = 2000000;
 
 // How far back a restore can reach, matching the action log's own expiry.
 const RESTORE_WINDOW_DAYS = 90;
@@ -50,8 +41,7 @@ const RESTORE_WINDOW_DAYS = 90;
  * @returns {Promise<string|null>} - The properly cased name, or null if it is not on the rankings.
  */
 async function lookupOnRankings(name) {
-  const { data } = await axios.get(RANKINGS_URL(name), { timeout: 10000 });
-  return data?.ranks?.[0]?.characterName ?? null;
+  return (await lookupRankings(name))[0]?.characterName ?? null;
 }
 
 // Resolve a name against the rankings, or explain why it could not be. Returns null once it has
@@ -121,12 +111,6 @@ const findOwner = (name) =>
 
 const isLinked = (name) => culvertSchema.exists({ "characters.name": nameMatch(name) });
 
-const logAction = (fields) =>
-  actionLogSchema
-    .create({ ...fields, timestamp: new Date() })
-    // Never block the operation itself on a failed log.
-    .catch((error) => console.error("Error - Could not record the action:", error?.message ?? error));
-
 // Anything that destroys, moves or reinstates data asks first, and says exactly what is about to
 // happen. Cancel is always appended, so callers only describe the choices that go somewhere.
 // Returns the chosen button id, or null if it was cancelled or timed out.
@@ -167,18 +151,6 @@ const confirm = async (interaction, content, label, style = ButtonStyle.Danger) 
   (await choose(interaction, content, [{ id: "char_confirm", label, style }])) === "char_confirm";
 
 // ⎯⎯ Week snapshots ⎯⎯ //
-
-// A finalized week is served from its weekSchema snapshot rather than from the live characters, so an
-// edit that only touches the character is invisible to /graph, the guild median and /weekly. Anything
-// that changes a name or a score has to reach the snapshot too.
-async function renameInWeeks(oldName, newName) {
-  const result = await weekSchema.updateMany(
-    { "scores.name": nameMatch(oldName) },
-    { $set: { "scores.$[entry].name": newName } },
-    { arrayFilters: [{ "entry.name": nameMatch(oldName) }] }
-  );
-  return result.modifiedCount ?? 0;
-}
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -234,22 +206,18 @@ async function link(interaction) {
     );
   }
 
-  const joined = dayjs(memberSinceOption);
-  if (!joined.isValid()) {
+  const { date: joinDate, reason } = memberSinceFrom(memberSinceOption);
+  if (reason === "invalid") {
     return interaction.reply(
       `Error - The date **${memberSinceOption}** is not valid. Make sure that it is properly formatted (ex: April 28 2023 or 04-28-2023)`
     );
   }
-  // A join date in the future or before the game existed quietly breaks every tenure calculation
-  // that reads it later.
-  if (joined.isAfter(dayjs())) {
+  if (reason === "future") {
     return interaction.reply(`Error - The date **${memberSinceOption}** is in the future`);
   }
-  if (joined.isBefore(dayjs(GAME_LAUNCH))) {
+  if (reason === "tooEarly") {
     return interaction.reply(`Error - The date **${memberSinceOption}** is before MapleStory existed`);
   }
-
-  const joinDate = joined.format("MMM DD, YYYY");
 
   // Deferred because the rankings lookup below is an external call to Nexon, and a slow one used to
   // outlive the three seconds Discord allows before the interaction is dropped.
@@ -260,22 +228,11 @@ async function link(interaction) {
   const resolvedName = await resolveName(interaction, nameOption, override, "link");
   if (!resolvedName) return;
 
-  if (await isLinked(resolvedName)) {
-    return interaction.editReply(`Error - The character **${resolvedName}** is already linked to a user`);
-  }
-
   // A link always starts the character from scratch. Putting an old history back is `/character
   // restore`'s job, so it stays there rather than being offered as a side effect of linking.
-  await culvertSchema.findOneAndUpdate(
-    { _id: userOption.id },
-    {
-      _id: userOption.id,
-      $addToSet: {
-        characters: { name: resolvedName, memberSince: joinDate, graphColor: "255,189,213", scores: [] },
-      },
-    },
-    { upsert: true }
-  );
+  if (!(await linkCharacter({ discordId: userOption.id, name: resolvedName, memberSince: joinDate }))) {
+    return interaction.editReply(`Error - The character **${resolvedName}** is already linked to a user`);
+  }
 
   await logAction({
     action: "Link Character",
@@ -468,21 +425,9 @@ async function rename(interaction) {
     return interaction.editReply(`Error - **${oldName}** is already their name`);
   }
 
-  await culvertSchema.findOneAndUpdate(
-    { "characters.name": nameMatch(oldName) },
-    { $set: { "characters.$.name": resolvedName } }
-  );
-
-  // The scan exceptions, declared groups and finalized week snapshots all point at the old name, so
-  // they follow it. Without the snapshots, every week before the rename keeps the dead name and /scan reports the
-  // character as renamed or unlinked against its own history.
-  await exceptionSchema.updateMany({ name: nameMatch(oldName) }, { $set: { name: resolvedName } });
-  await Promise.all([
-    culvertSchema.updateMany({ "group.main": nameMatch(oldName) }, { $set: { "group.main": resolvedName } }),
-    culvertSchema.updateMany({ "group.scoresTo": nameMatch(oldName) }, { $set: { "group.scoresTo": resolvedName } }),
-    culvertSchema.updateMany({ "group.characters": nameMatch(oldName) }, { $set: { "group.characters.$": resolvedName } }),
-  ]);
-  const weeksTouched = await renameInWeeks(oldName, resolvedName);
+  // The scan exceptions, declared groups and finalized week snapshots follow the name too.
+  const { weeks: weeksTouched } = await renameCharacter(oldName, resolvedName);
+  clearScanCache();
 
   await logAction({
     action: "Rename Character",
@@ -630,22 +575,18 @@ async function correct(interaction) {
   const date = weekOption === "this_week" ? reset : weekOption === "last_week" ? lastReset : dateOption;
 
   if (dateOption) {
-    // Check if the date is valid (formatted properly)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOption)) {
+    const { reason } = validWeek(dateOption);
+    if (reason === "format") {
       return interaction.reply(
         `Error - The date **${dateOption}** is not valid. Make sure that it follows the 'YYYY-MM-DD' format`
       );
     }
-
-    // Check if the date is valid (lands on a Wednesday)
-    if (dayjs(dateOption).day() !== 3) {
+    if (reason === "weekday") {
       return interaction.reply(
         `Error - The date **${dateOption}** is not valid. Make sure that the day lands on a Wednesday`
       );
     }
-
-    // A week that has not happened yet cannot have a score in it.
-    if (dayjs(dateOption).isAfter(dayjs(reset))) {
+    if (reason === "future") {
       return interaction.reply(`Error - The week of **${dateOption}** hasn't happened yet`);
     }
   }
@@ -662,21 +603,7 @@ async function correct(interaction) {
   const characterNameCased = character.name;
   const existing = character.scores?.find((score) => score.date === date);
 
-  if (existing) {
-    await culvertSchema.updateOne(
-      { "characters.name": nameMatch(nameOption) },
-      { $set: { "characters.$[nameElem].scores.$[dateElem].score": scoreOption } },
-      { arrayFilters: [{ "nameElem.name": nameMatch(nameOption) }, { "dateElem.date": date }] }
-    );
-  } else {
-    // $addToSet compared whole objects, so the same week could be inserted twice with two different
-    // scores. There is only ever one score per week, so it is pushed once and set thereafter.
-    await culvertSchema.updateOne(
-      { "characters.name": nameMatch(nameOption) },
-      { $push: { "characters.$[nameElem].scores": { score: scoreOption, date } } },
-      { arrayFilters: [{ "nameElem.name": nameMatch(nameOption) }] }
-    );
-  }
+  await setWeekScore(characterNameCased, date, scoreOption, owner._id);
 
   // A finalized week is served from its snapshot, so an edit that stops at the character never shows
   // up in /graph, the guild median or /weekly. Done quietly: it is part of correcting a score, not a
@@ -738,9 +665,8 @@ const GROUP_PICK_MS = 3 * 60 * 1000;
 // Reads the Group List window, keeps the names the rankings know, and asks which one is the main,
 // since the window doesn't say. Typed names come first and the screenshot fills the rest.
 async function groupFromScreenshot(interaction, { screenshot, typed, mainOption, scoresToOption, target, whose, quiet }) {
-  if (screenshot.contentType && !screenshot.contentType.startsWith("image/")) {
-    return interaction.reply({ content: "Error - `screenshot` must be an image", flags: MessageFlags.Ephemeral });
-  }
+  const problem = attachmentProblem(screenshot);
+  if (problem) return interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   const roster = await culvertSchema.find({}, { "characters.name": 1, group: 1 }).lean();

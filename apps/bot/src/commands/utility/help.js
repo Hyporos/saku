@@ -97,7 +97,7 @@ const COMMANDS = [
     name: "character correct",
     cat: "Culvert",
     bee: true,
-    desc: "Edit or create a score for a character. If no score exists for that week, one is created; otherwise the existing one is overwritten. Pick `week` for this week or last week, or give an exact `date` for an older one — a culvert week is identified by the Wednesday before its reset, so a date has to land on a Wednesday. If that week has already been finalized, its locked-in record is updated to match, so /graph, the guild median and /weekly all show the correction too.",
+    desc: "Edit or create a score for a character. If no score exists for that week, one is created; otherwise the existing one is overwritten. Pick `week` for this week or last week, or give an exact `date` for an older one — a culvert week is identified by the Wednesday before its reset, so a date has to land on a Wednesday and can't be a week still to come. If that week has already been finalized, its locked-in record is updated to match, so /graph, the guild median and /weekly all show the correction too.",
     params:
       "`[character]` - The character to be corrected (pick from the list, it autocompletes)\n`[score]` - The new score to submit\n`[week]` - This week or last week (use this or `date`)\n`[date]` - An exact week instead (YYYY-MM-DD, must be a Wednesday)",
   },
@@ -106,34 +106,34 @@ const COMMANDS = [
     cat: "Culvert",
     desc: "Tell Saku which characters are in your account group, so the weekly scan finds you whichever one you're logged in on. The guild list shows a row as Character(Main). The easy way: attach a `screenshot` of your in-game Group List window. Saku reads the names (only you see the reply), leaves out and lists any it can't find on the rankings, then asks which one is your main, the name in brackets in the guild list, and saves when you press Save. Only you can use the menu, and it closes after 3 minutes without saving. Or type the bracketed name as `main` and up to five others; typed names come first and a screenshot fills the rest, up to six. A scan row with any of those names, in the brackets or in front of them, saves your score on your `scores_to` character, ahead of anything Saku learned on its own. Each name is checked on the official rankings and saved with its real spelling; a name linked to someone else or in someone else's group is refused. Running it again replaces the whole group. Leave everything empty to see your group, or use `clear` to remove it (it asks first). You need a linked character first; ask a bee if you have none. Bees can set someone else's group with `user`.",
     params:
-      "`[main]` - The group's main, the name in brackets (leave everything empty to view your group)\n`[screenshot]` - Your in-game Group List window, instead of typing names; Saku then asks which one is the main\n`[alt1]` to `[alt5]` - The other characters in the group (optional)\n`[scores_to]` - Which of your linked characters gets the scores (optional; defaults to the main if it's linked, else your first linked character)\n`[clear]` - Remove the group\n`[user]` - Bees only: set someone else's group",
+      "`[main]` - The group's main, the name in brackets (leave everything empty to view your group)\n`[screenshot]` - Your in-game Group List window (PNG, JPG, GIF or WEBP, under 5 MB), instead of typing names; Saku then asks which one is the main\n`[alt1]` to `[alt5]` - The other characters in the group (optional)\n`[scores_to]` - Which of your linked characters gets the scores (optional; defaults to the main if it's linked, else your first linked character)\n`[clear]` - Remove the group\n`[user]` - Bees only: set someone else's group",
   },
   {
     name: "exception",
     cat: "Culvert",
     bee: true,
-    desc: "Add a character exception to /scan. If a name is being incorrectly read by the bot, you can add an exception (alternative name) for the bot to recognize.",
+    desc: "Add a character exception to /scan. If a name is being incorrectly read by the bot, you can add an exception (alternative name) for the bot to recognize. The name must be a linked character, and is saved with its real capitalisation.",
     params: "`[name]` - The name of the character\n`[exception]` - The alternative name, which is being incorrectly scanned",
   },
   {
     name: "scan",
     cat: "Culvert",
     bee: true,
-    desc: "Submit bulk culvert data from a screenshot. The screenshot must be from the Member Participation Status tab in the guild menu, and only contain the columns from Name to Culvert. Each row is one account group, read as Character(Main), and the score goes to whoever that main belongs to. A group someone declared with /character group comes first: either name in a row decides it. When a main is new but the character beside it is exactly a linked character, Saku learns the main and lists it, with an Undo learned links button for 14 minutes; a changed main replaces the person's old one. Nothing is saved when two rows match the same person, when a cut-off main fits several people, or when a score is far outside that character's usual range (listed to check). Unmatched rows are listed with who they might be.",
+    desc: "Submit bulk culvert data from a screenshot. The screenshot must be from the Member Participation Status tab in the guild menu, and only contain the columns from Name to Culvert. Each row is one account group, read as Character(Main), and the score goes to whoever that main belongs to. A group someone declared with /character group comes first: either name in a row decides it. When a main is new but the character beside it is exactly a linked character, Saku learns the main and lists it, with an Undo learned links button for 14 minutes; a changed main replaces the person's old one. Nothing is saved when two rows match the same person, when a cut-off main fits several people, or when a score is far outside that character's usual range (listed to check). Unmatched rows are listed with who they might be. A character keeps one score per week, so scanning a row again overwrites it. The attachment must be a PNG, JPG, GIF or WEBP image under 5 MB.",
     params: "`[attach]` - Screenshot of the culvert character name and score list \n`[week]` - Submit the scores for either the current or the last week",
   },
   {
     name: "culvertping",
     cat: "Culvert",
     bee: true,
-    desc: "Scan a list of character names from a screenshot and create a pingable list of their names. Best used with a screenshot from the Culvert board of character names who have a score of 0.",
+    desc: "Scan a list of character names from a screenshot and create a pingable list of their names. Best used with a screenshot from the Culvert board of character names who have a score of 0. The attachment must be a PNG, JPG, GIF or WEBP image under 5 MB, and a long list is split across messages.",
     params: "`[attach]` - Screenshot containing the list of character names to ping",
   },
   {
     name: "finalize",
     cat: "Culvert",
     bee: true,
-    desc: "Finalize a week's culvert scores. It first lists any characters with unsubmitted scores (to confirm /scan didn't miss anyone or that members have left), then locks in the week — saving a finalized record with submitted/total counts and a score snapshot used by /weekly, plus a JSON backup of all user data. Use override to finalize despite missing scores.",
+    desc: "Finalize a week's culvert scores. It first lists any characters with unsubmitted scores (to confirm /scan didn't miss anyone or that members have left), then locks in the week — saving a finalized record with submitted/total counts and a score snapshot used by /weekly, plus a JSON backup of all user data, and records it in the action log. For last week, anyone linked after it began is neither missing nor counted in the total. Use override to finalize despite missing scores.",
     params: "`[week]` - Check the scores for either the current or the last week\n`[override]` - Ignore unsubmitted scores and proceed with finalization",
   },
   {
