@@ -1,16 +1,13 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
 import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-import updateLocale from "dayjs/plugin/updateLocale";
 import { PreviousScore } from "../components/PreviousScore";
 import Graph from "../components/Graph";
 import { ChatMessage } from "../components/ChatMessage";
 import useCharacter from "../hooks/useCharacter";
 import useAuth from "../hooks/useAuth";
 import { apiBase } from "../config/apiBase";
-dayjs.extend(utc);
-dayjs.extend(updateLocale);
+import { getCulvertWednesday } from "../lib/culvertWeek";
 
 // The owner has no linked character — show Rally's data instead
 const OWNER_FALLBACK_CHAR = "Rally";
@@ -43,16 +40,7 @@ const Dashboard = () => {
   // Character object
   const characterData = useCharacter(charName);
 
-  // Set the day of the week that the culvert score gets reset (Sunday)
-  dayjs.updateLocale("en", {
-    weekStart: 4,
-  });
-
-  const reset = dayjs()
-    .utc()
-    .startOf("week")
-    .subtract(1, "day")
-    .format("YYYY-MM-DD");
+  const reset = getCulvertWednesday();
 
   // Get the current score of the character
   const getCurrentScore = () => {
@@ -79,9 +67,8 @@ const Dashboard = () => {
 
   // Get the participation rate of the character
   const getParticipationRate = () => {
-    if (!characterData.scores) return "0/0 (0%)";
-
-    const totalScores = characterData.scores.length;
+    const totalScores = characterData.scores?.length ?? 0;
+    if (totalScores === 0) return "0/0 (0%)";
 
     const missedScores = characterData.scores.filter(
       (score) => score.score === 0
