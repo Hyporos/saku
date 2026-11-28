@@ -1,0 +1,73 @@
+{
+  "project": "Example app",
+  "owner": "Sam",
+  "mode": "auto",
+  "docs": {
+    "decisions": "docs/decisions.md",
+    "openDecisions": "Open decisions",
+    "designSystem": "docs/design-system.md",
+    "motion": "docs/motion.md",
+    "gaps": "docs/design-gaps.md",
+    "mistakes": "docs/mistakes.md",
+    "handoff": "docs/handoff.md",
+    "reminders": "docs/launch.md#reminders",
+    "realValues": "docs/real-values.md",
+    "taste": "docs/taste.md"
+  },
+  "hub": {
+    "url": "https://claude.ai/artifact/REPLACE-WITH-HUB-ID",
+    "title": "Example app hub"
+  },
+  "masterIndex": {
+    "url": "https://claude.ai/artifact/REPLACE-WITH-INDEX-ID",
+    "project": "Other"
+  },
+  "page": {
+    "font": "Inter",
+    "tokens": "design/page-tokens.css",
+    "lib": "design/page-lib",
+    "icons": {
+      "set": "Tabler outline",
+      "stroke": 1.5,
+      "package": "@tabler/icons"
+    },
+    "phone": {
+      "width": 390,
+      "height": 844
+    },
+    "landscape": "never",
+    "phoneLayout": "swipe",
+    "checkWidths": [
+      320,
+      390,
+      1280
+    ],
+    "stillName": "Remove animations",
+    "stillHint": "the phone's setting",
+    "stillFadeMs": 120,
+    "slowFactor": 4,
+    "watchFactor": 10,
+    "buzzes": {
+      "press": [
+        8
+      ],
+      "done": [
+        12,
+        70,
+        12
+      ]
+    }
+  },
+  "words": {
+    "noEmDash": true,
+    "replyLines": 5
+  },
+  "pc": {
+    "companion": "pnpm companion",
+    "previewPort": 3100,
+    "open": "Start-Process \"<url>\"",
+    "neverUsePorts": [
+      3000
+    ]
+  }
+}

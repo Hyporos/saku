@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Project hub</title>
+<style>
+/* swap these for the project's page tokens */
+:root{--bg:#0f1115;--surface:#171a21;--line:#2c313c;--fg:#eef0f4;--dim:#a3a9b6;--accent:#7cc4ff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+h1{font-size:28px;font-weight:800;margin:8px 0 4px}
+h2{font-size:15px;color:var(--dim);font-weight:700;margin:24px 0 10px;text-transform:uppercase;letter-spacing:.06em}
+p.lead{color:var(--dim);margin:0 0 8px;line-height:1.5}
+.list{display:grid;gap:12px}
+a.sec{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;color:inherit;text-decoration:none;min-height:72px}
+a.sec:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a.sec.done{min-height:56px;opacity:.75}
+.sec b{display:block;font-size:17px}
+.sec small{display:block;color:var(--dim);margin-top:4px;line-height:1.4}
+.sec .got{color:var(--accent)}
+.sec .go{margin-left:auto;color:var(--accent);font-weight:700;font-size:20px}
+.empty{color:var(--dim);margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Project hub</h1>
+<p class="lead" id="lead">Everything in one place. Pick on each page, then use its copy button and paste the line back to me.</p>
+
+<h2>To pick</h2>
+<div class="list">
+<!-- data-key is the page's page.json "key": the row shows the picks saved for it -->
+<a class="sec" href="example-round.html" data-key="dl-example-round"><span><b>Example round</b><small>One line on what it asks</small></span><span class="go" aria-hidden="true">&#8250;</span></a>
+</div>
+
+<h2>To view</h2>
+<div class="list">
+<p class="empty">Nothing yet.</p>
+</div>
+
+<h2>Done</h2>
+<div class="list">
+<a class="sec done" href="earlier-round.html"><span><b>Earlier round</b><small>Picked: B</small></span><span class="go" aria-hidden="true">&#8250;</span></a>
+</div>
+</main>
+<script>
+/* when the hub is published with the db capability, pages save picks there: show them on the rows */
+(function(){
+  try{ if(!window.claude||typeof window.claude.use!=="function")return;
+    window.claude.use("db").then(function(db){ if(!db)return;
+      document.getElementById("lead").textContent="Everything in one place. Your picks are saved as you make them; tell me when you are done.";
+      db.collection("picks").get().then(function(q){ q.docs.forEach(function(d){ var v=d.data()||{},key=String(v.key||"");
+        Array.prototype.forEach.call(document.querySelectorAll("a.sec[data-key]"),function(a){ if(a.getAttribute("data-key").replace(/[^\w-]/g,"_")!==d.id&&a.getAttribute("data-key")!==key)return;
+          var names=v.names&&typeof v.names==="object"?Object.keys(v.names).map(function(k){return String(v.names[k]);}):[];
+          if(!names.length)return; var s=document.createElement("small");s.className="got";s.textContent="Your picks: "+names.join(", ");a.querySelector("span").appendChild(s);});});},function(){});
+    },function(){});
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

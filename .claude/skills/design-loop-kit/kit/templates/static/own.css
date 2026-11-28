@@ -1,0 +1,5 @@
+/* this round only: shared parts belong in the project's page library */
+.row .i{color:var(--dm,#a3a9b6)}
+.card .row+.row{border-top:1px solid var(--ln,#2c313c)}
+.toast{position:absolute;left:.75em;right:.75em;bottom:1.25em;display:flex;align-items:center;gap:.5em;padding:.875em 1em;border-radius:.875em;background:var(--rs,#20242d);box-shadow:var(--e1)}
+.toast .i{color:var(--ac,#7cc4ff)}

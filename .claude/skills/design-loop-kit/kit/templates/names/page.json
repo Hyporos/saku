@@ -1,0 +1,18 @@
+{
+  "title": "Name round",
+  "key": "dl-example-names",
+  "file": "names.html",
+  "eyebrow": "Names · example round",
+  "lede": ["Like as many as you want, pick one. <b>Clear</b> means the checks below found nothing in the way on the date shown; it is never final before your two register checks."],
+  "back": "index.html",
+  "questions": [
+    {
+      "id": "q1", "title": "Plain English", "frame": false, "like": true, "pickLabel": "Pick this name",
+      "opts": [
+        { "id": "A", "name": "Name one", "idea": "<b>Clear.</b> What it means, with its source.", "li": ["Say it: NAME-one", ".com taken, .app free (checked YYYY-MM-DD)", "<a href=\"https://www.tmdn.org/tmview/\">Check EU</a> · <a href=\"https://branddb.wipo.int/\">Check worldwide</a>"] },
+        { "id": "B", "name": "Name two", "idea": "<b>Caution.</b> A live mark nearby: say what.", "li": ["Say it: NAME-two", ".com taken, .app taken"] }
+      ]
+    }
+  ],
+  "picked": {}
+}

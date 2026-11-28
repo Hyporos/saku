@@ -1,0 +1,11 @@
+/* the project's tokens: page chrome (--pg-*) and the phone (--bg, --sf ...). Copy them from the design system doc. */
+:root{
+  --pg:#0f1115;--pg-card:#171a21;--pg-raised:#20242d;--pg-line:#2c313c;--pg-fg:#eef0f4;--pg-dim:#a3a9b6;--pg-ac:#7cc4ff;--pg-onac:#04121f;
+  --phone-w:390;--phone-h:844;--wem:24.375;
+}
+.app{
+  --bg:#0f1115;--sf:#171a21;--rs:#20242d;--ln:#2c313c;--fg:#eef0f4;--dm:#a3a9b6;--ac:#7cc4ff;--onac:#04121f;
+  --e1:0 1px 2px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35);
+  --e2:0 -2px 4px rgba(0,0,0,.4),0 -12px 32px rgba(0,0,0,.5);
+  --ft:"Inter",system-ui,sans-serif;
+}

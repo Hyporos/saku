@@ -1,0 +1,19 @@
+</style>
+</head>
+<body>
+<nav class="topnav"{{BACK_HIDDEN}}><a href="{{BACK_HREF}}">&#8249; All pages</a></nav>
+<div class="wrap">
+  <div class="eyebrow">{{EYEBROW}}</div>
+  <h1>{{H1}}</h1>
+  {{LEDE}}
+  <div class="pin"><div class="pins" role="group" aria-label="Playback">
+    <button type="button" class="tg" id="t-slow" role="switch" aria-checked="false"><span class="sw" aria-hidden="true"></span><span>Slow motion <small>{{SLOW_HINT}}</small></span></button>
+    <button type="button" class="tg" id="t-still" role="switch" aria-checked="false"><span class="sw" aria-hidden="true"></span><span>{{STILL_NAME}} <small>{{STILL_HINT}}</small></span></button>
+    <button type="button" class="tg" id="t-vib" role="switch" aria-checked="true"{{VIB_HIDDEN}}><span class="sw" aria-hidden="true"></span><span id="t-vibl">Vibration</span></button>
+  </div></div>
+  {{BUZZ_LINE}}
+  <div id="qs"></div>
+</div>
+<div class="pbar"><div class="in"><div class="txt"><span id="ptxt"></span><span class="psave" id="psave" hidden></span></div><textarea id="notes" rows="1" placeholder="Notes (optional)" aria-label="Notes" autocomplete="off"></textarea><button type="button" id="copy">{{COPY_ICON}}<span class="lb">Copy my picks</span></button></div></div>
+<p class="said" id="said" role="status" aria-live="polite"></p>
+<script>
