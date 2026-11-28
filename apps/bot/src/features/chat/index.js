@@ -2298,6 +2298,10 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // One full turn (first request + tool loop) against a given model id. Which model is writing goes
   // in the uncached block, so a fallback costs no cache and Saku can say truthfully what it's on.
   async function run(modelId) {
+    // A run restarted on the next model starts its record over: the lookups of the run that failed
+    // never reached a reply. turn stays cumulative, since those requests were really billed.
+    toolsUsed.length = 0;
+    toolData.length = 0;
     const system = [systemBlocks[0], { type: "text", text: `${systemBlocks[1].text}${servingNote(modelId)}` }];
     const messages = [...history, { role: "user", content: firstTurn }];
     // Every send is a separate billed request, so count them all, not just one per turn. The
