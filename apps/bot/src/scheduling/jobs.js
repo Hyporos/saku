@@ -159,7 +159,7 @@ const setAnniversaries = (client) => {
               "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
           });
 
-        channel.send({ embeds: [embed] });
+        await channel.send({ embeds: [embed] });
       } catch (error) {
         console.error("Error - Could not send anniversary announcements:", error);
       }

@@ -33,6 +33,11 @@ function codeVersion() {
     return `no git here; newest file in src/ is from ${new Date(newest).toISOString().replace("T", " ").slice(0, 16)} UTC`;
   }
 }
+// Last line of defence, not error handling: log whatever escaped and keep the bot, its jobs and the
+// API up. Node 22 exits on an unhandled rejection by default.
+process.on("unhandledRejection", (error) => console.error("Error - Unhandled rejection:", error));
+process.on("uncaughtException", (error) => console.error("Error - Uncaught exception:", error));
+
 console.log(`Saku code version: ${codeVersion()} | chat model first: ${process.env.SAKU_CHAT_MODEL || "claude-opus-5-5 (default)"}`);
 
 const app = express();
@@ -136,11 +141,13 @@ for (const file of eventFiles) {
   const filePath = path.join(eventsPath, file);
   const event = require(filePath);
 
-  if (event.once) {
-    client.once(event.name, (...args) => event.execute(...args));
-  } else {
-    client.on(event.name, (...args) => event.execute(...args));
-  }
+  // A handler's promise used to be dropped, so one rejection anywhere ended the whole process.
+  const run = (...args) =>
+    Promise.resolve()
+      .then(() => event.execute(...args))
+      .catch((error) => console.error(`Error - The ${event.name} handler failed:`, error));
+  if (event.once) client.once(event.name, run);
+  else client.on(event.name, run);
 }
 
 // Log in to Discord with the bot's token

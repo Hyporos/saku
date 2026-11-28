@@ -54,8 +54,8 @@ module.exports = {
     await setBirthdays(client);
     setAnniversaries(client);
 
-    // Start the server latency monitor
-    await startLatencyMonitor(client);
+    // Start the server latency monitor. Its failure must not skip the catch-ups below.
+    await startLatencyMonitor(client).catch((error) => console.error("Error - Could not start the latency monitor:", error));
 
     // Top up Saku's cached class/level data for the roster (slow, in the background)
     refreshRosterMeta();

@@ -10,8 +10,8 @@ module.exports = {
   name: Events.GuildMemberRemove,
   async execute(member) {
     // Fetch the channels to log messages to
-    const logChannel = member.guild.channels.cache.get(CHANNELS.MEMBER_LOG);
-    await logChannel.fetch();
+    const logChannel = await member.guild.channels.fetch(CHANNELS.MEMBER_LOG).catch(() => null);
+    if (!logChannel) return;
 
     // Fetch the roles that the user had
     function getMemberRoles() {
@@ -49,6 +49,6 @@ module.exports = {
       });
 
     // Handle responses
-    logChannel.send({ embeds: [log] });
+    await logChannel.send({ embeds: [log] });
   },
 };

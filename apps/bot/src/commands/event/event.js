@@ -190,8 +190,12 @@ async function leaderboard(interaction) {
     else if (i.customId === "next" && page < maxPage) page++;
 
     // Deferred first: resolving ten members can outlast the three seconds `update` allows.
-    await i.deferUpdate();
-    await interaction.editReply({ embeds: [await buildEmbed(page)], components: [makeRow()] });
+    try {
+      await i.deferUpdate();
+      await interaction.editReply({ embeds: [await buildEmbed(page)], components: [makeRow()] });
+    } catch (error) {
+      console.error("Error - /event leaderboard page change failed:", error?.message ?? error);
+    }
   });
 
   collector.on("end", async () => {

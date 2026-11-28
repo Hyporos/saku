@@ -41,10 +41,12 @@ function checkForCrashes(channel) {
                 "/home/container/.apollo/crashes/",
                 file
               );
-              channel.send({
-                content: `Uh oh! Saku ran into an issue and temporarily crashed but is back online now:`,
-                files: [filePath],
-              });
+              channel
+                .send({
+                  content: `Uh oh! Saku ran into an issue and temporarily crashed but is back online now:`,
+                  files: [filePath],
+                })
+                .catch((error) => console.error("Error - Could not post the crash report:", error?.message ?? error));
             }
 
             break;
@@ -57,6 +59,22 @@ function checkForCrashes(channel) {
 
 
 /**
+ * Wraps a cron tick so a failure is logged instead of escaping. cron only catches a tick that throws
+ * synchronously; a rejected promise from an async tick went unhandled and ended the process.
+ *
+ * @param {string} label - What the job is, for the log line.
+ * @param {Function} fn - The tick, sync or async.
+ * @returns {Function} An async tick that never rejects.
+ */
+const safeTick = (label, fn) => async () => {
+  try {
+    await fn();
+  } catch (error) {
+    console.error(`Error - Scheduled job "${label}" failed:`, error?.message ?? error);
+  }
+};
+
+/**
  * Creates a scheduled job that sends a message to a specified channel.
  *
  * @param {Object} client - The client object from Discord.js.
@@ -66,16 +84,20 @@ function checkForCrashes(channel) {
  */
 
 const createScheduledJob = (client, channelId, schedule, message) => {
-  return new CronJob(schedule, () => {
-    const channel = client.channels.cache.get(channelId);
+  return new CronJob(
+    schedule,
+    safeTick(`message to ${channelId}`, async () => {
+      const channel = client.channels.cache.get(channelId);
 
-    if (!channel) {
-      console.log(`Error - Channel ${channelId} not found`);
-    }
+      if (!channel) {
+        console.log(`Error - Channel ${channelId} not found`);
+        return;
+      }
 
-    const messageContent = typeof message === 'function' ? message() : message;
-    channel.send(messageContent);
-  });
+      const messageContent = typeof message === "function" ? message() : message;
+      await channel.send(messageContent);
+    })
+  );
 };
 
-module.exports = { checkForCrashes, createScheduledJob };
+module.exports = { checkForCrashes, createScheduledJob, safeTick };

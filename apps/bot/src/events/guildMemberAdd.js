@@ -10,11 +10,8 @@ module.exports = {
   name: Events.GuildMemberAdd,
   async execute(member, client) {
     // Fetch the channels to send welcome messages to
-    const welcomeChannel = member.guild.channels.cache.get(CHANNELS.INTRODUCTIONS);
-    await welcomeChannel.fetch();
-
-    const logChannel = member.guild.channels.cache.get(CHANNELS.MEMBER_LOG);
-    await logChannel.fetch();
+    const welcomeChannel = await member.guild.channels.fetch(CHANNELS.INTRODUCTIONS).catch(() => null);
+    const logChannel = await member.guild.channels.fetch(CHANNELS.MEMBER_LOG).catch(() => null);
 
     // Create the welcome message
     const welcomeMessage = `${member.user} Welcome to Saku's Discord server! Change your nickname to Preferred Name (IGN).
@@ -43,7 +40,7 @@ Then comment: Preferred Name / IGN / Reason for joining (e.g. new member, bossin
       });
 
     // Handle responses
-    welcomeChannel.send(welcomeMessage);
-    logChannel.send({ embeds: [log] });
+    await welcomeChannel?.send(welcomeMessage).catch((error) => console.error("Error - Could not welcome a new member:", error?.message ?? error));
+    await logChannel?.send({ embeds: [log] }).catch((error) => console.error("Error - Could not log a join:", error?.message ?? error));
   },
 };

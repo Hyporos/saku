@@ -2,7 +2,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { EmbedBuilder } = require("discord.js");
 const { CronJob } = require("cron");
-const { createScheduledJob } = require("./health.js");
+const { createScheduledJob, safeTick } = require("./health.js");
 const { sendWeeklyChecklist } = require("../lib/checklist.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
@@ -160,7 +160,7 @@ const startAllJobs = (client, activeJobs, offset) => {
     let job;
 
     if (def.type === "checklist") {
-      job = new CronJob(`${minute} ${def.baseHour + offset} * * ${daysPart}`, () => sendWeeklyChecklist(client));
+      job = new CronJob(`${minute} ${def.baseHour + offset} * * ${daysPart}`, safeTick(def.name, () => sendWeeklyChecklist(client)));
     } else {
       const schedule = `${minute} ${def.baseHour + offset} * * ${daysPart}`;
       job = createScheduledJob(client, def.channelId, schedule, def.getMessage(offset));
