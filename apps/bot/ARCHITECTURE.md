@@ -38,6 +38,7 @@ src/
   scheduling/         registry.js (cron jobs, Toronto time), jobs.js, health.js, latencyMonitor.js, checklist.js
   api/                the Express API the webapp consumes (see "The API" below)
   canvas/             image generation (@napi-rs/canvas)
+  assets/fonts/       Quicksand-Regular.ttf, with its licence beside it (OFL.txt, SIL Open Font License 1.1)
   lib/                genuinely generic helpers: pagination, transient, actionLog, loadCommands
 ```
 
