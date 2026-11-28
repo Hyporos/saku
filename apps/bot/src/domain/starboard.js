@@ -78,6 +78,9 @@ async function fetchFullReaction(reaction) {
 // that both looked up an empty cache and both posted, which is the other half of how duplicates got
 // into the channel.
 const inFlight = new Set();
+// A star that lands mid-sync is not dropped: the message is synced once more when the running one
+// ends, which re-counts from Discord. At most one rerun is queued per message, with the latest options.
+const rerun = new Map();
 
 // ⎯⎯ What can be starred ⎯⎯ //
 
@@ -215,7 +218,10 @@ const header = (count, channelId) => `${STAR_EMOJI} **${count}** <#${channelId}>
 // history, risks deleting a chunk of the channel over a miscount nobody asked us to act on.
 async function syncStarboard(message, { reason = "reaction", allowRemoval = true } = {}) {
   if (!message?.guild || message.channelId === STARBOARD_CHANNEL_ID) return;
-  if (inFlight.has(message.id)) return;
+  if (inFlight.has(message.id)) {
+    rerun.set(message.id, { reason, allowRemoval });
+    return;
+  }
   inFlight.add(message.id);
 
   try {
@@ -264,6 +270,12 @@ async function syncStarboard(message, { reason = "reaction", allowRemoval = true
     console.error(`Error - Starboard sync failed for ${message?.id}:`, err?.message ?? err);
   } finally {
     inFlight.delete(message.id);
+    // In finally because most paths above leave with an early return.
+    const queued = rerun.get(message.id);
+    if (queued) {
+      rerun.delete(message.id);
+      await syncStarboard(message, queued);
+    }
   }
 }
 
