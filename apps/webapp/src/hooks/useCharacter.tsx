@@ -1,72 +1,82 @@
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiBase } from "../config/apiBase";
+import type { WeekScore } from "../lib/characterStats";
 
-// Route through server.js proxy to avoid Mixed Content / CORS issues
-const BOT_API = apiBase;
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-interface CharacterData {
+export type LoadStatus = "loading" | "error" | "ready";
+
+export interface CharacterRecord {
   name: string;
-  characterClassName: string;
-  level?: number;
-  characterImgURL?: string;
   memberSince: string;
-  scores: { score: number; date: string }[];
+  scores: WeekScore[];
 }
 
-const EMPTY_CHARACTER: CharacterData = {
-  name: "",
-  characterClassName: "",
-  level: NaN,
-  characterImgURL: "",
-  memberSince: "",
-  scores: [],
-};
+export interface CharacterRanking {
+  characterImgURL: string | null;
+  level: number | null;
+  characterClassName: string | null;
+}
 
+interface CharacterState {
+  status: LoadStatus;
+  character: CharacterRecord | null;
+  // The rankings are Nexon's: when they fail or don't know the name, the page still shows the scores
+  rankingStatus: LoadStatus;
+  ranking: CharacterRanking | null;
+}
+
+const LOADING: CharacterState = { status: "loading", character: null, rankingStatus: "loading", ranking: null };
+
+/** One character's stored scores (from the bot) and its level, class and picture (from the rankings). */
 const useCharacter = (characterName: string) => {
-  const [characterData, setCharacterData] = useState<CharacterData>(EMPTY_CHARACTER);
+  const [state, setState] = useState<CharacterState>(LOADING);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     // A new name starts from nothing, and the old name's answers are cancelled so they can't land late
-    setCharacterData(EMPTY_CHARACTER);
+    setState(LOADING);
     if (!characterName) return;
     const controller = new AbortController();
     const { signal } = controller;
+    const name = encodeURIComponent(characterName);
 
-    // Saku Bot API (MongoDB)
-    axios
-      .get(`${BOT_API}/bot/api/character/${encodeURIComponent(characterName)}`, { signal })
-      .then((res) => {
-        setCharacterData((prevData) => ({
-          ...prevData,
-          name: res.data.name,
-          memberSince: res.data.memberSince,
-          scores: res.data.scores,
+    const loadCharacter = async () => {
+      try {
+        const res = await axios.get<CharacterRecord>(`${apiBase}/bot/api/character/${name}`, { signal });
+        const { name: shownName, memberSince, scores } = res.data;
+        setState((prev) => ({
+          ...prev,
+          status: "ready",
+          character: { name: shownName, memberSince, scores: Array.isArray(scores) ? scores : [] },
         }));
-      })
-      .catch((error) => {
-        if (!axios.isCancel(error)) console.error("Error fetching character:", error);
-      });
+      } catch (error) {
+        if (axios.isCancel(error)) return;
+        console.error("Error fetching character:", error);
+        setState((prev) => ({ ...prev, status: "error" }));
+      }
+    };
 
-    // Saku Bot API (MapleStory Rankings)
-    axios
-      .get(`${BOT_API}/bot/api/rankings/${encodeURIComponent(characterName)}`, { signal })
-      .then((res) => {
-        setCharacterData((prevData) => ({
-          ...prevData,
-          characterImgURL: res.data.characterImgURL,
-          level: res.data.level,
-          characterClassName: res.data.characterClassName ?? "",
-        }));
-      })
-      .catch((error) => {
-        if (!axios.isCancel(error)) console.error("Error fetching character:", error);
-      });
+    const loadRanking = async () => {
+      try {
+        const res = await axios.get<CharacterRanking>(`${apiBase}/bot/api/rankings/${name}`, { signal });
+        setState((prev) => ({ ...prev, rankingStatus: "ready", ranking: res.data }));
+      } catch (error) {
+        if (axios.isCancel(error)) return;
+        console.error("Error fetching rankings:", error);
+        setState((prev) => ({ ...prev, rankingStatus: "error" }));
+      }
+    };
+
+    loadCharacter();
+    loadRanking();
 
     return () => controller.abort();
-  }, [characterName]);
+  }, [characterName, attempt]);
 
-  return characterData;
+  return { ...state, retry };
 };
 
 export default useCharacter;

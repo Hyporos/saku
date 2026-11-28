@@ -12,15 +12,17 @@ import {
   ValueType,
   NameType,
 } from "recharts/types/component/DefaultTooltipContent";
-import dayjs from "dayjs";
-import useCharacter from "../hooks/useCharacter";
+import { formatWeekShort, type WeekScore } from "../lib/characterStats";
 
-const Graph = () => {
-  const characterData = useCharacter("dánnis");
+interface GraphProps {
+  /** One character's scores, oldest first. */
+  scores: WeekScore[];
+}
 
-  // Get the last 8 scores
-  const graphData = characterData.scores.slice(-8).map((score) => ({
-    date: dayjs(score.date).format("MM/DD"),
+const Graph = ({ scores }: GraphProps) => {
+  // The last 8 weeks
+  const graphData = scores.slice(-8).map((score) => ({
+    date: formatWeekShort(score.date),
     score: score.score,
   }));
 
@@ -44,7 +46,7 @@ const Graph = () => {
   };
 
   return (
-    <ResponsiveContainer width="100%" height="80%">
+    <ResponsiveContainer width="100%" height="100%">
       <AreaChart
         width={500}
         height={400}
@@ -81,7 +83,7 @@ const Graph = () => {
           domain={[
             0,
             Math.ceil(
-              Math.max(...characterData.scores.map((score) => score.score), 0) /
+              Math.max(...graphData.map((score) => score.score), 0) /
                 5000
             ) * 5000,
           ]}

@@ -4,6 +4,7 @@ import { BOT_API } from "../constants";
 import { useNotifications } from "../../../context/notifications";
 import { isSessionExpired } from "../../../context/auth";
 import type { UserDoc, ExceptionDoc, CharDetail, LiveUser, LiveScore } from "../types";
+import { exceptionKey, scoreKey } from "../pendingDeletes";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -36,9 +37,11 @@ const writeCache = <T,>(key: string, value: T) => {
  * every other tab.
  */
 export function useDataFetching() {
-  const [userData, setUserData] = useState<UserDoc[]>(() => readCache<UserDoc[]>(usersCacheKey) ?? []);
+  const [storedUsers, setUserData] = useState<UserDoc[]>(() => readCache<UserDoc[]>(usersCacheKey) ?? []);
   const [usersLoading, setUsersLoading] = useState(false);
-  const [exceptionsData, setExceptionsData] = useState<ExceptionDoc[]>(() => readCache<ExceptionDoc[]>(exceptionsCacheKey) ?? []);
+  const [storedExceptions, setExceptionsData] = useState<ExceptionDoc[]>(() => readCache<ExceptionDoc[]>(exceptionsCacheKey) ?? []);
+  // Rows whose delete waits for its Undo toast (usePendingDeletes): every view leaves them out
+  const [hiddenRows, setHiddenRows] = useState<ReadonlySet<string>>(() => new Set());
   const [exceptionsLoading, setExceptionsLoading] = useState(false);
   const [usersError, setUsersError] = useState(false);
   const [exceptionsError, setExceptionsError] = useState(false);
@@ -52,12 +55,12 @@ export function useDataFetching() {
   const usersInFlightRef = useRef<Promise<void> | null>(null);
   const exceptionsInFlightRef = useRef<Promise<void> | null>(null);
   // While the cached copy is on screen the mount fetch runs without a spinner
-  const usersCachedRef = useRef(userData.length > 0);
+  const usersCachedRef = useRef(storedUsers.length > 0);
   // Only the latest request writes: an older one that answers late (the mount fetch racing a save's
   // refresh) would put the pre-save list back on screen
   const usersSeqRef = useRef(0);
   const exceptionsSeqRef = useRef(0);
-  const exceptionsCachedRef = useRef(exceptionsData.length > 0);
+  const exceptionsCachedRef = useRef(storedExceptions.length > 0);
 
   const refreshUsers = useCallback((force = true): Promise<void> => {
     if (!force && usersLoadedRef.current) return Promise.resolve();
@@ -123,6 +126,19 @@ export function useDataFetching() {
 
   // ⎯⎯ Derived flat views ⎯⎯ //
 
+  const userData: UserDoc[] = useMemo(() => {
+    if (!hiddenRows.size) return storedUsers;
+    return storedUsers.map((u) => ({
+      ...u,
+      characters: u.characters.map((c) => ({ ...c, scores: c.scores.filter((s) => !hiddenRows.has(scoreKey(c.name, s.date))) })),
+    }));
+  }, [storedUsers, hiddenRows]);
+
+  const exceptionsData: ExceptionDoc[] = useMemo(
+    () => (hiddenRows.size ? storedExceptions.filter((e) => !hiddenRows.has(exceptionKey(e._id))) : storedExceptions),
+    [storedExceptions, hiddenRows]
+  );
+
   // Memoized on the raw data: rebuilding these (every score, sorted) on each render made typing slow
   const liveUsers: LiveUser[] = useMemo(() => userData.map((u) => ({
     id: u._id,
@@ -161,7 +177,7 @@ export function useDataFetching() {
   return {
     userData, setUserData, usersLoading, usersError,
     exceptionsData, exceptionsLoading, exceptionsError,
-    refreshUsers, refreshExceptions,
+    refreshUsers, refreshExceptions, setHiddenRows,
     liveUsers, liveCharacters, liveScores,
   };
 }

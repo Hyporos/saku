@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { AdminProvider, useAdminContext } from "../features/admin/context";
-import { useMatch } from "react-router-dom";
+import { useMatch } from "react-router";
 import { FaBars } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { AdminSidebar } from "../features/admin/components/AdminSidebar";

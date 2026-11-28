@@ -71,6 +71,12 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
       {/* Message */}
       <p className="text-sm text-white/90 leading-relaxed flex-1 pt-0.5 pr-4">{item.message}</p>
 
+      {item.action && (
+        <Button size="sm" variant="primary" onClick={item.action.onClick} className="self-center flex-shrink-0 mr-4">
+          {item.action.label}
+        </Button>
+      )}
+
       {/* Close button */}
       <Button
         variant="tertiary"
@@ -178,7 +184,13 @@ const Notifications = () => {
           }}
           className="pointer-events-auto"
         >
-          <Toast item={item} onDismiss={() => dismiss(item.id)} />
+          <Toast
+            item={item}
+            onDismiss={() => {
+              item.onClose?.();
+              dismiss(item.id);
+            }}
+          />
         </div>
       ))}
     </div>

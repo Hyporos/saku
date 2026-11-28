@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useMatch, useNavigate } from "react-router-dom";
+import { useLocation, useMatch, useNavigate } from "react-router";
 import { allCharRefs, charDetailForSlug, charSlug, sectionForPath, toolSectionForPath } from "../utils";
 import type { useTabState } from "./useTabState";
 import type { useDetailState } from "./useDetailState";

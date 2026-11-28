@@ -1,0 +1,78 @@
+import { useCallback, useEffect, useRef } from "react";
+import axios from "axios";
+import { useNotifications } from "../../../context/notifications";
+import { isSessionExpired } from "../../../context/auth";
+import { createPendingDeletes, UNDO_MS, type PendingDeletes } from "../pendingDeletes";
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+interface UndoableDelete {
+  /** Row keys to hide (scoreKey / exceptionKey). */
+  keys: string[];
+  /** The DELETE urls, all sent together. */
+  urls: string[];
+  /** The toast: "Score deleted". */
+  done: string;
+  /** The error toast when it fails and the rows come back. */
+  failed: string;
+  /** Reloads the list once the delete has gone through, before the rows stop being hidden. */
+  refresh: () => Promise<void>;
+}
+
+// While the page is going away nothing can wait for axios: keepalive lets the browser finish the request
+const sendOnLeave = (url: string) => fetch(url, { method: "DELETE", credentials: "include", keepalive: true });
+
+/** Row deletes with an Undo toast: see pendingDeletes.ts. */
+export function usePendingDeletes(setHidden: (hidden: ReadonlySet<string>) => void) {
+  const { notify, dismiss } = useNotifications();
+  const queueRef = useRef<PendingDeletes | null>(null);
+  if (!queueRef.current) {
+    queueRef.current = createPendingDeletes(setHidden, { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) });
+  }
+
+  // Leaving the site or reloading sends what is waiting; leaving the admin panel inside the app does too
+  useEffect(() => {
+    const queue = queueRef.current!;
+    const onLeave = () => queue.flush(true);
+    window.addEventListener("pagehide", onLeave);
+    return () => {
+      window.removeEventListener("pagehide", onLeave);
+      queue.flush(false);
+    };
+  }, []);
+
+  return useCallback(
+    ({ keys, urls, done, failed, refresh }: UndoableDelete) => {
+      const queue = queueRef.current!;
+      let toastId = "";
+      const id = queue.add({
+        keys,
+        run: async (leaving) => {
+          dismiss(toastId);
+          if (leaving) {
+            urls.forEach(sendOnLeave);
+            return;
+          }
+          const results = await Promise.allSettled(urls.map((url) => axios.delete(url)));
+          await refresh();
+          const rejected = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+          if (rejected) throw rejected.reason;
+        },
+        onFail: (error) => {
+          if (isSessionExpired(error)) return;
+          notify("error", failed);
+        },
+      });
+      toastId = notify("success", done, UNDO_MS, {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            if (queue.undo(id)) dismiss(toastId);
+          },
+        },
+        onClose: () => queue.commit(id),
+      });
+    },
+    [notify, dismiss]
+  );
+}
