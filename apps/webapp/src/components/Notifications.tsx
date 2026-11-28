@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FaCheck, FaTimes, FaInfoCircle } from "react-icons/fa";
 import { cn } from "../lib/utils";
-import { useNotifications, type NotificationItem, type NotificationType } from "../context/NotificationContext";
+import { useNotificationList, useNotifications, type NotificationItem, type NotificationType } from "../context/notifications";
 import { Button } from "./Button";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -124,7 +124,8 @@ const ProgressBar = ({
 
 /** Renders all active notifications stacked in the bottom-right corner. */
 const Notifications = () => {
-  const { notifications, dismiss } = useNotifications();
+  const notifications = useNotificationList();
+  const { dismiss } = useNotifications();
   const itemRefs = useRef(new Map<string, HTMLDivElement>());
   const previousTops = useRef(new Map<string, number>());
 

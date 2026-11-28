@@ -26,7 +26,7 @@ import { useTabState } from "./hooks/useTabState";
 import { useDetailState } from "./hooks/useDetailState";
 import { useModals } from "./hooks/useModals";
 import { useActionLog } from "./hooks/useActionLog";
-import { useNotifications } from "../../context/NotificationContext";
+import { useNotifications } from "../../context/notifications";
 import type {
   Section,
   DrawerState,

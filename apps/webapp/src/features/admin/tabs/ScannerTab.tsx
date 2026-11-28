@@ -14,7 +14,7 @@ import axios from "axios";
 import { cn } from "../../../lib/utils";
 import { BOT_API } from "../constants";
 import { useAdminContext } from "../context";
-import { useNotifications } from "../../../context/NotificationContext";
+import { useNotifications } from "../../../context/notifications";
 import AutocompleteInput from "../../../components/AutocompleteInput";
 import DatePicker from "../../../components/DatePicker";
 import Divider from "../../../components/Divider";

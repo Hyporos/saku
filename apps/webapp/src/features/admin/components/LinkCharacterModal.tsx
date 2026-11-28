@@ -5,7 +5,7 @@ import { cn } from "../../../lib/utils";
 import { FaChevronDown } from "react-icons/fa";
 import { useAdminContext } from "../context";
 import { inputCls, BOT_API } from "../constants";
-import { useNotifications } from "../../../context/NotificationContext";
+import { useNotifications } from "../../../context/notifications";
 import DatePicker from "../../../components/DatePicker";
 import { Button } from "../../../components/Button";
 import Drawer from "../../../components/Drawer";

@@ -12,7 +12,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { Button } from "../../../components/Button";
 import { useAdminContext } from "../context";
-import { useNotifications } from "../../../context/NotificationContext";
+import { useNotifications } from "../../../context/notifications";
 import useAuth from "../../../hooks/useAuth";
 import type { ActionLogCategory } from "../types";
 
