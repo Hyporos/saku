@@ -200,7 +200,7 @@ const COMMANDS = [
   {
     name: "starboard top",
     cat: "Fun",
-    desc: "The interactive starboard leaderboard. A message reaches the starboard once 10 people react to it with the star emote (your own star on your own message never counts). Switch between All Time, This Year and This Month, and page through the rest. Ranked by the most stars a post ever held, so an old favourite doesn't slide down the board when people leave the server.",
+    desc: "The interactive starboard leaderboard. A message reaches the starboard once 10 people react to it with the star emote (your own star on your own message never counts), and only from channels everyone in the server can see; a thread counts as public when its channel is, a private thread never does. When the original is edited, its starboard post is refreshed to match. Switch between All Time, This Year and This Month, and page through the rest. Ranked by the most stars a post ever held, so an old favourite doesn't slide down the board when people leave the server.",
     params: "None",
   },
   {
@@ -212,7 +212,7 @@ const COMMANDS = [
   {
     name: "starboard random",
     cat: "Fun",
-    desc: "Pull a random post off the starboard, with the context around it: how many stars it got, where it ranks against everything else, when it made the board, and which channel it came from.",
+    desc: "Pull a random post off the starboard, with the context around it: how many stars it got, when it made the board, and a link to the original. It shows the post as it reads now, so an edit to the original shows here too, marked as edited.",
     params: "None",
   },
   {

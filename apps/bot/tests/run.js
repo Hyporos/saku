@@ -27,6 +27,7 @@ const TESTS = [
   "permissions.js",
   "scanMatch.js",
   "say.js",
+  "starboardPublic.js",
   "starboardRace.js",
   "undefinedSymbols.js",
 ];
