@@ -6,6 +6,8 @@ import { useNotifications } from "../../../context/notifications";
 import { useNotifyError } from "./useNotifyError";
 import { usePendingDeletes } from "./usePendingDeletes";
 import { exceptionKey, scoreKey } from "../pendingDeletes";
+import { ownerLabel, restoreWording } from "../archived";
+import type { ArchivedRow } from "../types";
 import type { useDataFetching } from "./useDataFetching";
 import type { useTabState } from "./useTabState";
 import type { useDetailState } from "./useDetailState";
@@ -28,10 +30,12 @@ interface AdminMutationsInput {
   detail: ReturnType<typeof useDetailState>;
   modals: ReturnType<typeof useModals>;
   buildCharPath: (charName: string) => string;
+  /** Reloads the Archived view, after anything that can add or remove one of its rows. */
+  refreshArchived: () => Promise<void>;
 }
 
 /** Every admin write: drawer saves, inline edits, renames, transfers, unlinks and deletes. */
-export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath }: AdminMutationsInput) {
+export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath, refreshArchived }: AdminMutationsInput) {
   const navigate = useNavigate();
   const { notify } = useNotifications();
   const notifyError = useNotifyError();
@@ -183,7 +187,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
         setCharDetail(null);
         navigate(prevContext?.type === "user" ? `/admin/users/${prevContext.userId}` : "/admin/characters");
       }
-      await refreshUsers();
+      await Promise.all([refreshUsers(), refreshArchived()]);
       notify("success", `${name} unlinked`);
     } catch (e) { notifyError(e, "Unlink failed"); }
   };
@@ -332,7 +336,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
       onConfirm: async () => {
         try {
           await axios.delete(`${BOT_API}/bot/api/admin/characters/${userId}/${name}`);
-          await refreshUsers();
+          await Promise.all([refreshUsers(), refreshArchived()]);
           if (charDetail?.name === name && charDetail?.userId === userId) {
             setCharDetail(null);
             navigate(prevContext?.type === "user" ? `/admin/users/${prevContext.userId}` : "/admin/characters");
@@ -353,7 +357,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
           await axios.delete(`${BOT_API}/bot/api/admin/users/${userId}`, {
             params: { username: username ?? undefined },
           });
-          await refreshUsers();
+          await Promise.all([refreshUsers(), refreshArchived()]);
           setUserDetail(null);
           setCharDetail(null);
           navigate("/admin/users");
@@ -417,7 +421,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
             })
           );
           setSelUsers(new Set());
-          await refreshUsers();
+          await Promise.all([refreshUsers(), refreshArchived()]);
           notify("success", `${selUsers.size} user${selUsers.size !== 1 ? "s" : ""} deleted`);
         } catch (e) { notifyError(e, "Batch delete failed"); }
         closeModal();
@@ -444,7 +448,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
           setUserDetail(null);
           navigate("/admin/users");
         }
-        await refreshUsers();
+        await Promise.all([refreshUsers(), refreshArchived()]);
         notify("success", `${selUserDetailChars.size} character${selUserDetailChars.size !== 1 ? "s" : ""} unlinked`);
       } else {
         // Group selected chars by userId (key format: "userId|charName")
@@ -472,11 +476,35 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
           })
         );
         setSelChars(new Set());
-        await refreshUsers();
+        await Promise.all([refreshUsers(), refreshArchived()]);
         notify("success", `${totalCount} character${totalCount !== 1 ? "s" : ""} unlinked`);
       }
     } catch (e) { notifyError(e, "Batch unlink failed"); }
     closeBatchUnlinkModal();
+  };
+
+  // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+  // Restore, the Archived view's row action, asked and answered in /character restore's words
+
+  const restoreCharacter = (row: ArchivedRow) => {
+    const wording = restoreWording(row);
+    confirm({
+      variant: "confirm",
+      colorVariant: "primary",
+      title: <span>Restore <span className="text-accent">{row.name}</span> to {ownerLabel(row)}?</span>,
+      description: wording.details,
+      confirmLabel: "Restore",
+      onConfirm: async () => {
+        try {
+          const { data } = await axios.post<{ scoreCount?: number }>(
+            `${BOT_API}/bot/api/admin/archived-characters/${encodeURIComponent(row.name)}/restore`
+          );
+          await Promise.all([refreshUsers(), refreshArchived()]);
+          notify("success", wording.done(data?.scoreCount ?? row.scoreCount));
+        } catch (e) { notifyError(e, "Restore failed"); }
+        closeModal();
+      },
+    });
   };
 
   const batchDeleteScores = () => {
@@ -512,6 +540,6 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
     inlineSaveScore, inlineSaveScoreTab, inlineSaveException,
     deleteCharacter, deleteUser, deleteScore, deleteException,
     batchDeleteDetailScores, batchDeleteUserDetailChars, batchDeleteUsers, batchDeleteChars,
-    confirmBatchUnlink, batchDeleteScores, batchDeleteExcs,
+    confirmBatchUnlink, batchDeleteScores, batchDeleteExcs, restoreCharacter,
   };
 }

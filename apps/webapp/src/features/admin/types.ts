@@ -51,6 +51,12 @@ export interface ArchivedCharacter {
   daysLeft: number;
 }
 
+/** An archived character with its owner's username ("" when the owner has no user record). */
+export type ArchivedRow = ArchivedCharacter & { ownerName: string };
+
+/** Which of the Characters tab's two views is showing. */
+export type CharactersView = "active" | "archived";
+
 export interface ExceptionDoc {
   _id: string;
   name: string;

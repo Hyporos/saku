@@ -31,7 +31,7 @@ interface Props {
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
-  const { refreshUsers, refreshActionLog, liveCharacters } = useAdminContext();
+  const { refreshUsers, refreshActionLog, refreshArchived, liveCharacters } = useAdminContext();
   const { notify } = useNotifications();
 
   // Guild members for autocomplete
@@ -164,7 +164,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
         username: selectedUser.username,
       });
       notify("success", `Linked ${verifiedName} to ${selectedUser.nickname || selectedUser.username}`);
-      await refreshUsers(true);
+      await Promise.all([refreshUsers(true), refreshArchived()]);
       await refreshActionLog();
       onClose();
     } catch (e) {

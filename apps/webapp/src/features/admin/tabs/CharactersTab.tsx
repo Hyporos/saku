@@ -1,6 +1,9 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
+import dayjs from "dayjs";
 import { cn } from "../../../lib/utils";
-import { FaUserAlt, FaPlus } from "react-icons/fa";
+import { FaUserAlt, FaPlus, FaUndo } from "react-icons/fa";
+import { FaBoxArchive } from "react-icons/fa6";
 import Checkbox from "../../../components/Checkbox";
 import CopyId from "../../../components/CopyId";
 import { SortableHead } from "../components/SortableHead";
@@ -11,23 +14,59 @@ import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { RowActions } from "../components/RowActions";
+import { ViewSwitch } from "../components/ViewSwitch";
 import { LinkCharacterModal } from "../components/LinkCharacterModal";
-import { ArchivedCharacters } from "../components/ArchivedCharacters";
 import { useAdminContext } from "../context";
+import { charactersViewFromSearch } from "../archived";
+import { ARCHIVE_DAYS } from "../constants";
 import { Button } from "../../../components/Button";
+import type { CharactersView } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export const CharactersTab = () => {
   const {
-    usersLoading, usersError, refreshUsers, filteredChars, pagedChars, charPageCount,
+    usersLoading, usersError, refreshUsers, liveCharacters, filteredChars, pagedChars, charPageCount,
     charSearch, setCharSearch, charPage, setCharPage,
     charSort, setCharSort, selChars, setSelChars,
     batchDeleteChars, setUnlinkModal, openCharDetail,
+    archivedCharacters, archivedLoading, archivedError, retryArchived,
+    filteredArchived, pagedArchived, archPage, setArchPage, archPageCount, archSort, setArchSort,
+    restoreCharacter,
     toggleSort, toggleSel, toggleAll,
   } = useAdminContext();
 
   const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = charactersViewFromSearch(searchParams.toString());
+  const archived = view === "archived";
+
+  // The search carries over, so a name typed in one view can be looked for in the other
+  const switchView = (next: CharactersView) => {
+    if (next === view) return;
+    setSearchParams(next === "archived" ? { view: "archived" } : {});
+  };
+
+  const viewSwitch = (
+    <ViewSwitch
+      label="Characters to show"
+      value={view}
+      onChange={switchView}
+      options={[
+        { value: "active", label: "Active", count: usersLoading && liveCharacters.length === 0 ? null : liveCharacters.length },
+        { value: "archived", label: "Archived", count: archivedLoading ? null : archivedCharacters.length },
+      ]}
+    />
+  );
+
+  const search = (
+    <SearchInput
+      value={charSearch}
+      onChange={(v) => { setCharSearch(v); setCharPage(1); setArchPage(1); }}
+      placeholder="Filter by name or Discord ID..."
+      inputClassName="flex-1 min-w-[140px]"
+    />
+  );
 
   return (
     <>
@@ -35,7 +74,7 @@ export const CharactersTab = () => {
         header={
           <SectionHeader
             title="Characters"
-            count={filteredChars.length}
+            count={archived ? filteredArchived.length : filteredChars.length}
             canCreate={false}
             extra={
               <Button
@@ -51,91 +90,165 @@ export const CharactersTab = () => {
             }
           />
         }
-        filter={
-          <SearchInput
-            value={charSearch}
-            onChange={(v) => { setCharSearch(v); setCharPage(1); }}
-            placeholder="Filter by name or Discord ID..."
-          />
+        filterBar={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-3.5 md:h-[63px] md:py-0 border-b border-tertiary/[6%] flex-shrink-0">
+            {viewSwitch}
+            <div className="flex flex-1 min-w-[180px] items-center gap-3">{search}</div>
+          </div>
         }
-        loading={usersLoading}
-        error={usersError}
-        onRetry={() => refreshUsers()}
-        isEmpty={pagedChars.length === 0}
+        loading={archived ? archivedLoading : usersLoading}
+        error={archived ? archivedError : usersError}
+        onRetry={() => (archived ? retryArchived() : refreshUsers())}
+        isEmpty={archived ? pagedArchived.length === 0 : pagedChars.length === 0}
         empty={
-          <EmptyState
-            icon={<FaUserAlt size={24} />}
-            message={charSearch ? `No characters matching "${charSearch}"` : "No characters found"}
-          />
+          archived ? (
+            <EmptyState
+              icon={<FaBoxArchive size={24} />}
+              message={
+                charSearch && archivedCharacters.length > 0
+                  ? `No archived characters matching "${charSearch}"`
+                  : `Unlinked characters stay here for ${ARCHIVE_DAYS} days, ready to restore.`
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={<FaUserAlt size={24} />}
+              message={charSearch ? `No characters matching "${charSearch}"` : "No characters found"}
+            />
+          )
         }
         batchBar={
-          <BatchPopup
-            count={selChars.size}
-            onDelete={batchDeleteChars}
-            onClear={() => setSelChars(new Set())}
-          />
+          !archived && (
+            <BatchPopup
+              count={selChars.size}
+              onDelete={batchDeleteChars}
+              onClear={() => setSelChars(new Set())}
+            />
+          )
         }
         pagination={
-          <Pagination
-            page={charPage}
-            total={filteredChars.length}
-            pageCount={charPageCount}
-            onPrev={() => setCharPage((p) => p - 1)}
-            onNext={() => setCharPage((p) => p + 1)}
-          />
+          archived ? (
+            <Pagination
+              page={archPage}
+              total={filteredArchived.length}
+              pageCount={archPageCount}
+              onPrev={() => setArchPage((p) => p - 1)}
+              onNext={() => setArchPage((p) => p + 1)}
+            />
+          ) : (
+            <Pagination
+              page={charPage}
+              total={filteredChars.length}
+              pageCount={charPageCount}
+              onPrev={() => setCharPage((p) => p - 1)}
+              onNext={() => setCharPage((p) => p + 1)}
+            />
+          )
         }
       >
-        <table className="w-full table-auto min-w-[700px]">
-          <SortableHead
-            theadClassName="sticky top-0 bg-panel z-10"
-            cols={[
-              { label: "Name",          field: "name"              },
-              { label: "Discord ID",    field: "userId"            },
-              { label: "Member Since",  field: "memberSince"       },
-              { label: "Participation", field: "participationRate" },
-            ]}
-            sort={charSort}
-            onSort={(f) => toggleSort(charSort, f, setCharSort)}
-            onSelectAll={() => toggleAll(pagedChars.map((c) => `${c.userId}|${c.name}`), selChars, setSelChars)}
-            allSelected={pagedChars.length > 0 && pagedChars.every((c) => selChars.has(`${c.userId}|${c.name}`))}
-            someSelected={pagedChars.some((c) => selChars.has(`${c.userId}|${c.name}`))}
-          />
-          <tbody>
-            {pagedChars.map((char) => (
-              <tr
-                key={`${char.userId}-${char.name}`}
-                onClick={() => openCharDetail(char)}
-                className="border-t border-tertiary/[6%] hover:bg-background/40 transition-colors cursor-pointer"
-              >
-                <td className="pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox
-                    checked={selChars.has(`${char.userId}|${char.name}`)}
-                    onChange={() => toggleSel(selChars, `${char.userId}|${char.name}`, setSelChars)}
+        {archived ? (
+          <table className="w-full table-auto min-w-[700px]">
+            <SortableHead
+              theadClassName="sticky top-0 bg-panel z-10"
+              cols={[
+                { label: "Name",         field: "name"        },
+                { label: "Owner",        field: "ownerName"   },
+                { label: "Member Since", field: "memberSince" },
+                { label: "Scores",       field: "scoreCount"  },
+                { label: "Unlinked",     field: "unlinkedAt"  },
+                { label: "Removed In",   field: "daysLeft"    },
+              ]}
+              sort={archSort}
+              onSort={(f) => toggleSort(archSort, f, setArchSort)}
+            />
+            <tbody>
+              {pagedArchived.map((row) => (
+                <tr key={row.id} className="border-t border-tertiary/[6%] hover:bg-background/40 transition-colors">
+                  <td className="px-6 py-4 text-sm text-accent">{row.name}</td>
+                  <td className="px-6 py-4 text-sm">
+                    {row.ownerName && <p className="text-tertiary">{row.ownerName}</p>}
+                    {row.ownerId ? (
+                      <span className="text-xs text-tertiary/50"><CopyId id={row.ownerId} /></span>
+                    ) : (
+                      <span className="text-xs text-tertiary/50">Unknown</span>
+                    )}
+                  </td>
+                  <td className="px-6 py-4 text-sm text-tertiary">{row.memberSince ?? "Unknown"}</td>
+                  <td className="px-6 py-4 text-sm text-tertiary">{row.scoreCount}</td>
+                  <td className="px-6 py-4 text-sm text-tertiary">{dayjs(row.unlinkedAt).format("MMM DD, YYYY")}</td>
+                  {/* The last week is when somebody has to act on it */}
+                  <td className={cn("px-6 py-4 text-sm", row.daysLeft <= 7 ? "text-accent" : "text-tertiary")}>
+                    {row.daysLeft} {row.daysLeft === 1 ? "day" : "days"}
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="success"
+                        onClick={() => restoreCharacter(row)}
+                        aria-label={`Restore ${row.name}`}
+                        className="hit-area"
+                        icon={<FaUndo size={10} />}
+                      >
+                        Restore
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <table className="w-full table-auto min-w-[700px]">
+            <SortableHead
+              theadClassName="sticky top-0 bg-panel z-10"
+              cols={[
+                { label: "Name",          field: "name"              },
+                { label: "Discord ID",    field: "userId"            },
+                { label: "Member Since",  field: "memberSince"       },
+                { label: "Participation", field: "participationRate" },
+              ]}
+              sort={charSort}
+              onSort={(f) => toggleSort(charSort, f, setCharSort)}
+              onSelectAll={() => toggleAll(pagedChars.map((c) => `${c.userId}|${c.name}`), selChars, setSelChars)}
+              allSelected={pagedChars.length > 0 && pagedChars.every((c) => selChars.has(`${c.userId}|${c.name}`))}
+              someSelected={pagedChars.some((c) => selChars.has(`${c.userId}|${c.name}`))}
+            />
+            <tbody>
+              {pagedChars.map((char) => (
+                <tr
+                  key={`${char.userId}-${char.name}`}
+                  onClick={() => openCharDetail(char)}
+                  className="border-t border-tertiary/[6%] hover:bg-background/40 transition-colors cursor-pointer"
+                >
+                  <td className="pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      checked={selChars.has(`${char.userId}|${char.name}`)}
+                      onChange={() => toggleSel(selChars, `${char.userId}|${char.name}`, setSelChars)}
+                    />
+                  </td>
+                  <td className="px-6 py-4 text-sm text-accent">{char.name}</td>
+                  <td className="px-6 py-4 text-xs text-tertiary/50 font-mono">
+                    <CopyId id={char.userId} />
+                  </td>
+                  <td className="px-6 py-4 text-sm text-tertiary">{char.memberSince}</td>
+                  <td className="px-6 py-4 text-sm">
+                    <span className={cn(char.participationRate === 100 && "text-accent")}>
+                      {char.participationRate}%
+                    </span>
+                    <span className="text-tertiary/50 ml-1 text-xs">
+                      ({char.scores.filter((s) => s.score > 0).length}/{char.scores.length})
+                    </span>
+                  </td>
+                  <RowActions
+                    onDelete={() => setUnlinkModal({ isOpen: true, char })}
                   />
-                </td>
-                <td className="px-6 py-4 text-sm text-accent">{char.name}</td>
-                <td className="px-6 py-4 text-xs text-tertiary/50 font-mono">
-                  <CopyId id={char.userId} />
-                </td>
-                <td className="px-6 py-4 text-sm text-tertiary">{char.memberSince}</td>
-                <td className="px-6 py-4 text-sm">
-                  <span className={cn(char.participationRate === 100 && "text-accent")}>
-                    {char.participationRate}%
-                  </span>
-                  <span className="text-tertiary/50 ml-1 text-xs">
-                    ({char.scores.filter((s) => s.score > 0).length}/{char.scores.length})
-                  </span>
-                </td>
-                <RowActions
-                  onDelete={() => setUnlinkModal({ isOpen: true, char })}
-                />
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </ListPanel>
-
-      <ArchivedCharacters />
 
       <LinkCharacterModal isOpen={linkModalOpen} onClose={() => setLinkModalOpen(false)} />
     </>

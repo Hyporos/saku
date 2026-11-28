@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { PAGE_SIZE, DATE_SORT_FIELDS } from "../constants";
 import { normalizeCharName } from "../utils";
+import { filterArchived, toArchivedRows } from "../archived";
 import type {
+  ArchivedCharacter,
   CharDetail,
   ExceptionDoc,
   LiveScore,
@@ -19,6 +21,7 @@ interface TabStateInput {
   liveCharacters: CharDetail[];
   liveScores: LiveScore[];
   exceptionsData: ExceptionDoc[];
+  archivedCharacters: ArchivedCharacter[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -49,7 +52,7 @@ function applySortAndPage<T extends Record<string, any>>(
  * plus the derived filtered and paginated views for each tab.
  */
 export function useTabState({
-  liveUsers, liveCharacters, liveScores, exceptionsData,
+  liveUsers, liveCharacters, liveScores, exceptionsData, archivedCharacters,
 }: TabStateInput) {
 
   // ⎯⎯ Users tab ⎯⎯ //
@@ -63,6 +66,9 @@ export function useTabState({
   const [charPage, setCharPage] = useState(1);
   const [charSort, setCharSort] = useState<SortState | null>({ field: "memberSince", dir: "desc" });
   const [selChars, setSelChars] = useState<Set<string>>(new Set());
+  // The Archived view shares the search box; the soonest to be removed come first
+  const [archPage, setArchPage] = useState(1);
+  const [archSort, setArchSort] = useState<SortState | null>({ field: "daysLeft", dir: "asc" });
 
   // ⎯⎯ Scores tab ⎯⎯ //
   const [scoreSearch, setScoreSearch] = useState("");
@@ -108,6 +114,13 @@ export function useTabState({
     [filteredChars, charSort, charPage]
   );
 
+  const archivedRows = useMemo(() => toArchivedRows(archivedCharacters, liveUsers), [archivedCharacters, liveUsers]);
+  const filteredArchived = useMemo(() => filterArchived(archivedRows, charSearch), [archivedRows, charSearch]);
+  const { pageCount: archPageCount, paged: pagedArchived } = useMemo(
+    () => applySortAndPage(filteredArchived, archSort, archPage),
+    [filteredArchived, archSort, archPage]
+  );
+
   const filteredScores = useMemo(() => {
     const q = normalizeCharName(scoreSearch).toLowerCase();
     return liveScores.filter(
@@ -141,6 +154,7 @@ export function useTabState({
     // Characters
     charSearch, setCharSearch, charPage, setCharPage, charSort, setCharSort,
     filteredChars, pagedChars, charPageCount, selChars, setSelChars,
+    archPage, setArchPage, archSort, setArchSort, filteredArchived, pagedArchived, archPageCount,
     // Scores
     scoreSearch, setScoreSearch, scoreDateFilter, setScoreDateFilter,
     scorePage, setScorePage, scoreSort, setScoreSort,

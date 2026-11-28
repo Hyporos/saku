@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FaCalendarAlt, FaSun, FaMoon, FaChevronUp, FaChevronDown } from "react-icons/fa";
+import { FaCalendarAlt, FaChevronUp, FaChevronDown } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
 import { Pagination } from "../components/Pagination";
 import { SectionHeader } from "../components/SectionHeader";
@@ -7,8 +7,7 @@ import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { useAdminContext } from "../context";
-import { useAuth } from "../../../context/auth";
-import { Button } from "../../../components/Button";
+import { zoneLabel } from "../utils";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -17,10 +16,7 @@ const PAGE_SIZE = 7;
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-/**
- * Returns a human-readable schedule string. Times are relative to EST since that
- * is the bot server's timezone. effectiveHour already includes the DST offset.
- */
+/** A readable schedule, in the bot's own zone's wall-clock time (as the bot sends it). */
 const formatSchedule = (effectiveHour: number, effectiveMinute: number, days: number[]): string => {
   const h = effectiveHour % 12 || 12;
   const m = effectiveMinute > 0 ? `:${String(effectiveMinute).padStart(2, "0")}` : ":00";
@@ -31,15 +27,15 @@ const formatSchedule = (effectiveHour: number, effectiveMinute: number, days: nu
   return `${days.map((d) => DAY_NAMES[d]).join(", ")} at ${time}`;
 };
 
-const formatNextRun = (iso: string | null): string => {
+// In the bot's zone too, so both columns read in the one zone the tab names
+const formatNextRun = (iso: string | null, timeZone: string | null): string => {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const options: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+  try {
+    return new Date(iso).toLocaleString(undefined, { ...options, timeZone: timeZone ?? undefined });
+  } catch {
+    return new Date(iso).toLocaleString(undefined, options);
+  }
 };
 
 /** Returns a friendly relative time string, e.g. "in 3h" or "tomorrow". */
@@ -59,16 +55,11 @@ const timeUntil = (iso: string | null): string => {
 export const ScheduledTasksTab = () => {
   const {
     scheduledTasks: tasks,
-    scheduledTasksDstOffset: dstOffset,
+    scheduledTasksTimeZone: timeZone,
     scheduledTasksLoading: loading,
     scheduledTasksError,
     refreshScheduledTasks,
-    scheduledTasksToggling: toggling,
-    toggleScheduledTasksDst,
   } = useAdminContext();
-
-  const { user } = useAuth();
-  const isOwner = !!user?.isOwner;
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -77,7 +68,6 @@ export const ScheduledTasksTab = () => {
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
   // Render
 
-  const isDst = dstOffset === 1;
   const filteredTasks = search
     ? tasks.filter(
         (t) =>
@@ -122,29 +112,18 @@ export const ScheduledTasksTab = () => {
           count={filteredTasks.length}
           loading={loading}
           canCreate={false}
-          extra={
-            isOwner && (
-              <Button
-                variant="primary"
-                size="mobile"
-                loading={toggling}
-                onClick={toggleScheduledTasksDst}
-                className="md:h-[30px] md:w-auto md:gap-2 md:px-3"
-              >
-                {isDst ? <FaSun size={11} style={{ marginBottom: "1px" }} /> : <FaMoon size={11} style={{ marginBottom: "1px" }} />}
-                <span className="max-md:sr-only">{isDst ? "Disable DST" : "Enable DST"}</span>
-              </Button>
-            )
-          }
         />
       }
       filter={
-        <SearchInput
-          value={search}
-          onChange={(v) => { setSearch(v); setPage(1); }}
-          placeholder="Filter by name, channel, or description..."
-          inputClassName="flex-1 min-w-[120px]"
-        />
+        <>
+          <SearchInput
+            value={search}
+            onChange={(v) => { setSearch(v); setPage(1); }}
+            placeholder="Filter by name, channel, or description..."
+            inputClassName="flex-1 min-w-[120px]"
+          />
+          {timeZone && <span className="shrink-0 text-xs text-tertiary/50">Times are {zoneLabel(timeZone)}</span>}
+        </>
       }
       loading={loading && tasks.length === 0}
       error={scheduledTasksError}
@@ -202,7 +181,7 @@ export const ScheduledTasksTab = () => {
                   className="text-left text-xs text-tertiary/50 font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[225px] cursor-pointer hover:text-white transition-colors duration-150 group"
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    Schedule (EST)
+                    Schedule
                     <span className={cn(
                       "inline-flex items-center leading-none transition-all duration-150 text-tertiary/50 group-hover:text-white",
                       sort?.field === "effectiveHour" ? "opacity-100" : "opacity-0"
@@ -251,7 +230,7 @@ export const ScheduledTasksTab = () => {
                       </span>
                     </td>
                     <td className="px-6 py-3.5 align-top">
-                      <p className="text-xs text-tertiary/70">{formatNextRun(task.nextRun)}</p>
+                      <p className="text-xs text-tertiary/70">{formatNextRun(task.nextRun, timeZone)}</p>
                       <p className="text-xs text-tertiary/35 mt-0.5">{timeUntil(task.nextRun)}</p>
                     </td>
                   </tr>
