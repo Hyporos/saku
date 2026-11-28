@@ -3,7 +3,7 @@ const exceptionSchema = require("../src/schemas/exceptionSchema.js");
 const weekSchema = require("../src/schemas/weekSchema.js");
 const { weekScoreOps } = require("../src/domain/culvert/scores.js");
 const { validWeek, getResetDates } = require("../src/domain/culvert/utils.js");
-const { planFinalize } = require("../src/domain/culvert/finalize.js");
+const { planFinalize, dumpsToPrune, writeRosterDump, ROSTER_DUMPS_KEPT } = require("../src/domain/culvert/finalize.js");
 const { renameCharacter, memberSinceFrom } = require("../src/domain/culvert/roster.js");
 const { planDedupe } = require("../scripts/dedupeWeekScores.js");
 
@@ -159,6 +159,29 @@ eq("not a date", validWeek("last_week"), { valid: false, reason: "format" });
 
   const current = planFinalize(characters, "2026-11-25", "2026-11-25");
   eq("this week waits on everyone linked", current.missed, ["Katie", "Zero", "Missed", "Newcomer"]);
+}
+
+// ⎯⎯ Roster dumps keep the newest ⎯⎯ //
+
+{
+  const dump = (at) => `saku_culvert_2026-11-18_${at}.json`;
+  const names = [...Array.from({ length: 12 }, (_, i) => dump(1000 + i)), "notes.txt", "saku_culvert_backup.json", "other_1.json"];
+  eq("only the oldest dumps past the newest ten are pruned", dumpsToPrune(names), [dump(1001), dump(1000)]);
+  eq("ten or fewer: nothing pruned", dumpsToPrune(names.slice(0, ROSTER_DUMPS_KEPT)), []);
+  eq("newest is by the time in the name, not the listing order", dumpsToPrune([dump(3), dump(1), dump(2)], 2), [dump(1)]);
+
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "saku-dumps-"));
+  for (let i = 0; i < 11; i++) fs.writeFileSync(path.join(dir, dump(1000 + i)), "[]");
+  fs.writeFileSync(path.join(dir, "keep-me.json"), "{}");
+  const written = writeRosterDump(dir, "2026-11-25", [{ _id: "111" }]);
+  const left = fs.readdirSync(dir);
+  check("a write leaves ten dumps", left.filter((n) => n.startsWith("saku_culvert_")).length === 10, left.join(", "));
+  check("the new dump is kept", left.includes(written));
+  check("other files in the folder are untouched", left.includes("keep-me.json"));
+  fs.rmSync(dir, { recursive: true, force: true });
 }
 
 // ⎯⎯ Join dates ⎯⎯ //

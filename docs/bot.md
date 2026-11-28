@@ -101,3 +101,7 @@ fails, the score stays saved, the action log line says "Finalized week ... NOT u
 step. Every action log line for a change that reached a finalized week says so; `/scan`, the scanner and `/gpq`, which log no score
 lines of their own, write an "Edit Finalized Week" line then. A rename already follows into the copies (`renameCharacter`); an unlink
 leaves them alone, so past totals don't shrink.
+
+Finalizing a week from the panel first writes the whole roster to `apps/bot/backups/` on the bot host (`writeRosterDump` in
+`domain/culvert/finalize.js`). After each write only the newest ten roster dumps are kept, judged by the time in each file's name;
+other files in that folder are never touched (decision 26). `/finalize` in Discord sends its copy with the reply instead.
