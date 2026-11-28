@@ -359,8 +359,11 @@ function serveFrontend(app, frontendDir, indexFile) {
   app.use(
     express.static(frontendDir, {
       index: false,
+      // The default only skips a dotfile itself, not files inside a dot folder (/.git/config).
+      dotfiles: "ignore",
       setHeaders: (res, filePath) => {
         if (filePath.startsWith(assetsDir)) res.setHeader("Cache-Control", ASSET_CACHE);
+        else if (filePath === indexFile) res.setHeader("Cache-Control", "no-store");
       },
     })
   );

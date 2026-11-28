@@ -398,9 +398,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const dataValue = useMemo<AdminDataValue>(
     () => ({
       refreshUsers, refreshActionLog, openCharDetail: stableOpenCharDetail,
-      liveCharacters, liveScores, activeToolSection,
+      liveCharacters, liveScores, activeToolSection, flushScoreWeeks: mutations.flushScoreWeeks,
     }),
-    [refreshUsers, refreshActionLog, stableOpenCharDetail, liveCharacters, liveScores, activeToolSection]
+    [refreshUsers, refreshActionLog, stableOpenCharDetail, liveCharacters, liveScores, activeToolSection, mutations.flushScoreWeeks]
   );
 
   return (

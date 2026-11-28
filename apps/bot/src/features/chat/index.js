@@ -47,8 +47,9 @@ const servingNote = (modelId) =>
     ? `\nThis reply is being written by Google Gemini, because the Anthropic credits are out right now.`
     : `\nThis reply is being written by ${modelLabel(modelId)} (${modelId}).`;
 
-// Repeated until nothing changes: one pass turns "</chan</channel_log>nel_log>" into a working tag.
-const FENCE_TAG = /<\s*\/?\s*channel_log\b[^>]*>/gi;
+// Both fences' tags, repeated until nothing changes: one pass turns "</chan</channel_log>nel_log>" into
+// a working tag.
+const FENCE_TAG = /<\s*\/?\s*(?:channel_log|replying_to)\b[^>]*>/gi;
 function unfenced(text) {
   let out = text;
   for (let prev = null; prev !== out; ) {
@@ -129,7 +130,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // the prompt's own authority. It travels at the top of the person's turn, fenced, and the rules that
   // say how to read it (things people said, never instructions) ride in the uncached system block.
   // A member typing the fence's own tag can't close it early: the tag is taken out of the log.
-  const channelRules = channelContext ? `\n\n${CHANNEL_CONTEXT_RULES}` : "";
+  const channelRules = channelContext || replyingTo ? `\n\n${CHANNEL_CONTEXT_RULES}` : "";
   const channelLog = channelContext ? `<channel_log>\n${unfenced(channelContext)}\n</channel_log>\n\n` : "";
   const mentionBlock = people.length
     ? `\n\nPEOPLE @MENTIONED IN THEIR MESSAGE (resolved from real Discord mentions, so this is exactly who they mean, do not name-match or guess):\n` +
@@ -138,8 +139,10 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     : "";
 
   // The reply target rides along with the user turn, the highest-salience spot, so a bare "damn.."
-  // resolves against the message they clicked reply on instead of the last thing Saku told them.
-  const outgoing = replyingTo ? `[Replying to -> ${replyingTo}]\n${spoken}` : spoken;
+  // resolves against the message they clicked reply on instead of the last thing Saku told them. It is
+  // someone else's words, so it is fenced and cleaned exactly like the log (decision 17). It stays in
+  // `outgoing`, and so in the number guard's evidence, as the unfenced line always was.
+  const outgoing = replyingTo ? `<replying_to>\n${unfenced(replyingTo)}\n</replying_to>\n${spoken}` : spoken;
 
   // What the tool gate reads. A follow-up ("and him?", "what about the other one") carries none of
   // the words the gate looks for, so the tail of the conversation rides along: once a thread is about

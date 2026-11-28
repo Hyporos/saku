@@ -9,6 +9,8 @@ import { createPendingDeletes, UNDO_MS, type PendingDeletes } from "../pendingDe
 interface UndoableDelete {
   /** Row keys to hide (scoreKey / exceptionKey). */
   keys: string[];
+  /** scoreWeek of each score deleted by name and date (see PendingDelete.weeks). */
+  weeks?: string[];
   /** The DELETE urls, all sent together. */
   urls: string[];
   /** The toast: "Score deleted". */
@@ -50,12 +52,13 @@ export function usePendingDeletes(setHidden: (hidden: ReadonlySet<string>) => vo
     };
   }, []);
 
-  return useCallback(
-    ({ keys, urls, done, failed, refresh }: UndoableDelete) => {
+  const deleteWithUndo = useCallback(
+    ({ keys, weeks, urls, done, failed, refresh }: UndoableDelete) => {
       const queue = queueRef.current!;
       let toastId = "";
       const id = queue.add({
         keys,
+        weeks,
         run: async (leaving) => {
           dismiss(toastId);
           // Sent before the first await, so a page that is going away still sends them. A page that stays
@@ -83,4 +86,14 @@ export function usePendingDeletes(setHidden: (hidden: ReadonlySet<string>) => vo
     },
     [notify, dismiss]
   );
+
+  // Before a score write for a character's week: sends a delete that names that week and waits for it
+  const flushScoreWeeks = useCallback(
+    async (weeks: Iterable<string> | ((week: string) => boolean)) => {
+      await queueRef.current!.flushWeeks(weeks);
+    },
+    []
+  );
+
+  return { deleteWithUndo, flushScoreWeeks };
 }

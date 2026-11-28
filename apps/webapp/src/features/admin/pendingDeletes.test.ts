@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createPendingDeletes, UNDO_MS } from "./pendingDeletes";
+import { createPendingDeletes, scoreKey, scoreWeek, UNDO_MS } from "./pendingDeletes";
 
 const timers = { set: (fn: () => void, ms: number) => setTimeout(fn, ms), clear: (h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>) };
 
@@ -91,5 +91,48 @@ describe("pending deletes", () => {
     expect([...queue.hidden()]).toEqual(["b"]);
     queue.undo(id);
     vi.useRealTimers();
+  });
+
+  it("a score with an id is hidden by its id, so one added again for the same week shows", () => {
+    expect(scoreKey("Alpha", "2026-11-25", "a1")).not.toBe(scoreKey("Alpha", "2026-11-25", "b2"));
+    expect(scoreKey("Alpha", "2026-11-25", "a1")).not.toBe(scoreKey("Alpha", "2026-11-25"));
+    expect(scoreKey("Alpha", "2026-11-25")).toBe(scoreKey("Alpha", "2026-11-25"));
+  });
+
+  it("a write for a held week sends that delete first and waits for it; other deletes keep waiting", async () => {
+    vi.useFakeTimers();
+    const { queue } = setup();
+    const order: string[] = [];
+    let finish = () => {};
+    const held = vi.fn(() => new Promise<void>((resolve) => (finish = () => { order.push("deleted"); resolve(); })));
+    const byId = vi.fn().mockResolvedValue(undefined);
+    queue.add({ keys: ["a"], weeks: [scoreWeek("Alpha", "2026-11-25")], run: held, onFail: vi.fn() });
+    queue.add({ keys: ["b"], run: byId, onFail: vi.fn() });
+    const flushed = queue.flushWeeks([scoreWeek("alpha", "2026-11-25")]).then(() => order.push("write"));
+    expect(held).toHaveBeenCalledWith(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(order).toEqual([]);
+    finish();
+    await flushed;
+    expect(order).toEqual(["deleted", "write"]);
+    expect(byId).not.toHaveBeenCalled();
+    expect([...queue.hidden()]).toEqual(["b"]);
+    vi.useRealTimers();
+  });
+
+  it("a write also waits for a held delete that is already running, and a week no delete holds goes at once", async () => {
+    const { queue } = setup();
+    let finish = () => {};
+    const run = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const id = queue.add({ keys: ["a"], weeks: [scoreWeek("Alpha", "2026-11-25")], run, onFail: vi.fn() });
+    const running = queue.commit(id);
+    let waited = false;
+    const flushed = queue.flushWeeks((w) => w.endsWith("|2026-11-25")).then(() => (waited = true));
+    await Promise.resolve();
+    expect(waited).toBe(false);
+    finish();
+    await Promise.all([running, flushed]);
+    expect(run).toHaveBeenCalledOnce();
+    await expect(queue.flushWeeks([scoreWeek("Beta", "2026-11-25")])).resolves.toEqual([]);
   });
 });

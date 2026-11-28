@@ -71,7 +71,9 @@ const scanImage = async (img: ScanImageFile, week: string) => {
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export function useScanner() {
-  const { refreshUsers, refreshActionLog, activeToolSection } = useAdminData();
+  const { refreshUsers, refreshActionLog, activeToolSection, flushScoreWeeks } = useAdminData();
+  // A scan saves scores for the week, so a delete still waiting on its Undo for that week goes first
+  const flushWeek = (w: string) => flushScoreWeeks((held) => held.endsWith(`|${w}`));
   const { notify } = useNotifications();
 
   const [images, setImages] = useState<ScanImageFile[]>([]);
@@ -182,6 +184,7 @@ export function useScanner() {
 
     // A few at a time, so a big batch doesn't hit the bot's OCR provider all at once
     let completedCount = 0;
+    await flushWeek(week);
     const scanResults = await settleWithLimit(images, SCAN_CONCURRENCY, async (img, i) => {
       const data = await scanImage(img, week);
       setProgress({
@@ -252,6 +255,7 @@ export function useScanner() {
   const rescanSingle = async (img: ScanImageFile) => {
     setRescanningSingle((prev) => new Set(prev).add(img.fingerprint));
     try {
+      await flushWeek(week);
       const data = await scanImage(img, week);
       const prevNotFoundForImage = imageNotFoundNamesRef.current.get(img.fingerprint) ?? [];
       setResults((prev) => prev && mergeRescan(prev, data, img.fingerprint, prevNotFoundForImage, manuallyCorrectedRef.current));
@@ -376,6 +380,7 @@ export function useScanner() {
     if (!Number.isFinite(newScore) || newScore < 0) return;
     setCorrecting(true);
     try {
+      await flushWeek(correctModal.week);
       await axios.patch(
         `${BOT_API}/bot/api/admin/scores/${encodeURIComponent(correctModal.name)}/${correctModal.week}`,
         { score: newScore },
@@ -403,6 +408,7 @@ export function useScanner() {
   const handleFinalize = async () => {
     setFinalizing(true);
     try {
+      await flushWeek(week);
       const { data } = await axios.post<FinalizeResult>(
         `${BOT_API}/bot/api/admin/scanner/finalize`,
         { week, override: true },

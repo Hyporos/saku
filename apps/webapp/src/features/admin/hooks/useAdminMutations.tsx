@@ -5,7 +5,7 @@ import { toStoredDate } from "../utils";
 import { useNotifications } from "../../../context/notifications";
 import { useNotifyError } from "./useNotifyError";
 import { usePendingDeletes } from "./usePendingDeletes";
-import { exceptionKey, scoreKey } from "../pendingDeletes";
+import { exceptionKey, scoreKey, scoreWeek } from "../pendingDeletes";
 import { ownerLabel, restoreWording } from "../archived";
 import type { ArchivedRow } from "../types";
 import type { useDataFetching } from "./useDataFetching";
@@ -18,6 +18,16 @@ import type { useModals } from "./useModals";
 const scoreUrl = (character: string, date: string) => `${BOT_API}/bot/api/admin/scores/${encodeURIComponent(character)}/${date}`;
 const scoreUrlById = (id: string) => `${BOT_API}/bot/api/admin/scores/by-id/${id}`;
 const exceptionUrl = (id: string) => `${BOT_API}/bot/api/admin/exceptions/${id}`;
+
+type ScoreRow = { character: string; date: string; id?: string };
+
+// A delete goes by the score's id, so it can only ever remove that row. A row without one goes by name
+// and date and holds its week, so a write for that week sends the delete first (flushScoreWeeks).
+const scoreDelete = (rows: ScoreRow[]) => ({
+  keys: rows.map((r) => scoreKey(r.character, r.date, r.id)),
+  urls: rows.map((r) => (r.id ? scoreUrlById(r.id) : scoreUrl(r.character, r.date))),
+  weeks: rows.filter((r) => !r.id).map((r) => scoreWeek(r.character, r.date)),
+});
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const notAllDeleted = (n: number, noun: string) =>
   n === 1
@@ -40,7 +50,8 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   const { notify } = useNotifications();
   const notifyError = useNotifyError();
   const { liveUsers, liveCharacters, liveScores, exceptionsData, refreshUsers, refreshExceptions, setHiddenRows } = fetched;
-  const deleteWithUndo = usePendingDeletes(setHiddenRows);
+  const { deleteWithUndo, flushScoreWeeks } = usePendingDeletes(setHiddenRows);
+  const flushWeeks = (character: string, ...dates: string[]) => flushScoreWeeks(dates.map((d) => scoreWeek(character, d)));
   const {
     selUsers, setSelUsers, selChars, setSelChars, selScores, setSelScores, selExcs, setSelExcs,
     scoreTabInlineEdit, setScoreTabInlineEdit, excInlineEdit, setExcInlineEdit,
@@ -76,6 +87,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
       } else if (section === "scores") {
         const validCharacter = liveCharacters.some((c) => c.name === String(data.character));
         if (!validCharacter) return;
+        await flushWeeks(String(data.character), String(data.date));
         if (mode === "edit") {
           await axios.patch(`${BOT_API}/bot/api/admin/scores/${data.character}/${data.date}`, { score: Number(data.score) });
           notify("success", "Score updated");
@@ -238,6 +250,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
       return;
     }
     try {
+      await flushWeeks(charDetail.name, origDate, dateValue);
       if (scoreId) {
         await axios.patch(`${BOT_API}/bot/api/admin/scores/by-id/${scoreId}`, {
           score: Number(scoreValue),
@@ -274,6 +287,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
       return;
     }
     try {
+      await flushWeeks(origCharacter, origDate, dateValue);
       if (scoreId) {
         await axios.patch(`${BOT_API}/bot/api/admin/scores/by-id/${scoreId}`, {
           score: Number(scoreValue),
@@ -371,8 +385,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   // characters take their scores along, so those keep the confirm dialog.
   const deleteScore = (character: string, date: string, scoreId?: string) =>
     deleteWithUndo({
-      keys: [scoreKey(character, date)],
-      urls: [scoreId ? scoreUrlById(scoreId) : scoreUrl(character, date)],
+      ...scoreDelete([{ character, date, id: scoreId }]),
       done: "Score deleted",
       failed: `The score for ${character} on ${date} could not be deleted, so it is back in the list.`,
       refresh: refreshUsers,
@@ -393,10 +406,13 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   const batchDeleteDetailScores = () => {
     const name = charDetail!.name;
     const dates = [...selDetailScores];
+    // The open character's scores as the list holds them now, so each row goes by its id
+    const ids = new Map(
+      (liveCharacters.find((c) => c.name === name && c.userId === charDetail!.userId) ?? charDetail!).scores.map((s) => [s.date, s._id])
+    );
     setSelDetailScores(new Set());
     deleteWithUndo({
-      keys: dates.map((date) => scoreKey(name, date)),
-      urls: dates.map((date) => scoreUrl(name, date)),
+      ...scoreDelete(dates.map((date) => ({ character: name, date, id: ids.get(date) }))),
       done: `${count(dates.length, "score")} deleted`,
       failed: notAllDeleted(dates.length, "score"),
       refresh: refreshUsers,
@@ -508,14 +524,14 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   };
 
   const batchDeleteScores = () => {
+    const ids = new Map(liveScores.map((s) => [`${s.character}|${s.date}`, s._id]));
     const rows = [...selScores].map((key) => {
       const sepIdx = key.lastIndexOf("|");
-      return { character: key.slice(0, sepIdx), date: key.slice(sepIdx + 1) };
+      return { character: key.slice(0, sepIdx), date: key.slice(sepIdx + 1), id: ids.get(key) };
     });
     setSelScores(new Set());
     deleteWithUndo({
-      keys: rows.map((r) => scoreKey(r.character, r.date)),
-      urls: rows.map((r) => scoreUrl(r.character, r.date)),
+      ...scoreDelete(rows),
       done: `${count(rows.length, "score")} deleted`,
       failed: notAllDeleted(rows.length, "score"),
       refresh: refreshUsers,
@@ -540,6 +556,6 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
     inlineSaveScore, inlineSaveScoreTab, inlineSaveException,
     deleteCharacter, deleteUser, deleteScore, deleteException,
     batchDeleteDetailScores, batchDeleteUserDetailChars, batchDeleteUsers, batchDeleteChars,
-    confirmBatchUnlink, batchDeleteScores, batchDeleteExcs, restoreCharacter,
+    confirmBatchUnlink, batchDeleteScores, batchDeleteExcs, restoreCharacter, flushScoreWeeks,
   };
 }

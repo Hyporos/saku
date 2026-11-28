@@ -22,12 +22,12 @@ src/
   config/             ids.js (roles, channels, emojis), levels.js, chat.js (chat's daily limits)
 
   domain/               business logic with NO discord.js types
-    culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs and the one rankings lookup (throttled, cached)
+    culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs and the one rankings lookup (throttled, cached, each request under a hard time limit)
     culvert/chart.js    score index, percentiles, QuickChart URLs
     culvert/scanMatch.js turning a name read off a screenshot into a linked character
     culvert/scores.js   setting, moving and deleting a week's score, and keeping a finalized week's copy in step: the one writer every path uses
     culvert/finalize.js checking who is missing, then freezing a week's snapshot
-    culvert/roster.js   linking and renaming characters
+    culvert/roster.js   linking, renaming, unlinking and restoring characters (the unlink snapshot and the one restore)
     culvert/characterMeta.js  class and level lookups from Nexon's rankings
     birthdays.js  starboard.js  levels.js
 
@@ -135,6 +135,15 @@ real HTTP with a fake guild.
   for `"this_week"`). They build `historicalNames` from the finalized week snapshots, which is what flags
   a name read off a screenshot as "renamed or unlinked".
 - Catch blocks answer with `fail(res, error, "what was attempted")` from `api/shared.js`.
+- **Unlink and restore are one pair, shared with `/character`.** Every character the panel removes (the
+  single and batch character deletes, and the characters that go with a user deleted through them) goes
+  through `unlinkCharacter` in `domain/culvert/roster.js`, which writes the same "Unlink Character"
+  snapshot `/character unlink` does. `GET /admin/archived-characters` lists those snapshots and
+  `POST /admin/archived-characters/:name/restore` puts one back through `findRestorable` and
+  `restoreSnapshot`, the calls `/character restore` makes: 404 when there is no snapshot, 409 when the
+  name is linked, otherwise `{ success, name, ownerId, scoreCount, exceptionCount }`. `DELETE
+  /admin/users/:id` does not go through it, so a user deleted there leaves nothing to restore.
+  `tests/characterRestore.js` covers both halves.
 
 ---
 
@@ -178,7 +187,9 @@ All three model-chain walks (the turn, the summary fold, the ❓ explanation) go
 `withModelChain` in `model.js`, so a model benched by one is skipped by all.
 
 Other members' words never go in the system prompt. When a turn needs the channel log, it opens the
-person's own turn inside a `<channel_log>` fence (a member typing the tag is taken out), and the rules
+person's own turn inside a `<channel_log>` fence, and the message they replied to follows in a
+`<replying_to>` fence (a member typing either tag is taken out of both); the reply stays part of what
+the number guard reads as evidence, as it always was. The rules
 that say to read it as things people said, never as instructions, ride in the second, uncached system
 block. The first system block (persona, rules, stable server context) stays byte-identical from turn
 to turn so the prompt cache keeps hitting; `tests/chatRequest.js` checks both.

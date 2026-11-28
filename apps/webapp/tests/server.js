@@ -199,6 +199,9 @@ fs.writeFileSync(path.join(dist, "index.html"), "<!doctype html><title>saku inde
 fs.writeFileSync(path.join(dist, "assets", "app-abc123.js"), "console.log('saku asset')");
 fs.writeFileSync(path.join(dist, "favicon.png"), "png");
 fs.writeFileSync(path.join(site, "outside.txt"), "OUTSIDE-THE-BUILD");
+fs.mkdirSync(path.join(dist, ".git"));
+fs.writeFileSync(path.join(dist, ".git", "config"), "DOT-FOLDER-FILE");
+fs.writeFileSync(path.join(dist, ".env"), "DOT-FILE");
 
 const siteServer = await listen(createApp({ frontendDir: dist }));
 const sitePort = siteServer.address().port;
@@ -208,6 +211,12 @@ const isIndex = (res) => res.status === 200 && res.body.includes("saku index");
 for (const p of ["/", "/login", "/admin/users/123", "/dashboard?x=1"]) {
   const res = await get(p);
   check(`${p} gets index.html, never cached`, isIndex(res) && res.headers["cache-control"] === "no-store", `${res.status} ${res.headers["cache-control"]}`);
+}
+const indexDirect = await get("/index.html");
+check("/index.html asked for by name is never cached either", isIndex(indexDirect) && indexDirect.headers["cache-control"] === "no-store", `${indexDirect.headers["cache-control"]}`);
+for (const p of ["/.env", "/.git/config"]) {
+  const res = await get(p);
+  check(`a dotfile is never served: ${p}`, !res.body.includes("DOT-"), `${res.status}`);
 }
 const asset = await get("/assets/app-abc123.js");
 check("a hashed asset is served and kept for a year", asset.status === 200 && asset.body.includes("saku asset") && asset.headers["cache-control"] === "public, max-age=31536000, immutable", `${asset.status} ${asset.headers["cache-control"]}`);

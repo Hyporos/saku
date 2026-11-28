@@ -39,7 +39,8 @@ const check = (name, ok, detail = "") => {
 };
 
 const sent = [];
-const client = { users: { send: async (id, text) => sent.push({ id, text }) } };
+// The DM never arrives: a turn that waited on it would hang here, and /chat would miss Discord's three seconds.
+const client = { users: { send: (id, text) => (sent.push({ id, text }), new Promise(() => {})) } };
 const MEMBER = "900000000000000201";
 
 (async () => {

@@ -45,8 +45,10 @@ const writeActionLog = async (req, entry) => {
     timestamp: new Date(),
   });
 
+  // Entries that carry a snapshot (unlinks) are left to their 90 day expiry: trimming them here took
+  // away what the Archived view and /character restore promise to keep (decision 6).
   const stale = await actionLogSchema
-    .find({}, { _id: 1 })
+    .find({ snapshot: null }, { _id: 1 })
     .sort({ timestamp: -1, _id: -1 })
     .skip(MAX_ACTION_LOG_ENTRIES)
     .lean();

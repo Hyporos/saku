@@ -5,6 +5,7 @@ import {
   normalizeCharName,
   rgbCss,
   sectionForPath,
+  sectionForUrl,
   toInputDate,
   toStoredDate,
   toggleAll,
@@ -84,6 +85,22 @@ describe("admin routes", () => {
     expect(toolSectionForPath("/admin/action-log")).toBe("action-log");
     expect(toolSectionForPath("/admin/scheduled-tasks")).toBe("scheduled-tasks");
     expect(toolSectionForPath("/admin/users")).toBeNull();
+  });
+
+  test("a plain section URL names the section it shows, so Back and Forward follow it", () => {
+    expect(sectionForUrl("/admin/scores")).toBe("scores");
+    expect(sectionForUrl("/admin/exceptions/")).toBe("exceptions");
+    expect(sectionForUrl("/admin/characters")).toBe("characters");
+    expect(sectionForUrl("/admin")).toBe("users");
+    expect(sectionForUrl("/admin/users")).toBe("users");
+  });
+
+  test("detail pages, tools and other paths name no section", () => {
+    expect(sectionForUrl("/admin/characters/dannis")).toBeNull();
+    expect(sectionForUrl("/admin/users/123")).toBeNull();
+    expect(sectionForUrl("/admin/scanner")).toBeNull();
+    expect(sectionForUrl("/admin/scoresx")).toBeNull();
+    expect(sectionForUrl("/dashboard")).toBeNull();
   });
 });
 

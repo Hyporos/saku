@@ -78,6 +78,15 @@ export const sectionForPath = (path: string): Section => {
   return "users";
 };
 
+/**
+ * The section a plain section URL shows (/admin is Users), so Back, Forward, a typed address and a reload
+ * all land on it. Null for a detail page (it keeps the section it was opened from), a tool and anything else.
+ */
+export const sectionForUrl = (path: string): Section | null => {
+  const m = path.match(/^\/admin(?:\/(users|characters|scores|exceptions))?\/?$/);
+  return m ? ((m[1] as Section | undefined) ?? "users") : null;
+};
+
 /** Maps a URL path to its tool section, or null if not on a tool route. */
 export const toolSectionForPath = (path: string): ToolSection | null => {
   if (path.startsWith("/admin/scanner")) return "scanner";

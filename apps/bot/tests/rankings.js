@@ -21,6 +21,8 @@ let failNext = false;
 axios.get = async (url) => {
   const name = new URL(url).searchParams.get("character_name");
   started.push({ name, at: Date.now() });
+  // A reply that never finishes, however long the HTTP client's idle timeout would let it run.
+  if (name === "Stuck") return new Promise(() => {});
   running++;
   if (running > 1) overlapped = true;
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -71,6 +73,21 @@ axios.get = async (url) => {
   const results = await Promise.all(flood);
   check("a long queue refuses at once", results.includes("busy") && results.filter((r) => r === "ok").length <= RANKINGS_QUEUE_MAX + 1, results.join(" "));
   check("the queue it accepted still finishes", results.filter((r) => r === "ok").length >= RANKINGS_QUEUE_MAX);
+
+  clearRankingsCache();
+  const stuckAt = Date.now();
+  const stuck = await (async () => {
+    try {
+      await lookupRankings("Stuck", { timeout: 150 });
+      return "ok";
+    } catch (error) {
+      return error.busy ? "busy" : "error";
+    }
+  })();
+  const took = Date.now() - stuckAt;
+  check("a request that never settles is given up on at its limit, as busy", stuck === "busy" && took < 1000, `${stuck} after ${took}ms`);
+  const after = await lookupRankings("Afterwards");
+  check("and the queue moves on behind it", after[0]?.characterName === "Afterwards");
 
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

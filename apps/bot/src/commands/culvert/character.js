@@ -9,12 +9,21 @@ const {
 } = require("discord.js");
 const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
-const exceptionSchema = require("../../schemas/exceptionSchema.js");
 const actionLogSchema = require("../../schemas/actionLogSchema.js");
 const userSchema = require("../../schemas/userSchema.js");
 const starboardSchema = require("../../schemas/starboardSchema.js");
 const { nameMatch, getResetDates, validWeek, lookupRankings, MAX_SCORE } = require("../../domain/culvert/utils.js");
-const { VALID_NAME, memberSinceFrom, linkCharacter, renameCharacter } = require("../../domain/culvert/roster.js");
+const {
+  VALID_NAME,
+  UNLINK_ACTION,
+  memberSinceFrom,
+  linkCharacter,
+  renameCharacter,
+  isLinked,
+  unlinkCharacter,
+  findRestorable,
+  restoreSnapshot,
+} = require("../../domain/culvert/roster.js");
 const { setWeekScore, snapshotNote } = require("../../domain/culvert/scores.js");
 const { planGroup, parseGroupList, GROUP_SIZE } = require("../../domain/culvert/scanMatch.js");
 const { readImage, fetchAttachment, attachmentProblem, GROUP_LIST_PROMPT } = require("../../features/scan/ocr.js");
@@ -86,7 +95,7 @@ async function linkedNames(focused) {
 async function restorableNames(focused) {
   const [entries, docs] = await Promise.all([
     actionLogSchema
-      .find({ action: "Unlink Character", snapshot: { $ne: null } }, { target: 1 })
+      .find({ action: UNLINK_ACTION, snapshot: { $ne: null } }, { target: 1 })
       .sort({ timestamp: -1 })
       .limit(100)
       .lean(),
@@ -107,8 +116,6 @@ async function restorableNames(focused) {
 // places before, each one having to remember the positional projection.
 const findOwner = (name) =>
   culvertSchema.findOne({ "characters.name": nameMatch(name) }, { "characters.$": 1 }).lean();
-
-const isLinked = (name) => culvertSchema.exists({ "characters.name": nameMatch(name) });
 
 // Anything that destroys, moves or reinstates data asks first, and says exactly what is about to
 // happen. Cancel is always appended, so callers only describe the choices that go somewhere.
@@ -152,20 +159,6 @@ const confirm = async (interaction, content, label, style = ButtonStyle.Danger) 
 // ⎯⎯ Week snapshots ⎯⎯ //
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
-// The most recent unlink that still has something worth putting back. An unlink of a character with no
-// scores writes a snapshot too, and taking the newest blindly would let that empty one hide a richer
-// one underneath it — which is exactly what happens when somebody is unlinked, relinked fresh, then
-// unlinked again.
-async function latestSnapshot(name) {
-  const entries = await actionLogSchema
-    .find({ action: "Unlink Character", target: nameMatch(name), snapshot: { $ne: null } })
-    .sort({ timestamp: -1 })
-    .limit(10)
-    .lean();
-
-  return entries.find((entry) => entry.snapshot?.character?.scores?.length) ?? entries[0] ?? null;
-}
 
 // ⎯⎯ link ⎯⎯ //
 
@@ -262,29 +255,11 @@ async function unlink(interaction) {
   );
   if (!proceed) return;
 
-  // Captured before anything is removed, so a mistake can be undone rather than merely regretted.
-  const exceptions = await exceptionSchema.find({ name: nameMatch(character.name) }).lean();
-
-  const updated = await culvertSchema.findByIdAndUpdate(
-    owner._id,
-    { $pull: { characters: { name: nameMatch(character.name) } } },
-    { new: true }
-  );
-
-  // Delete the user document entirely if they have no more characters
-  if (updated && updated.characters.length === 0) await culvertSchema.deleteOne({ _id: owner._id });
-
-  // Remove any exceptions tied to this character name
-  await exceptionSchema.deleteMany({ name: nameMatch(character.name) });
-
-  await logAction({
-    action: "Unlink Character",
-    target: String(character.name),
-    details: `Removed ${scoreCount} score(s) from ${character.name} (owner ${owner._id})`,
-    category: "delete",
-    actorId: String(interaction.user.id),
-    snapshot: { ownerId: String(owner._id), character, exceptions },
-  });
+  const unlinked = await unlinkCharacter({ ownerId: owner._id, name: character.name, actorId: interaction.user.id });
+  if (!unlinked) {
+    return interaction.editReply({ content: `Error - The character **${character.name}** is not linked to any user`, components: [] });
+  }
+  clearScanCache();
 
   await interaction.editReply({
     content: `Unlinked and removed all of **${character.name}** (<@${owner._id}>)'s scores from the database`,
@@ -297,22 +272,20 @@ async function unlink(interaction) {
 async function restore(interaction) {
   const nameOption = interaction.options.getString("character");
 
-  // The same picker link uses, so an unlink of an emptied character cannot shadow the richer one
-  // underneath it here either.
-  const entry = await latestSnapshot(nameOption);
+  // An unlink of an emptied character cannot shadow the richer one underneath it (findRestorable).
+  const found = await findRestorable(nameOption);
 
-  if (!entry?.snapshot?.character) {
+  if (found.refusal === "missing") {
     return interaction.reply(
       `Error - No restorable record of **${nameOption}**. Unlinks are only kept for ${RESTORE_WINDOW_DAYS} days, and anything unlinked before restore existed has no snapshot`
     );
   }
-
-  const { ownerId, character, exceptions = [] } = entry.snapshot;
-
-  if (await isLinked(character.name)) {
-    return interaction.reply(`Error - **${character.name}** is already linked, so there is nothing to restore`);
+  if (found.refusal === "linked") {
+    return interaction.reply(`Error - **${found.name}** is already linked, so there is nothing to restore`);
   }
 
+  const { entry } = found;
+  const { ownerId, character, exceptions = [] } = entry.snapshot;
   const scoreCount = character.scores?.length ?? 0;
   const when = dayjs(entry.timestamp).format("MMM DD, YYYY");
 
@@ -327,29 +300,17 @@ async function restore(interaction) {
   );
   if (!proceed) return;
 
-  await culvertSchema.findOneAndUpdate(
-    { _id: ownerId },
-    { _id: ownerId, $addToSet: { characters: character } },
-    { upsert: true }
-  );
-
-  // The exceptions went with the character, so they come back with it.
-  for (const { _id, ...exception } of exceptions) {
-    await exceptionSchema
-      .findOneAndUpdate({ name: exception.name, exception: exception.exception }, exception, { upsert: true })
-      .catch(() => {});
+  const restored = await restoreSnapshot(entry, interaction.user.id);
+  if (restored.refusal) {
+    return interaction.editReply({
+      content: `Error - **${restored.name}** is already linked, so there is nothing to restore`,
+      components: [],
+    });
   }
-
-  await logAction({
-    action: "Restore Character",
-    target: String(character.name),
-    details: `Restored ${character.name} to ${ownerId} with ${scoreCount} score(s), unlinked ${when}`,
-    category: "create",
-    actorId: String(interaction.user.id),
-  });
+  clearScanCache();
 
   await interaction.editReply({
-    content: `Restored **${character.name}** to <@${ownerId}> with ${plural(scoreCount, "score")}`,
+    content: `Restored **${restored.name}** to <@${ownerId}> with ${plural(restored.scoreCount, "score")}`,
     components: [],
   });
 }

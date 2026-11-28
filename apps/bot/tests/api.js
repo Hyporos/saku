@@ -33,6 +33,7 @@ const EXPECTED = [
   "DELETE /admin/characters/batch",
   "DELETE /admin/characters/:userId/:name",
   "GET /admin/archived-characters",
+  "POST /admin/archived-characters/:name/restore",
   "GET /admin/scores/:character",
   "POST /admin/scores",
   "PATCH /admin/scores/:character/:date",

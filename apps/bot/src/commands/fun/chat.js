@@ -40,11 +40,13 @@ module.exports = {
       });
     }
 
+    // Deferred before startTurn, which can wait on the database: Discord drops an interaction that is not
+    // answered within three seconds. The deferral is private, so a refusal edited into it stays private.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const gate = await startTurn(interaction.user.id, interaction.client);
-    if (gate.notice) return interaction.reply({ content: gate.notice, flags: MessageFlags.Ephemeral });
+    if (gate.notice) return interaction.editReply({ content: gate.notice });
 
     try {
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const username = interaction.member?.displayName || interaction.user.username;
       const images = attachment ? await collectImages([attachment]) : [];
       const reply = await askSaku({

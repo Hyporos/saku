@@ -49,11 +49,32 @@ let rankingsLastAt = 0;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const rankingsBusy = () => Object.assign(new Error("The rankings are busy, try again in a moment"), { busy: true });
+
+// The HTTP client's timeout only fires when the socket goes quiet, so a reply that trickles a byte at a
+// time could hold the one-at-a-time queue for as long as it liked. Each lookup gets its own clock too,
+// and running out of it reads as busy, the same "try again" a full queue gives.
+async function withinLimit(task, limitMs) {
+  const controller = new AbortController();
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(rankingsBusy());
+    }, limitMs);
+  });
+  try {
+    return await Promise.race([task(controller.signal), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // One request at a time, at least RANKINGS_GAP_MS apart. A long queue fails at once instead of
 // leaving someone waiting behind it; callers already treat a rejection as "try again".
-async function throttledRankings(task) {
+async function throttledRankings(task, limitMs) {
   if (rankingsWaiting >= RANKINGS_QUEUE_MAX) {
-    throw Object.assign(new Error("The rankings are busy, try again in a moment"), { busy: true });
+    throw rankingsBusy();
   }
   rankingsWaiting++;
   const previous = rankingsTail;
@@ -64,7 +85,7 @@ async function throttledRankings(task) {
     const wait = rankingsLastAt + RANKINGS_GAP_MS - Date.now();
     if (wait > 0) await sleep(wait);
     rankingsWaiting--;
-    return await task();
+    return await withinLimit(task, limitMs);
   } finally {
     rankingsLastAt = Date.now();
     release();
@@ -73,11 +94,12 @@ async function throttledRankings(task) {
 
 /**
  * Every entry the rankings hold for a name, empty when it is not ranked. Rejects when Nexon cannot be
- * reached or the queue is full (`busy`), so callers can tell "no such character" from "try again". A
- * found row is reused for hours and a miss for minutes; a failure is never cached.
+ * reached, or `busy` when the queue is full or the request ran past its time limit, so callers can tell
+ * "no such character" from "try again". A found row is reused for hours and a miss for minutes; a
+ * failure is never cached.
  *
  * @param {string} name - The character name to look up.
- * @param {{timeout?: number, headers?: Object}} [options] - Without a timeout a stalled Nexon hangs the caller.
+ * @param {{timeout?: number, headers?: Object}} [options] - `timeout` is also the whole request's hard limit.
  * @returns {Promise<Object[]>}
  */
 async function lookupRankings(name, { timeout = 10000, headers } = {}) {
@@ -88,7 +110,10 @@ async function lookupRankings(name, { timeout = 10000, headers } = {}) {
 
   const request = (async () => {
     try {
-      const ranks = await throttledRankings(async () => (await axios.get(RANKINGS_URL(name), { timeout, headers })).data?.ranks ?? []);
+      const ranks = await throttledRankings(
+        async (signal) => (await axios.get(RANKINGS_URL(name), { timeout, headers, signal })).data?.ranks ?? [],
+        timeout
+      );
       rankingsCache.set(key, { ranks, until: Date.now() + (ranks.length ? RANKINGS_FOUND_TTL_MS : RANKINGS_MISS_TTL_MS) });
       return ranks;
     } finally {

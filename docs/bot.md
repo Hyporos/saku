@@ -91,12 +91,12 @@ What each collection holds about people and how long: [privacy.md](privacy.md).
 ## Writing culvert scores
 
 Every path that sets, edits, moves or deletes a character's score for a week (`/scan`, the panel's scanner, `/gpq`, `/character correct`,
-the scores API) goes through `domain/culvert/scores.js`; finalizing goes through `domain/culvert/finalize.js` and linking or renaming through
-`domain/culvert/roster.js`. Don't write `characters.scores` from a new place: add to those files so a week keeps one score per character.
+the scores API) goes through `domain/culvert/scores.js`; finalizing goes through `domain/culvert/finalize.js` and linking, renaming, unlinking or restoring through
+`domain/culvert/roster.js` (the panel's unlinks and Archived restore included, so each unlink leaves the snapshot a restore reads, written before anything is removed and kept for its 90 days whatever the log trim does). Don't write `characters.scores` from a new place: add to those files so a week keeps one score per character.
 The week-score dedupe script (`apps/bot/scripts/dedupeWeekScores.js`) cleans what older writes left.
 
 A finalized week's saved copy (its scores, total and submitted, which `/weekly`, the rankings' week views and the guild median read)
-is kept true by those same writers (decision 18): each write also changes that character's entry in the copy, and an open week has no
+is kept true by those same writers (decision 18): each write also changes that character's entry in the copy, taking the score the roster holds at that moment, so two writers at once can't leave the copy on the older value, and an open week has no
 copy to touch. A delete leaves the total alone, so the character reads as missed; a new score for someone who joined after the week
 adds them to the total. Nobody who left is dropped (decision 5). The score is written first and the copy second: if the copy write
 fails, the score stays saved, the action log line says "Finalized week ... NOT updated", and saving the same score again brings it in
@@ -112,13 +112,15 @@ other files in that folder are never touched (decision 26). `/finalize` in Disco
 
 Every lookup against Nexon's rankings (`/profile`, `/character`, the public rankings route, the panel's character create and Saku's
 class and level lookup) goes through `lookupRankings` in `domain/culvert/utils.js` (decision 31). It sends one request at a time,
-spaced apart, and refuses at once with a "busy" error when the queue is long (the public route answers 503 then). A found row is
+spaced apart, and refuses at once with a "busy" error when the queue is long (the public route answers 503 then). Each request also
+has a hard time limit of its own (its `timeout`), so a reply that trickles in slowly cannot hold the queue; running past it gives the same
+"busy" answer. A found row is
 reused for a few hours and a miss for a few minutes; a failed request is never kept. Saku's own class and level store
 (`domain/culvert/characterMeta.js`, kept in Mongo) sits on top of it unchanged. Don't call the rankings address from anywhere else.
 
 ## Chat, the starboard and `/say`
 
-- **Chat limits** (`features/chat/limits.js`, numbers in `config/chat.js`, decision 10): a daily turn cap per member, a daily spend ceiling that pauses chat until the usage day turns over and tells the owner once, and one turn at a time per member. The owner is exempt from the cap and the pause. Both reactions (the question mark, the card) answer only members, once per message and kind, and stay silent when there is nothing to show.
-- **Private turns** (decision 9): turns from private `/chat`, and any a bee-only tool answered, are stored marked private and never feed a public reply or the facts kept for public use. The channel log travels inside the member's own turn, fenced, never in the system prompt (decision 17).
+- **Chat limits** (`features/chat/limits.js`, numbers in `config/chat.js`, decision 10): a daily turn cap per member, a daily spend ceiling that pauses chat until the usage day turns over and tells the owner once, and one turn at a time per member. The owner is exempt from the cap and the pause. `/chat` defers its private reply before these checks, which can wait on the database, and the owner's pause DM is never waited on. Both reactions (the question mark, the card) answer only members, once per message and kind, and stay silent when there is nothing to show.
+- **Private turns** (decision 9): turns from private `/chat`, and any a bee-only tool answered, are stored marked private and never feed a public reply or the facts kept for public use. The channel log travels inside the member's own turn, fenced, never in the system prompt, and so does the message they replied to, in its own fence (decision 17).
 - **The starboard** (`domain/starboard.js`, decision 15) copies only from channels `@everyone` can view; a thread takes its parent's answer and a private thread never counts. Editing the original refreshes the board post and the stored copy `/starboard random` reads.
 - **`/say`** (decision 16) posts only where the bee could post themselves (they must see the channel and be allowed to send there, in threads too). Users ping; a role pings only when it is mentionable; `@everyone` and `@here` never do.

@@ -4,7 +4,7 @@ Last updated: 2026-11-28
 
 What was decided for Saku, why, and what was rejected. Numbered, newest at the bottom; never renumber. Anything waiting on Brian goes under [Open decisions](#open-decisions) at the end: agents never decide those, and never treat one as picked.
 
-Decision 1 is the 2026-11-28 workflow change. Decisions 2 to 8 were written down the same day from choices the repo already recorded; decisions 9 to 33 are Brian's calls on the audit.
+Decision 1 is the 2026-11-28 workflow change. Decisions 2 to 8 were written down the same day from choices the repo already recorded; decisions 9 to 33 are Brian's calls on the audit. Decisions 34 and 35 came after, from his hosting and archived characters requests.
 
 ## How to add one
 
@@ -24,6 +24,7 @@ Decisions are split by number range to keep each file under about 20 KB. Each ke
 
 1. [Decisions 1 to 8](decisions/1-to-8.md): from "One rules file, the guard and the design loop" to "Birthdays are stored as a month"
 2. [Decisions 9 to 33](decisions/9-to-33.md): Brian's 25 calls on the 2026-11-28 audit, from "Private chat stays out of public replies" to "Saku gets its own project in the Master Index"
+3. [Decisions 34 on](decisions/34-on.md): from "The webapp can run on Sparked Host, in the same process as the bot" to "Archived characters are a view of the Characters table, and Restore works from the panel"
 
 ## Open decisions
 

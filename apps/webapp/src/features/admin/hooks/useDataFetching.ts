@@ -130,7 +130,7 @@ export function useDataFetching() {
     if (!hiddenRows.size) return storedUsers;
     return storedUsers.map((u) => ({
       ...u,
-      characters: u.characters.map((c) => ({ ...c, scores: c.scores.filter((s) => !hiddenRows.has(scoreKey(c.name, s.date))) })),
+      characters: u.characters.map((c) => ({ ...c, scores: c.scores.filter((s) => !hiddenRows.has(scoreKey(c.name, s.date, s._id))) })),
     }));
   }, [storedUsers, hiddenRows]);
 

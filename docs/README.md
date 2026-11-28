@@ -26,7 +26,8 @@ Every Saku doc, what it covers, and when to read and update it. Start with [AGEN
 | [apps/bot/ARCHITECTURE.md](../apps/bot/ARCHITECTURE.md) | The bot's layout and why, access tiers, the API, chat, screenshot matching, testing, deliberate oddities, where ids live | Before moving a bot file or adding a folder | The layout or a reason changes |
 | [bot.md](bot.md) | Writing a command, `/help`, schemas, scheduled jobs | Touching a command, schema or job | Those conventions change |
 | [webapp.md](webapp.md) | The webapp's stack, auth server, admin panel, rules, theme | Touching the webapp | It changes |
-| [deploy.md](deploy.md) | Where each app runs, the Discord portal, every env var | Deploying or adding an env var | Hosting, portal settings or env vars change |
+| [deploy.md](deploy.md) | Where each app runs (together on Sparked Host, or apart), the Discord portal, every env var, the tunnel | Deploying or adding an env var | Hosting, portal settings or env vars change |
+| [backups.md](backups.md) | The weekly database dump and how to test a restore | Setting up or checking backups | The backup steps change |
 | [privacy.md](privacy.md) | What Saku stores about people, where it goes, how long | Touching stored or sent personal data | That changes |
 | [apps/bot/README.md](../apps/bot/README.md), [apps/webapp/README.md](../apps/webapp/README.md) | Each app in short: running and testing it | Working in one app | Its commands change |
 

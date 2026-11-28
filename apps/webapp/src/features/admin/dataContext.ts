@@ -15,6 +15,8 @@ export interface AdminDataValue {
   liveCharacters: CharDetail[];
   liveScores: LiveScore[];
   activeToolSection: ToolSection | null;
+  /** Sends, and waits for, any waiting delete that names one of these weeks (scoreWeek), before a score write for them. */
+  flushScoreWeeks: (weeks: Iterable<string> | ((week: string) => boolean)) => Promise<void>;
 }
 
 export const AdminDataContext = createContext<AdminDataValue | null>(null);

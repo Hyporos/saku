@@ -21,7 +21,8 @@ async function chatPaused(client) {
   if (usd < CHAT_DAILY_USD) return false;
   if (await claimPauseNotice()) {
     const text = `Saku chat is paused for the rest of the day: today's estimated spend is $${usd.toFixed(2)}, past the $${CHAT_DAILY_USD} ceiling in config/chat.js. It comes back when the day turns over at midnight Pacific.`;
-    await client?.users?.send(USERS.OWNER, text).catch((err) => console.error("Error - Saku pause notice failed:", err?.message));
+    // Not awaited: /chat has three seconds to answer, and a slow DM must not spend them.
+    client?.users?.send(USERS.OWNER, text).catch((err) => console.error("Error - Saku pause notice failed:", err?.message));
   }
   return true;
 }

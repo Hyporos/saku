@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router";
-import { allCharRefs, charDetailForSlug, charSlug, sectionForPath, toolSectionForPath } from "../utils";
+import { allCharRefs, charDetailForSlug, charSlug, sectionForPath, sectionForUrl, toolSectionForPath } from "../utils";
 import type { useTabState } from "./useTabState";
 import type { useDetailState } from "./useDetailState";
 import type { CharDetail, DrawerState, Section, ToolSection, UserDetail, UserDoc } from "../types";
@@ -75,7 +75,7 @@ export function useRouteSync({ userData, usersLoading, refreshActionLog, tabs, d
     }
   }, [userData, usersLoading, urlUserId, setCharDetail, setUserDetail]);
 
-  // Direct loads and browser navigation onto a tool route
+  // Direct loads and browser navigation onto a tool route or a section
   useEffect(() => {
     if (location.pathname.startsWith("/admin/action-log")) {
       setActiveToolSection("action-log");
@@ -97,7 +97,16 @@ export function useRouteSync({ userData, usersLoading, refreshActionLog, tabs, d
       return;
     }
     setActiveToolSection(null);
-  }, [location.pathname, refreshActionLog, setCharDetail, setUserDetail]);
+    // A plain section URL (Back or Forward between sections, or out of a detail page) shows that section
+    const section = sectionForUrl(location.pathname);
+    if (section) {
+      setActiveSection(section);
+      setCharDetail(null);
+      setUserDetail(null);
+      setPrevContext(null);
+      setBackTrail([]);
+    }
+  }, [location.pathname, refreshActionLog, setCharDetail, setUserDetail, setPrevContext]);
 
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
   // Back trail

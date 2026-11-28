@@ -102,7 +102,7 @@ The Cloudflare DNS steps (from Cloudflare's [Origin Rules](https://developers.cl
 
 **What I would use:** Sparked Host's reverse proxy, if the panel offers it on the bot and it gives an https address. Otherwise the Cloudflare Tunnel (every leg encrypted, decision 13's reason), if the panel can run it beside the bot. The Origin Rule is the fallback that needs nothing on the host.
 
-The webapp trusts one proxy (`trust proxy` 1 in `apps/webapp/src/server.js`), so its per-address limit on `/auth` reads the visitor from the last `X-Forwarded-For` entry. Each front above is one hop, and Cloudflare adds the visitor's address last. A front that sends no `X-Forwarded-For` puts every visitor under one shared limit.
+The webapp trusts one proxy (`trust proxy` 1 in `apps/webapp/src/server.js`), so its per-address limit on `/auth` reads the visitor from the last `X-Forwarded-For` entry. Each front above is one hop, and Cloudflare adds the visitor's address last. A front that sends no `X-Forwarded-For` puts every visitor under one shared limit. Someone who reaches the port directly, without the front, can fake that header and so dodge the `/auth` limit; login itself still needs HTTPS. Once the front is chosen this is closed for good ([backlog](backlog.md)).
 
 ## Apart: the bot on the host, the webapp on Vercel
 
@@ -184,43 +184,9 @@ Decision 13, for running apart, where the API is plain HTTP on a public port. Th
 3. Vercel, the Saku project, Settings, Environment Variables: set `BOT_API_URL` to `https://<your hostname>` (no trailing slash) for Production and redeploy the site. Then try a panel page.
 4. To close the open port, run the two together on the host ([Together on Sparked Host](#together-on-sparked-host)): the API then listens on localhost only.
 
-## Weekly database snapshot
-
-Decision 26. What the repo can say about where the database lives: nothing certain. `MONGO_URI` is a secret and is never read by agents, and this doc does not know the provider. Look at the start of your own `MONGO_URI` (on your PC only, never in a chat): `mongodb+srv://` is the form Atlas gives; if so, the steps below fit. Anything else, only the mongodump part applies.
-
-**What Atlas backs up** (MongoDB's [backup page](https://www.mongodb.com/docs/atlas/backup-restore-cluster/), read 2026-11-28):
-
-- Free (M0): no scheduled backup. An optional, billed "Free Cluster Backup" exists only as a private preview and may not be offered to you.
-- Flex: automatic daily snapshots, each kept up to eight days. That is short, so the weekly dump below is still worth keeping.
-- Dedicated (M10 and up): Cloud Backup with a policy you set.
-- `mongodump` run outside Atlas is not scheduled, stored or kept by Atlas: you do all of that.
-
-The roster dumps (`apps/bot/backups/`) are pruned to the last 10 by the bot (built, decision 26); they are copies of the culvert rows only, on the bot's host, so they are not a database backup.
-
-### A weekly dump on your PC
-
-Not confirmed: Atlas's network rules for your PC (Atlas normally needs your PC's IP on its access list: Atlas, Network Access, Add IP Address) and the exact menus of Windows Task Scheduler; check both when you set it up.
-
-1. Install the MongoDB Database Tools on the PC (mongodump and mongorestore are a separate download from MongoDB's site).
-2. Put the connection string in a user environment variable named `MONGO_URI_BACKUP` on the PC (never in a file in the repo, never in a chat).
-3. Make a folder for the dumps (for example `D:\saku-backups`) and a small script outside the repo that runs:
-   `mongodump --uri="$env:MONGO_URI_BACKUP" --archive="D:\saku-backups\saku-$(Get-Date -Format yyyy-MM-dd).archive" --gzip`
-   (`--uri`, `--archive` and `--gzip` are from MongoDB's mongodump page; it dumps every database in the connection string's cluster unless you add `--db=<name>`.)
-4. Schedule the script weekly with Windows Task Scheduler (Create Basic Task, Weekly). Delete old archives yourself now and then; nothing prunes that folder.
-
-### Restore, and the first test
-
-A restore into the live database overwrites it: do the test below first, and only restore live deliberately.
-
-1. Test restore into a database whose name ends in `-test`, so the live one is untouched. With `<db>` as your live database's name (the name in the dump, shown when mongodump runs):
-   `mongorestore --uri="$env:MONGO_URI_BACKUP" --archive="D:\saku-backups\<file>.archive" --gzip --nsInclude="<db>.*" --nsFrom="<db>.*" --nsTo="<db>-test.*"`
-   (`--archive`, `--gzip`, `--nsInclude`, `--nsFrom` and `--nsTo` are from MongoDB's mongorestore page; I did not see this exact combination run, so read the first lines of its output and check the collection counts in the `-test` database.)
-2. Point `MONGO_URI` for the database tests at that `-test` database if you want ([reminders.md](reminders.md#reminders) 6 explains).
-3. Real restore: the same command without `--nsFrom`/`--nsTo`, only after checking the test.
-
 ## Not written down yet (for Brian)
 
 1. Which Sparked Host plan the bot is on (its memory decides whether the frontend can be built on the host), its primary port, and how a deploy reaches it today (Git options, upload) and how packages are installed there.
-2. Which MongoDB (Atlas or other) and which plan. Backups: see [Weekly database snapshot](#weekly-database-snapshot).
+2. Which MongoDB (Atlas or other) and which plan. Backups: see [backups.md](backups.md).
 3. The Vercel project name, its domains, and which env vars are set there.
 4. The Node version both apps are tested on: neither `package.json` has an `engines` field and there is no `.nvmrc`. The host offers Node 12 to 26; GitHub runs the checks on 22.

@@ -16,6 +16,7 @@ const TESTS = [
   "birthdayTiming.js",
   "canvas.js",
   "characterMeta.js",
+  "characterRestore.js",
   "chatLimits.js",
   "chatMemory.js",
   "chatModules.js",
