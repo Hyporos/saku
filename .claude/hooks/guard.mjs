@@ -2,40 +2,27 @@
 //   - staging everything: `git add -A` / `--all` / `.` / `-u`, and `git commit -a` / `--all` / `-am`.
 //     Other sessions may share this tree, so stage your own files by path;
 //   - skipping the hooks: `--no-verify` on commit and push, and `git commit -n`;
-//   - force pushes: `--force` / `-f` / `--force-with-lease` / `--force-if-includes`, or a `+refspec`;
-//   - pushes to main: `git push origin main`, `HEAD:main`, `--all`, `--mirror`, and a bare
-//     `git push` / `git push origin HEAD` while on main. Until Brian picks how main moves,
-//     sessions push their own branch only.
+//   - force pushes: `--force` / `-f` / `--force-with-lease` / `--force-if-includes`, a `+refspec`,
+//     `--mirror`, and deleting main (`:main`, `--delete main`). Main moves by fast-forward only, so a
+//     plain `git push origin HEAD:main` goes through and the server refuses one that is not;
+//   - `git push --all` / `--branches`: push your own branch, or main, by name.
 // Reads the hook's JSON on stdin and prints a decision only when it has one; any error lets the
 // command through.
 // Self-test: node .claude/hooks/guard.test.mjs
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const PROTECTED = "main";
+const isMain = (ref) => ref.replace(/^refs\/heads\//, "") === "main";
+const FORCE = "No force push: main moves by fast-forward only and pushed branches are never rewritten.";
 
-export function currentBranch(dir) {
-  try {
-    return execFileSync("git", ["branch", "--show-current"], {
-      cwd: dir || process.cwd(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 5000,
-    }).trim();
-  } catch {
-    return null;
-  }
-}
-
-const isProtected = (ref) => ref.replace(/^refs\/heads\//, "") === PROTECTED;
-
-function checkPush(args, branchOf) {
+function checkPush(args) {
   if (args.some((a) => /^--force(-with-lease|-if-includes)?(=|$)/.test(a) || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(a)))
-    return "No force push: pushed branches are never rewritten.";
+    return FORCE;
+  if (args.includes("--mirror")) return FORCE;
   if (args.includes("--no-verify")) return "No --no-verify: the hooks are the checks. Fix what they report.";
-  if (args.some((a) => a === "--all" || a === "--mirror" || a === "--branches"))
-    return "No git push --all / --mirror: push your own branch by name (git push -u origin <branch>).";
+  if (args.some((a) => a === "--all" || a === "--branches"))
+    return "No git push --all: push your branch by name (git push -u origin <branch>), and main only as HEAD:main.";
+  const deleting = args.some((a) => a === "--delete" || /^-[a-zA-Z]*d[a-zA-Z]*$/.test(a));
   const positional = [];
   for (let k = 0; k < args.length; k++) {
     if (["--repo", "-o", "--push-option", "--receive-pack", "--exec"].includes(args[k])) {
@@ -44,32 +31,14 @@ function checkPush(args, branchOf) {
     }
     if (!args[k].startsWith("-")) positional.push(args[k]);
   }
-  const refspecs = positional.slice(1);
-  if (refspecs.some((r) => r.startsWith("+"))) return "No force push (+refspec): pushed branches are never rewritten.";
-  const toMain = "No pushes to main until Brian picks how main moves: push your branch (git push -u origin <branch>).";
-  let branch;
-  const current = () => {
-    if (branch === undefined) branch = branchOf();
-    return branch;
-  };
-  if (refspecs.length === 0) {
-    const b = current();
-    if (!b) return "Can't tell which branch this push would update: name it (git push -u origin <branch>).";
-    return isProtected(b) ? toMain : null;
-  }
-  for (const spec of refspecs) {
-    const [src, dst] = spec.includes(":") ? spec.split(":") : [spec, spec];
-    if (isProtected(dst)) return toMain;
-    if (!spec.includes(":") && src === "HEAD") {
-      const b = current();
-      if (!b) return "Can't tell which branch HEAD is: name it (git push -u origin <branch>).";
-      if (isProtected(b)) return toMain;
-    }
+  for (const spec of positional.slice(1)) {
+    if (spec.startsWith("+")) return FORCE;
+    if (isMain(spec.slice(spec.indexOf(":") + 1)) && (deleting || spec.startsWith(":"))) return FORCE;
   }
   return null;
 }
 
-export function check(command, branchOf = () => currentBranch()) {
+export function check(command) {
   // Heredoc bodies and -m messages are text, not commands.
   const code = command
     .replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\s*\1(?=\s|$)/g, "")
@@ -89,9 +58,7 @@ export function check(command, branchOf = () => currentBranch()) {
     if (!/(^|[\\/])git(\.exe)?$/i.test(words[0] ?? "")) continue;
     // skip git's own options (-C dir, -c key=value, --no-pager) to find the subcommand
     let i = 1;
-    let dir = null;
     while (i < words.length && words[i].startsWith("-")) {
-      if (words[i] === "-C") dir = words[i + 1];
       if (words[i] === "-C" || words[i] === "-c") i++;
       i++;
     }
@@ -108,7 +75,7 @@ export function check(command, branchOf = () => currentBranch()) {
         return "No --no-verify: the hooks are the checks. Fix what they report.";
     }
     if (sub === "push") {
-      const reason = checkPush(args, dir ? () => currentBranch(dir) : branchOf);
+      const reason = checkPush(args);
       if (reason) return reason;
     }
   }
@@ -117,8 +84,8 @@ export function check(command, branchOf = () => currentBranch()) {
 
 // Compared as file URLs: on Windows argv[1] has backslashes, so a "/" split never matched and the
 // guard silently let everything through.
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (isMain) {
+const isEntry = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isEntry) {
   let input = {};
   try {
     input = JSON.parse(readFileSync(0, "utf8") || "{}");
@@ -128,7 +95,7 @@ if (isMain) {
   if (input.tool_name !== "Bash" && input.tool_name !== "PowerShell") process.exit(0);
   let reason = null;
   try {
-    reason = check(String(input.tool_input?.command ?? ""), () => currentBranch(input.cwd));
+    reason = check(String(input.tool_input?.command ?? ""));
   } catch {
     process.exit(0);
   }

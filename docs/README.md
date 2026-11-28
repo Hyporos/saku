@@ -42,4 +42,5 @@ Every Saku doc, what it covers, and when to read and update it. Start with [AGEN
 | `.claude/design-loop.json` | Saku's settings for those skills |
 | `design/page-lib/` | Saku's parts for pick-round pages |
 | `scripts/docs-check.mjs` | `pnpm docs:check` (AGENTS.md, Living docs) |
+| `.github/workflows/check.yml` | GitHub Actions runs `pnpm check` on every push and pull request (Node 22, pnpm 10, no secrets) |
 | `.github/copilot-instructions.md` and one in each app | Short pointers here for Copilot |

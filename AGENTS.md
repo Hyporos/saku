@@ -66,8 +66,9 @@ Open decisions are in [docs/decisions.md](docs/decisions.md#open-decisions); nev
 - Never force-push or rewrite pushed history. Never `--no-verify`.
 - **No model names and no `Co-Authored-By` lines** in commits, PRs or code comments.
 - Commit subjects say what is now true, in the history's style ("Scan saves one score per week"); the body says why.
-- **Cloud sessions push their session branch only** (`git push -u origin <branch>`), never `main`, until Brian picks how main moves ([Open decisions](docs/decisions.md#open-decisions)).
-- The guard hook (`.claude/hooks/guard.mjs`) blocks `git add -A` / `.` / `-u`, `git commit -a`, `--no-verify`, force pushes and pushes to `main`. Self-test: `node .claude/hooks/guard.test.mjs`.
+- **Pushing in a cloud session:** push the session branch (`git push -u origin <branch>`). When a finished step passes `pnpm check`, fast-forward `main` to it, because the next session starts from `main`: `git fetch origin main`, rebase if it moved (rerun `pnpm check` if it did), then `git push origin HEAD:main`. Never push `main` otherwise: unfinished or failing work stays on the branch. If it is not a fast-forward, stop and report.
+- **A push to `main` deploys the webapp.** Anything in the [Reminders](docs/reminders.md#reminders) marked to happen before a deploy is cleared with Brian first.
+- The guard hook (`.claude/hooks/guard.mjs`) blocks `git add -A` / `.` / `-u`, `git commit -a`, `--no-verify` and every force push (including `--mirror` and deleting `main`); a plain fast-forward push to `main` goes through. Self-test: `node .claude/hooks/guard.test.mjs`.
 
 ## When to stop and ask Brian
 
