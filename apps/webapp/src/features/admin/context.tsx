@@ -970,8 +970,16 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         });
       } else {
         if (dateValue !== origDate) {
-          await axios.delete(`${BOT_API}/bot/api/admin/scores/${encodeURIComponent(charDetail.name)}/${origDate}`);
+          // New date first: if it fails the original score is still there
           await axios.post(`${BOT_API}/bot/api/admin/scores`, { character: charDetail.name, date: dateValue, score: Number(scoreValue) });
+          try {
+            await axios.delete(`${BOT_API}/bot/api/admin/scores/${encodeURIComponent(charDetail.name)}/${origDate}`);
+          } catch {
+            setScoreInlineEdit(null);
+            await refreshUsers();
+            notify("error", `Saved the score on ${dateValue}, but the one on ${origDate} is still there. Delete it by hand.`, 8000);
+            return;
+          }
         } else {
           await axios.patch(`${BOT_API}/bot/api/admin/scores/${encodeURIComponent(charDetail.name)}/${origDate}`, { score: Number(scoreValue) });
         }
@@ -998,8 +1006,16 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         });
       } else {
         if (dateValue !== origDate) {
-          await axios.delete(`${BOT_API}/bot/api/admin/scores/${encodeURIComponent(origCharacter)}/${origDate}`);
+          // New date first: if it fails the original score is still there
           await axios.post(`${BOT_API}/bot/api/admin/scores`, { character: origCharacter, date: dateValue, score: Number(scoreValue) });
+          try {
+            await axios.delete(`${BOT_API}/bot/api/admin/scores/${encodeURIComponent(origCharacter)}/${origDate}`);
+          } catch {
+            setScoreTabInlineEdit(null);
+            await refreshUsers();
+            notify("error", `Saved the score on ${dateValue}, but the one on ${origDate} is still there. Delete it by hand.`, 8000);
+            return;
+          }
         } else {
           await axios.patch(`${BOT_API}/bot/api/admin/scores/${encodeURIComponent(origCharacter)}/${origDate}`, { score: Number(scoreValue) });
         }
