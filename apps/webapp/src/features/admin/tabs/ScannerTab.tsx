@@ -240,7 +240,7 @@ export const ScannerTab = () => {
     }
 
     if (toAdd.length > 0) setImages((prev) => [...prev, ...toAdd]);
-  }, []);
+  }, [notify]);
 
   const removeImage = (index: number) => {
     setImages((prev) => {
@@ -294,26 +294,26 @@ export const ScannerTab = () => {
     requestAnimationFrame(() => setLightboxVisible(true));
   };
 
-  const closeLightbox = () => {
+  const closeLightbox = useCallback(() => {
     setLightboxVisible(false);
     setTimeout(() => { setLightboxIdx(null); }, 220);
-  };
+  }, []);
 
-  const lightboxPrev = () => {
-    if (lightboxIdx === null || images.length === 0) return;
-    const next = lightboxIdx <= 0 ? images.length - 1 : lightboxIdx - 1;
-    setLightboxIdx(next);
-  };
+  const imageCount = images.length;
+  const lightboxPrev = useCallback(() => {
+    if (imageCount === 0) return;
+    setLightboxIdx((i) => (i === null ? i : i <= 0 ? imageCount - 1 : i - 1));
+  }, [imageCount]);
 
-  const lightboxNext = () => {
-    if (lightboxIdx === null || images.length === 0) return;
-    const next = lightboxIdx >= images.length - 1 ? 0 : lightboxIdx + 1;
-    setLightboxIdx(next);
-  };
+  const lightboxNext = useCallback(() => {
+    if (imageCount === 0) return;
+    setLightboxIdx((i) => (i === null ? i : i >= imageCount - 1 ? 0 : i + 1));
+  }, [imageCount]);
 
   // Close lightbox on Escape, arrow key nav
+  const lightboxOpen = lightboxIdx !== null;
   useEffect(() => {
-    if (lightboxIdx === null) return;
+    if (!lightboxOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeLightbox();
       else if (e.key === "ArrowLeft") lightboxPrev();
@@ -321,7 +321,7 @@ export const ScannerTab = () => {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [lightboxIdx, images.length]);
+  }, [lightboxOpen, closeLightbox, lightboxPrev, lightboxNext]);
 
   // Reset week selector to default when returning to scanner while idle
   useEffect(() => {

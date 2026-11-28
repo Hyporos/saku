@@ -538,8 +538,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }
     }
     if (!matched) setCharDetail(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userData, usersLoading, urlCharName]);
+  }, [userData, usersLoading, urlCharName, setCharDetail, setUserDetail]);
 
   // Keep user detail in sync with route id
   useEffect(() => {
@@ -552,8 +551,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     } else {
       setUserDetail(null);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userData, usersLoading, urlUserId]);
+  }, [userData, usersLoading, urlUserId, setCharDetail, setUserDetail]);
 
   // Keep tool section in sync with URL for direct loads and browser navigation
   useEffect(() => {
