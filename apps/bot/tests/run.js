@@ -27,6 +27,7 @@ const TESTS = [
   "emoteRepair.js",
   "event.js",
   "guardUnit.js",
+  "hosting.js",
   "modelChain.js",
   "permissions.js",
   "rankings.js",

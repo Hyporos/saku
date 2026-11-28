@@ -8,7 +8,8 @@ const { requireApiSecret, requireAdminActor } = require("./shared.js");
 const router = express.Router({ caseSensitive: true });
 
 // A backstop only: the webapp limits each signed-in user, and all of its traffic arrives from a few
-// Vercel addresses, so this sits well above a bee scanning a full week of screenshots.
+// Vercel addresses (or from localhost when the bot serves the webapp), so this sits well above a bee
+// scanning a full week of screenshots.
 router.use(rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: "draft-7", legacyHeaders: false }));
 
 // EVERY route needs the shared secret, not just the admin ones, so it is applied once here rather

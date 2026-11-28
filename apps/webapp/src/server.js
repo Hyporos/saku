@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
-import { pathToFileURL } from "node:url";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import express from "express";
 import axios from "axios";
 import cors from "cors";
@@ -16,6 +18,9 @@ const SESSION_COOKIE = "saku_session";
 const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 24;
 const DEV_SESSION_SECRET = "dev-secret-change-me";
 const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+// The built frontend, served by this server only when the bot hosts the webapp too (docs/deploy.md).
+// On Vercel, Vercel serves it itself.
+export const FRONTEND_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 
 // The only bot paths the webapp itself calls. Anything else (/getAll hands back the whole roster)
 // stays unreachable from the internet even for a signed-in member.
@@ -111,7 +116,14 @@ const isAdminPath = (pathname) => pathname === "/api/admin" || pathname.startsWi
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-export function createApp() {
+// frontendDir: also serve the built frontend from there, with the single-page fallback.
+// botApiUrl: where the proxy finds the bot, ahead of BOT_API_URL (the co-hosted bot passes its own
+// localhost address).
+export function createApp({ frontendDir, botApiUrl: fixedBotApiUrl } = {}) {
+  const indexFile = frontendDir ? path.join(frontendDir, "index.html") : null;
+  if (indexFile && !fs.existsSync(indexFile)) {
+    throw new Error(`The webapp is not built: ${indexFile} is missing. Run pnpm host:build from the repo root, or upload apps/webapp/dist.`);
+  }
   const app = express();
   const sessionSecret = process.env.SESSION_SECRET || DEV_SESSION_SECRET;
   app.set("trust proxy", 1);
@@ -299,7 +311,8 @@ export function createApp() {
   app.all("/bot/*", (req, res, next) => (res.locals.isScan ? scanJson : json)(req, res, next));
 
   app.all("/bot/*", async (req, res) => {
-    const botApiUrl = isProd ? process.env.BOT_API_URL : (process.env.LOCAL_BOT_API_URL || LOCAL_BOT_API_URL);
+    const envBotApiUrl = isProd ? process.env.BOT_API_URL : (process.env.LOCAL_BOT_API_URL || LOCAL_BOT_API_URL);
+    const botApiUrl = fixedBotApiUrl || envBotApiUrl;
     if (!botApiUrl) {
       return res.status(503).json({ error: "BOT_API_URL is not configured" });
     }
@@ -307,8 +320,8 @@ export function createApp() {
     const query = req.url.includes("?") ? "?" + req.url.split("?")[1] : "";
     const targetUrl = `${botApiUrl}${res.locals.targetPath}${query}`;
 
-    // The bot requires the secret on EVERY route: its port is internet-reachable. It also checks the
-    // caller's bee role itself, live, from this id.
+    // The bot requires the secret on EVERY route: its port is internet-reachable when it runs apart
+    // from the webapp. It also checks the caller's bee role itself, live, from this id.
     const headers = {
       "Content-Type": "application/json",
       "x-admin-secret": process.env.ADMIN_API_SECRET ?? "",
@@ -329,7 +342,35 @@ export function createApp() {
     }
   });
 
+  if (frontendDir) serveFrontend(app, frontendDir, indexFile);
+
   return app;
+}
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+// Mounted after /auth and /bot, so neither can be answered by a file or by index.html. Vite names
+// everything under assets/ by its content, so those keep for a year; index.html names the current
+// ones and is never kept. A missing asset is a 404, never index.html served as a script.
+
+const ASSET_CACHE = "public, max-age=31536000, immutable";
+
+function serveFrontend(app, frontendDir, indexFile) {
+  const assetsDir = path.join(frontendDir, "assets") + path.sep;
+  app.use(
+    express.static(frontendDir, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.startsWith(assetsDir)) res.setHeader("Cache-Control", ASSET_CACHE);
+      },
+    })
+  );
+  app.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    const lower = req.path.toLowerCase();
+    if (["/auth", "/bot", "/assets"].some((prefix) => lower === prefix || lower.startsWith(`${prefix}/`))) return next();
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile(indexFile);
+  });
 }
 
 const app = createApp();
