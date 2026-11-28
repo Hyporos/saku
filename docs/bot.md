@@ -83,10 +83,9 @@ What each collection holds about people and how long: [privacy.md](privacy.md).
   Repeating times for one job come from a helper (`culvertReminder`), not written out per firing.
 - `createScheduledJob(client, channelId, cronExpression, messageFn, timeZone)` in `scheduling/health.js` wraps
   `CronJob`; cron expressions have five fields.
-- Every job in the
-  registry runs in `SCHEDULE_TZ` (America/Toronto), so `baseHour` and `baseMinute` are the Toronto wall-clock time
-  it fires at, summer and winter alike, whatever zone the host is in. cron handles daylight saving; there is no
-  switch. The panel's next run comes from cron itself (`computeNextRun`). The birthday and anniversary jobs in
+- Every job in the registry runs in `SCHEDULE_TZ` (America/Toronto), so `baseHour` and `baseMinute` are the
+  Toronto wall-clock time it fires at, summer and winter alike, whatever zone the host is in. cron handles
+  daylight saving; there is no switch. The panel's next run comes from cron itself (`computeNextRun`). The birthday and anniversary jobs in
   `scheduling/jobs.js` keep their own zones (Pacific and UTC), since the dates they check are worked out there.
 
 ## Writing culvert scores
