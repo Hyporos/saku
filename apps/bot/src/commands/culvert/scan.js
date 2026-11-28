@@ -3,7 +3,7 @@ const culvertSchema = require("../../schemas/culvertSchema.js");
 const exceptionSchema = require("../../schemas/exceptionSchema.js");
 const { getResetDates } = require("../../domain/culvert/utils.js");
 const { resolveScan, parseScanEntries, displayScannedName, saveLearned, undoMainMappings } = require("../../domain/culvert/scanMatch.js");
-const { setWeekScores } = require("../../domain/culvert/scores.js");
+const { setWeekScores, snapshotNote } = require("../../domain/culvert/scores.js");
 const { readImage, fetchAttachment, attachmentProblem, CULVERT_SCAN_PROMPT } = require("../../features/scan/ocr.js");
 const { logAction } = require("../../lib/actionLog.js");
 const { isBee } = require("../../config/ids.js");
@@ -148,7 +148,17 @@ module.exports = {
     const { scores: rows } = parseScanEntries(lines);
     const result = resolveScan({ rows, roster, mappings, week: selectedWeek });
 
-    await setWeekScores(result.saves, selectedWeek);
+    const { snapshot } = await setWeekScores(result.saves, selectedWeek);
+    const note = snapshotNote(snapshot);
+    if (note) {
+      await logAction({
+        action: "Edit Finalized Week",
+        target: `Week of ${selectedWeek}`,
+        details: `/scan saved ${result.saves.length} score(s)${note}`,
+        category: "edit",
+        actorId: String(interaction.user.id),
+      });
+    }
     const learned = await saveLearned(result.learned, (entry) =>
       logAction({ ...entry, actorId: String(interaction.user.id) })
     );

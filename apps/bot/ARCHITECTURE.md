@@ -24,7 +24,7 @@ src/
     culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs
     culvert/chart.js    score index, percentiles, QuickChart URLs
     culvert/scanMatch.js turning a name read off a screenshot into a linked character
-    culvert/scores.js   setting a character's score for a week: the one writer every path uses
+    culvert/scores.js   setting, moving and deleting a week's score, and keeping a finalized week's copy in step: the one writer every path uses
     culvert/finalize.js checking who is missing, then freezing a week's snapshot
     culvert/roster.js   linking and renaming characters
     culvert/characterMeta.js  class and level lookups from Nexon's rankings
@@ -328,7 +328,8 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 
 - **`/rankings` and `/profile` rank from live characters, not finalized week snapshots; `/weekly` and
   `/graph`'s rank/median views read snapshots** ([decisions.md](../../docs/decisions.md), 5). A
-  finalized week can show different numbers in the two, on purpose.
+  finalized week can show different numbers in the two, on purpose. Score edits after finalize still
+  reach the snapshot (`domain/culvert/scores.js`, decision 18), so the difference is only people who left.
 - **`/character link` never restores history, and the unlink snapshot expires after 90 days** while
   finalized week history never does ([decisions.md](../../docs/decisions.md), 6).
 - **`canvas/userRankingsCanvas.js` does not use `canvasUtils`' cached `avatarFor`, and must not**

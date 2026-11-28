@@ -88,7 +88,16 @@ What each collection holds about people and how long: [privacy.md](privacy.md).
 
 ## Writing culvert scores
 
-Every path that sets a character's score for a week (`/scan`, the panel's scanner, `/gpq`, `/character correct`, the scores API) goes
-through `domain/culvert/scores.js`; finalizing goes through `domain/culvert/finalize.js` and linking or renaming through
+Every path that sets, edits, moves or deletes a character's score for a week (`/scan`, the panel's scanner, `/gpq`, `/character correct`,
+the scores API) goes through `domain/culvert/scores.js`; finalizing goes through `domain/culvert/finalize.js` and linking or renaming through
 `domain/culvert/roster.js`. Don't write `characters.scores` from a new place: add to those files so a week keeps one score per character.
 The week-score dedupe script (`apps/bot/scripts/dedupeWeekScores.js`) cleans what older writes left.
+
+A finalized week's saved copy (its scores, total and submitted, which `/weekly`, the rankings' week views and the guild median read)
+is kept true by those same writers (decision 18): each write also changes that character's entry in the copy, and an open week has no
+copy to touch. A delete leaves the total alone, so the character reads as missed; a new score for someone who joined after the week
+adds them to the total. Nobody who left is dropped (decision 5). The score is written first and the copy second: if the copy write
+fails, the score stays saved, the action log line says "Finalized week ... NOT updated", and saving the same score again brings it in
+step. Every action log line for a change that reached a finalized week says so; `/scan`, the scanner and `/gpq`, which log no score
+lines of their own, write an "Edit Finalized Week" line then. A rename already follows into the copies (`renameCharacter`); an unlink
+leaves them alone, so past totals don't shrink.

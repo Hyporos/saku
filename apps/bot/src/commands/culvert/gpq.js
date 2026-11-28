@@ -2,7 +2,8 @@ const { SlashCommandBuilder } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { EMOJI_IDS } = require("../../config/ids.js");
 const { getResetDates, MAX_SCORE } = require("../../domain/culvert/utils.js");
-const { setWeekScore } = require("../../domain/culvert/scores.js");
+const { setWeekScore, snapshotNote } = require("../../domain/culvert/scores.js");
+const { logAction } = require("../../lib/actionLog.js");
 const { clearScanCache } = require("../../api/scanCache.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -87,8 +88,21 @@ module.exports = {
       .filter((score) => score.date !== reset)
       .reduce((best, score) => Math.max(best, score.score), 0);
 
-    const { created } = await setWeekScore(character.name, reset, scoreOption, interaction.user.id);
+    const { created, snapshot } = await setWeekScore(character.name, reset, scoreOption, interaction.user.id);
     clearScanCache(); // the webapp scanner holds its own copy of the scores
+
+    // /gpq writes no log line of its own; a change that reaches a finalized week (finalized early,
+    // mid-week) is worth one, since /weekly and the rankings move with it.
+    const note = snapshotNote(snapshot);
+    if (note) {
+      await logAction({
+        action: "Edit Finalized Week",
+        target: String(character.name),
+        details: `/gpq score ${scoreOption} for ${reset}${note}`,
+        category: "edit",
+        actorId: String(interaction.user.id),
+      });
+    }
 
     // Handle Responses
     const isNewPB = scoreOption > bestScore;
