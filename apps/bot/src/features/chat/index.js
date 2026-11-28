@@ -11,6 +11,7 @@ const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
 const { CHANNELS, ROLES, USERS, isBee } = require("../../config/ids.js");
+const { EMOTE_RE, HAS_EMOTE, EMOTE_GAP, emoteCooldown, asksForChannel, luckyChannel, repairEmotes } = require("./emotes.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
 require("dotenv").config();
@@ -654,13 +655,9 @@ function streaks(asc, upTo) {
   return { currentStreak: current, longestStreak: longest };
 }
 
-// Fold accents and common look-alike characters so "Beezle" matches "BeezÏe", etc.
 // Loose comparison key for job and person filters: case and punctuation are dropped so "Arch Mage
 // (F/P)" matches "archmagefp" and "Night Walker" matches "nightwalker".
 const alnum = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-
-// Shared with anything else that reads the cached rankings metadata, since keying that collection two
-// different ways silently loses whichever names the two disagree about.
 
 // weekly is the guild's scores for thisWeek, descending. It's passed in rather than rebuilt here
 // because a profile with several characters would otherwise re-rank the whole roster once per
@@ -1829,7 +1826,7 @@ function stableServerContext(guild) {
       : "") +
     (roles.length ? `\nNotable roles: ${roles.join(", ")}. Members grab their own pronoun, region, and interest roles from the roles channel, so send them there rather than offering to assign anything.` : "") +
     `\nMembers pick pronoun roles here. When you talk ABOUT someone, use the pronouns listed for them below; if none are listed, use they/them rather than guessing from a name.`;
-  stableCache = { key: `${guild.id}:${guild.channels.cache.size}:${guild.roles.cache.size}:${guild.emojis.cache.size}`, at: Date.now(), text };
+  stableCache = { key, at: Date.now(), text };
   return text;
 }
 
@@ -2160,9 +2157,6 @@ function trimToBoundary(text) {
 
 
 
-// Emote rationing, the channel-request detector and the :name: repair pass all moved out together:
-// none of them referenced anything else in this file.
-const { EMOTE_RE, HAS_EMOTE, EMOTE_GAP, emoteCooldown, asksForChannel, luckyChannel, repairEmotes } = require("./emotes.js");
 const modelCooldowns = new Map();
 
 function availableModels() {

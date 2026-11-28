@@ -8,7 +8,8 @@ const { geminiMessage } = require("./gemini.js");
 
 // Tried in order, dropping to the next whenever one is rate limited or down. This is an outage chain,
 // not a budget one: the order is purely about which model should answer when they're all available.
-// SAKU_CHAT_MODEL jumps the queue for a session.
+// SAKU_CHAT_MODEL jumps the queue for a session. A Haiku id there is the one case where a decline
+// walks the chain: Haiku has no server-side refusal fallback, so askSaku treats its refusal as an outage.
 const MODEL_CHAIN = [...new Set([process.env.SAKU_CHAT_MODEL, "claude-opus-5-5", "claude-sonnet-5-5"].filter(Boolean))];
 // Every round re-sends the entire prompt, so a turn's cost is roughly (rounds + 1) x the prompt, and
 // five rounds meant one indecisive turn could cost six. Three is where measurement landed: at two, a
