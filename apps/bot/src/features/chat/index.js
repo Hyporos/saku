@@ -536,7 +536,7 @@ const BASE_TOOLS = [
   {
     name: "searchMapleStory",
     description:
-      "Search the web for any MapleStory thing you are not fully sure of: newer bosses, regions, gear tiers past Genesis and Eternal, boss mechanics, class skills and reworks, drop sources, systems, or terminology. Use this instead of guessing, hedging, or saying you don't know. Returns a grounded answer with sources.",
+      "Look it up on the MapleStory Wiki (maplestorywiki.net) for any MapleStory thing you are not fully sure of: newer bosses, regions, gear tiers past Genesis and Eternal, boss mechanics, class skills and reworks, drop sources, systems, or terminology. Use this instead of guessing, hedging, or saying you don't know. Returns page excerpts and section text, not a written answer, and the wiki can lag the newest patch.",
     input_schema: {
       type: "object",
       properties: { query: { type: "string", description: "What to look up, phrased as a specific question." } },
