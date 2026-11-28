@@ -15,7 +15,7 @@ const { rememberTurn, recallTurn, formatTurnUsage, explainTurn } = require("./re
 const { loadHistory, saveTurn } = require("./memory.js");
 const { cleanName, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions } = require("./context.js");
 const { CHANNEL_CONTEXT_RULES, FIGHT_RULES, FIGHT_ASK, buildSystem } = require("./persona.js");
-const { ROSTER_NAMES, buildTools } = require("./tools.js");
+const { ROSTER_NAMES, BEE_TOOL_NAMES, buildTools } = require("./tools.js");
 const { makeContext, runTool } = require("./roster.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -62,7 +62,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
 
   // All four are independent, so they go out together rather than costing four round-trips of latency.
   const [{ history, summary, facts }, mineDoc, { text: spoken, people }] = await Promise.all([
-    loadHistory(userId),
+    loadHistory(userId, { isPrivate }),
     culvertSchema.findById(userId, "characters").lean(),
     resolveMentions(message, guild),
     loadUsage(),
@@ -355,7 +355,9 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // the person wait on it was pure latency: it measured as roughly 1.5s of the "fast" turn.
   onTurn?.({ userId, question: spoken, reply, tools: toolsUsed, toolData, usage: turn, ms: Date.now() - startedAt });
 
-  saveTurn(userId, spoken, reply, turnFacts, turn).catch((err) => console.error("Error - Saku saveTurn failed:", err?.message));
+  // Private /chat turns, and any turn a bee-only lookup answered, are kept out of later public replies.
+  const privateTurn = isPrivate || toolsUsed.some((t) => BEE_TOOL_NAMES.has(t));
+  saveTurn(userId, spoken, reply, turnFacts, turn, privateTurn).catch((err) => console.error("Error - Saku saveTurn failed:", err?.message));
   return reply;
 }
 

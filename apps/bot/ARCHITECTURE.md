@@ -147,7 +147,7 @@ real HTTP with a fake guild.
 | `wiki.js` | MapleStory Wiki lookups behind searchMapleStory |
 | `context.js` | The channel log, images, server context, @mention resolution, display-name cleaning |
 | `guards.js` | The number and name fabrication guards and the reply trims (`tests/guardUnit.js` drives them) |
-| `memory.js` | Per-person history: load, atomic save, the summary fold, carried facts |
+| `memory.js` | Per-person history: load, atomic save, the summary fold, carried facts. Private turns (private `/chat`, or any turn a bee-only tool answered) are stored marked, fold into their own summary and keep their own facts; a public turn loads none of them (`tests/chatRequest.js`, `tests/chatMemory.js`) |
 | `recall.js` | What each public reply was built from, for the ❓ and 💳 reactions |
 | `model.js` | The model chain, effort, the client, refusal fallback, response helpers, `withModelChain` |
 | `usage.js` | Daily cost ledger: prices, per-model rows, what the day has spent |

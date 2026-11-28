@@ -18,6 +18,7 @@ const TESTS = [
   "chatMemory.js",
   "chatModules.js",
   "chatNames.js",
+  "chatRequest.js",
   "chatUsage.js",
   "culvertWrites.js",
   "emoteRepair.js",

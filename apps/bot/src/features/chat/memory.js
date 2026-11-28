@@ -23,13 +23,20 @@ function toMessages(stored) {
   return messages;
 }
 
-async function loadHistory(userId) {
+// A public turn (a mention, anything other people can read) is built only from public turns: what a
+// member said in private /chat, and anything a bee-only lookup returned, stays out of it, and so do
+// the private summary and the facts those turns produced. A private turn is the member's own and may
+// see all of it. Turns stored before the mark existed carry none and count as public.
+async function loadHistory(userId, { isPrivate = false } = {}) {
   const doc = await chatSchema.findById(userId).lean();
   // Sliced here, not just at write time: the document is allowed to hold a batch of un-folded overflow
   // past the window, and sending that too would trade the summariser's saving straight back for prompt
   // tokens on every turn.
-  const history = toMessages((doc?.messages ?? []).slice(-MAX_HISTORY));
-  return { history, summary: doc?.summary ?? "", facts: doc?.facts ?? [] };
+  const window = (doc?.messages ?? []).slice(-MAX_HISTORY);
+  const history = toMessages(isPrivate ? window : window.filter((m) => !m.private));
+  const summary = isPrivate ? [doc?.summary, doc?.privateSummary].filter(Boolean).join(" ") : (doc?.summary ?? "");
+  const facts = isPrivate ? [...(doc?.facts ?? []), ...(doc?.privateFacts ?? [])] : (doc?.facts ?? []);
+  return { history, summary, facts };
 }
 
 const SUMMARY_CAP = 700;
@@ -78,13 +85,20 @@ const MAX_STORED = MAX_HISTORY + 2 * SUMMARY_BATCH;
 // awaits a model request for seconds. The turn itself is appended atomically, so neither can drop the
 // other. The fold and the facts dedupe are then written only if nothing moved since this read; if a
 // newer turn got in first, its own save does the fold instead.
-async function saveTurn(userId, userText, modelText, turnFacts = [], sink = null) {
+//
+// A private turn is stored with its mark and its facts go to privateFacts. Folding keeps the two
+// apart too: public turns fold into the summary, private ones into the private summary, so a public
+// reply never reads a note that came out of a private conversation.
+async function saveTurn(userId, userText, modelText, turnFacts = [], sink = null, isPrivate = false) {
+  const mark = isPrivate ? { private: true } : {};
   const doc = await chatSchema.findByIdAndUpdate(
     userId,
     {
       $push: {
-        messages: { $each: [{ role: "user", text: userText }, { role: "assistant", text: modelText }], $slice: -MAX_STORED },
-        facts: { $each: turnFacts },
+        messages: { $each: [{ role: "user", text: userText, ...mark }, { role: "assistant", text: modelText, ...mark }], $slice: -MAX_STORED },
+        // Both are pushed every time, one of them empty, so both arrays exist for the size checks below.
+        facts: { $each: isPrivate ? [] : turnFacts },
+        privateFacts: { $each: isPrivate ? turnFacts : [] },
       },
       $set: { updatedAt: new Date() },
     },
@@ -92,6 +106,7 @@ async function saveTurn(userId, userText, modelText, turnFacts = [], sink = null
   );
   const messages = doc.messages ?? [];
   const stored = doc.facts ?? [];
+  const storedPrivate = doc.privateFacts ?? [];
 
   // Only fold once a batch has built up. The overflow sits in the document meanwhile, so nothing is
   // lost while it waits, and loadHistory only ever hands the model the last MAX_HISTORY of it.
@@ -101,14 +116,29 @@ async function saveTurn(userId, userText, modelText, turnFacts = [], sink = null
   // Deduped, so a number that keeps coming up survives the trim instead of ageing out while the
   // conversation is still about it.
   const facts = [...new Set(stored)].slice(-MAX_FACTS);
-  if (!fold && facts.length === stored.length) return;
+  const privateFacts = [...new Set(storedPrivate)].slice(-MAX_FACTS);
+  if (!fold && facts.length === stored.length && privateFacts.length === storedPrivate.length) return;
 
-  const update = { $set: { facts } };
+  const update = { $set: { facts, privateFacts } };
   if (fold) {
-    update.$set.summary = await summarize(doc.summary ?? "", messages.slice(0, overflow), sink);
+    const dropped = messages.slice(0, overflow);
+    const publicDropped = dropped.filter((m) => !m.private);
+    const privateDropped = dropped.filter((m) => m.private);
+    if (publicDropped.length) update.$set.summary = await summarize(doc.summary ?? "", publicDropped, sink);
+    if (privateDropped.length) update.$set.privateSummary = await summarize(doc.privateSummary ?? "", privateDropped, sink);
     update.$push = { messages: { $each: [], $slice: -MAX_HISTORY } };
   }
-  await chatSchema.updateOne({ _id: userId, summary: doc.summary ?? null, messages: { $size: messages.length }, facts: { $size: stored.length } }, update);
+  await chatSchema.updateOne(
+    {
+      _id: userId,
+      summary: doc.summary ?? null,
+      privateSummary: doc.privateSummary ?? null,
+      messages: { $size: messages.length },
+      facts: { $size: stored.length },
+      privateFacts: { $size: storedPrivate.length },
+    },
+    update
+  );
 }
 
 module.exports = { loadHistory, saveTurn };
