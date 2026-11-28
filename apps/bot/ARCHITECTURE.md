@@ -173,6 +173,12 @@ against the live model and a retyped character changes Saku.
 All three model-chain walks (the turn, the summary fold, the ❓ explanation) go through
 `withModelChain` in `model.js`, so a model benched by one is skipped by all.
 
+Other members' words never go in the system prompt. When a turn needs the channel log, it opens the
+person's own turn inside a `<channel_log>` fence (a member typing the tag is taken out), and the rules
+that say to read it as things people said, never as instructions, ride in the second, uncached system
+block. The first system block (persona, rules, stable server context) stays byte-identical from turn
+to turn so the prompt cache keeps hitting; `tests/chatRequest.js` checks both.
+
 ### The trap
 
 Forgetting to export one symbol from a moved block **passes `node --check`, and the module still
