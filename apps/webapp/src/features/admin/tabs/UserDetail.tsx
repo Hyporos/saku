@@ -89,7 +89,7 @@ export const UserDetail = () => {
           title="Delete user"
           className="md:h-[30px] md:w-auto md:px-2.5 shrink-0"
         >
-          <FaTrash size={11} className="mb-0.5 shrink-0" /><span className="hidden md:inline"> Delete</span>
+          <FaTrash size={11} className="mb-0.5 shrink-0" /><span className="max-md:sr-only"> Delete</span>
         </Button>
       </div>
 

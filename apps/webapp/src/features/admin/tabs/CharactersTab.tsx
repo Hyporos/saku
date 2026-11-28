@@ -46,7 +46,7 @@ export const CharactersTab = () => {
                 className="md:h-[30px] md:w-auto md:px-3"
               >
                 <FaPlus size={11} style={{ marginBottom: "1px" }} />
-                <span className="hidden md:inline">Add New</span>
+                <span className="max-md:sr-only">Add New</span>
               </Button>
             }
           />

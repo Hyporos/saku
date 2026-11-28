@@ -132,7 +132,7 @@ export const ScheduledTasksTab = () => {
                 className="md:h-[30px] md:w-auto md:gap-2 md:px-3"
               >
                 {isDst ? <FaSun size={11} style={{ marginBottom: "1px" }} /> : <FaMoon size={11} style={{ marginBottom: "1px" }} />}
-                <span className="hidden md:inline">{isDst ? "Disable DST" : "Enable DST"}</span>
+                <span className="max-md:sr-only">{isDst ? "Disable DST" : "Enable DST"}</span>
               </Button>
             )
           }
