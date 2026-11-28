@@ -105,3 +105,11 @@ leaves them alone, so past totals don't shrink.
 Finalizing a week from the panel first writes the whole roster to `apps/bot/backups/` on the bot host (`writeRosterDump` in
 `domain/culvert/finalize.js`). After each write only the newest ten roster dumps are kept, judged by the time in each file's name;
 other files in that folder are never touched (decision 26). `/finalize` in Discord sends its copy with the reply instead.
+
+## Nexon's rankings
+
+Every lookup against Nexon's rankings (`/profile`, `/character`, the public rankings route, the panel's character create and Saku's
+class and level lookup) goes through `lookupRankings` in `domain/culvert/utils.js` (decision 31). It sends one request at a time,
+spaced apart, and refuses at once with a "busy" error when the queue is long (the public route answers 503 then). A found row is
+reused for a few hours and a miss for a few minutes; a failed request is never kept. Saku's own class and level store
+(`domain/culvert/characterMeta.js`, kept in Mongo) sits on top of it unchanged. Don't call the rankings address from anywhere else.

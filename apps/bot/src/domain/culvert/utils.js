@@ -32,18 +32,74 @@ const RANKINGS_URL = (name) =>
 const RANKINGS_PAGE = (name) =>
   `https://www.nexon.com/maplestory/rankings/north-america/overall-ranking/legendary?world_type=heroic&search_type=character-name&search=${encodeURIComponent(name)}`;
 
+// Every rankings lookup (/profile, /character, the public rankings route, the webapp's character
+// create and Saku's class and level lookup) shares one throttle and one cache, so no mix of them can
+// burst Nexon, which 403s on bursts (decision 31). Saku's own Mongo cache of class and level sits on top
+// of this one and is unchanged; this one also holds the image and rank the other callers need.
+const RANKINGS_GAP_MS = 400;
+const RANKINGS_QUEUE_MAX = 8;
+const RANKINGS_FOUND_TTL_MS = 3 * 60 * 60 * 1000;
+const RANKINGS_MISS_TTL_MS = 5 * 60 * 1000;
+
+const rankingsCache = new Map();
+const rankingsInFlight = new Map();
+let rankingsTail = Promise.resolve();
+let rankingsWaiting = 0;
+let rankingsLastAt = 0;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// One request at a time, at least RANKINGS_GAP_MS apart. A long queue fails at once instead of
+// leaving someone waiting behind it; callers already treat a rejection as "try again".
+async function throttledRankings(task) {
+  if (rankingsWaiting >= RANKINGS_QUEUE_MAX) {
+    throw Object.assign(new Error("The rankings are busy, try again in a moment"), { busy: true });
+  }
+  rankingsWaiting++;
+  const previous = rankingsTail;
+  let release;
+  rankingsTail = new Promise((resolve) => (release = resolve));
+  try {
+    await previous;
+    const wait = rankingsLastAt + RANKINGS_GAP_MS - Date.now();
+    if (wait > 0) await sleep(wait);
+    rankingsWaiting--;
+    return await task();
+  } finally {
+    rankingsLastAt = Date.now();
+    release();
+  }
+}
+
 /**
  * Every entry the rankings hold for a name, empty when it is not ranked. Rejects when Nexon cannot be
- * reached, so callers can tell "no such character" from "try again".
+ * reached or the queue is full (`busy`), so callers can tell "no such character" from "try again". A
+ * found row is reused for hours and a miss for minutes; a failure is never cached.
  *
  * @param {string} name - The character name to look up.
  * @param {{timeout?: number, headers?: Object}} [options] - Without a timeout a stalled Nexon hangs the caller.
  * @returns {Promise<Object[]>}
  */
 async function lookupRankings(name, { timeout = 10000, headers } = {}) {
-  const { data } = await axios.get(RANKINGS_URL(name), { timeout, headers });
-  return data?.ranks ?? [];
+  const key = String(name ?? "").toLowerCase();
+  const cached = rankingsCache.get(key);
+  if (cached && Date.now() < cached.until) return cached.ranks;
+  if (rankingsInFlight.has(key)) return rankingsInFlight.get(key);
+
+  const request = (async () => {
+    try {
+      const ranks = await throttledRankings(async () => (await axios.get(RANKINGS_URL(name), { timeout, headers })).data?.ranks ?? []);
+      rankingsCache.set(key, { ranks, until: Date.now() + (ranks.length ? RANKINGS_FOUND_TTL_MS : RANKINGS_MISS_TTL_MS) });
+      return ranks;
+    } finally {
+      rankingsInFlight.delete(key);
+    }
+  })();
+  rankingsInFlight.set(key, request);
+  return request;
 }
+
+const clearRankingsCache = () => rankingsCache.clear();
 
 /**
  * The key a character name is stored under in the cached rankings metadata.
@@ -160,6 +216,9 @@ module.exports = {
   MAX_SCORE,
   escapeRegex,
   lookupRankings,
+  clearRankingsCache,
+  RANKINGS_GAP_MS,
+  RANKINGS_QUEUE_MAX,
   validWeek,
   normalizeName,
   nameMatch,

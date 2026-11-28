@@ -21,7 +21,7 @@ src/
   config/             ids.js (roles, channels, emojis), levels.js
 
   domain/               business logic with NO discord.js types
-    culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs
+    culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs and the one rankings lookup (throttled, cached)
     culvert/chart.js    score index, percentiles, QuickChart URLs
     culvert/scanMatch.js turning a name read off a screenshot into a linked character
     culvert/scores.js   setting, moving and deleting a week's score, and keeping a finalized week's copy in step: the one writer every path uses
@@ -343,7 +343,7 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 | Thing | Home |
 |---|---|
 | Any Discord role, channel, user or emoji id | `config/ids.js` |
-| The MapleStory rankings URLs | `domain/culvert/utils.js` |
+| The MapleStory rankings URLs, and the throttle and cache every rankings lookup shares (`lookupRankings`) | `domain/culvert/utils.js` |
 | The OCR prompts, the reader, attachment fetching | `features/scan/ocr.js` |
 | The webapp server's own copy of the role and owner ids (it can't import the bot's) | `apps/webapp/src/config/ids.js` |
 | Setting a week's score, finalizing, linking and renaming | `domain/culvert/scores.js`, `finalize.js`, `roster.js` |
