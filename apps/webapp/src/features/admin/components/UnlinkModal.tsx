@@ -54,8 +54,8 @@ export const UnlinkModal = ({ mode }: UnlinkModalProps) => {
     <WarningModal
       isOpen={isOpen}
       colorVariant="red"
-      icon={<FaUnlink size={13} className="text-[#A46666]" />}
-      title={subject ? <span>Unlink <span className="text-[#A46666]">{subject}</span>?</span> : "Unlink?"}
+      icon={<FaUnlink size={13} className="text-danger" />}
+      title={subject ? <span>Unlink <span className="text-danger">{subject}</span>?</span> : "Unlink?"}
       description={
         batch
           ? "This will permanently remove the selected characters and all of their scores."

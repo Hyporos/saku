@@ -112,10 +112,10 @@ export const RenameModal = () => {
           autoFocus
         />
         {verifyState === "error" && (
-          <p className="text-xs text-[#C87070]">{errorMsg}</p>
+          <p className="text-xs text-danger-light">{errorMsg}</p>
         )}
         {verifyState === "found" && (
-          <p className="text-xs text-[#669A68]">Character found — click Rename to confirm.</p>
+          <p className="text-xs text-success">Character found — click Rename to confirm.</p>
         )}
       </div>
     </WarningModal>

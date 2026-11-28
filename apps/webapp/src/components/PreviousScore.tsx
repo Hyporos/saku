@@ -23,8 +23,8 @@ interface PreviousScoreProps
 
 const PreviousScore = ({ state, date, score }: PreviousScoreProps) => {
   const getTrendIcon = () => {
-    if (state === "uptrend") return <FaChevronUp size={16} className="fill-[#669A68]" />;
-    if (state === "downtrend") return <FaChevronDown size={16} className="fill-[#A46666]" />;
+    if (state === "uptrend") return <FaChevronUp size={16} className="fill-success" />;
+    if (state === "downtrend") return <FaChevronDown size={16} className="fill-danger" />;
     if (state === "invalid") return <FaEquals size={16} className="fill-tertiary/50" />;
   };
 

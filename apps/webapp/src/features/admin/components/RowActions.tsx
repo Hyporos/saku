@@ -26,7 +26,7 @@ export const RowActions = ({ onEdit, onDelete }: RowActionsProps) => (
         onClick={(e) => { e.stopPropagation(); onDelete(); }}
         title="Delete"
         aria-label="Delete"
-        className="text-[#A46666]/40 hover:text-[#A46666]"
+        className="text-danger/40 hover:text-danger"
       >
         <FaTrash size={14} style={{ marginBottom: "2px" }} />
       </Button>

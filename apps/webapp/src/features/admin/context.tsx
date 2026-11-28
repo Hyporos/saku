@@ -1058,7 +1058,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     confirm({
       variant: "sensitive",
       confirmWord: label,
-      title: <span>{label === "delete" ? "Delete" : "Unlink"} <span className="text-[#A46666]">{name}</span>?</span>,
+      title: <span>{label === "delete" ? "Delete" : "Unlink"} <span className="text-danger">{name}</span>?</span>,
       description: "This will permanently remove the character and all of their scores.",
       onConfirm: async () => {
         try {
@@ -1077,7 +1077,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const deleteUser = (userId: string, username?: string | null) =>
     confirm({
       variant: "sensitive",
-      title: <span>Delete <span className="text-[#A46666]">{username ?? userId}</span>?</span>,
+      title: <span>Delete <span className="text-danger">{username ?? userId}</span>?</span>,
       description: "This will permanently remove the user and all of their linked characters and scores.",
       onConfirm: async () => {
         try {

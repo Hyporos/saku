@@ -954,7 +954,7 @@ const ScannerTabView = () => {
                           onClick={(e) => { e.stopPropagation(); setRemoveConfirmIdx(i); }}
                           className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-all duration-150"
                         >
-                          <svg viewBox="0 0 16 16" className="w-5 h-5 text-[#C87070] hover:text-white transition-colors duration-150" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                          <svg viewBox="0 0 16 16" className="w-5 h-5 text-danger-light hover:text-white transition-colors duration-150" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                             <line x1="3" y1="3" x2="13" y2="13" />
                             <line x1="13" y1="3" x2="3" y2="13" />
                           </svg>
@@ -1060,9 +1060,9 @@ const ScannerTabView = () => {
                   </div>
                   <div className="h-3.5 w-px bg-tertiary/15" />
                   <StatChip label="Scanned" value={results.totalScanned} color="text-white/70" />
-                  <StatChip label="Matched" value={results.totalSuccess} color="text-[#669A68]" />
-                  <StatChip label="Not Found" value={results.totalFailure} color="text-[#C87070]" />
-                  <StatChip label="Zero Scores" value={results.zeroScores.length} color="text-[#C8A855]" />
+                  <StatChip label="Matched" value={results.totalSuccess} color="text-success" />
+                  <StatChip label="Not Found" value={results.totalFailure} color="text-danger-light" />
+                  <StatChip label="Zero Scores" value={results.zeroScores.length} color="text-warn-yellow" />
                 </div>
               );
             })()}
@@ -1115,22 +1115,22 @@ const ScannerTabView = () => {
                                 {entry.name}
                               </button>
                             </td>
-                            <td className={cn("px-4 py-3 text-center text-sm tabular-nums", entry.score === 0 && !entry.isNaN ? "text-[#C87070]" : "text-white")}>
+                            <td className={cn("px-4 py-3 text-center text-sm tabular-nums", entry.score === 0 && !entry.isNaN ? "text-danger-light" : "text-white")}>
                               {isNaN(entry.score) ? "—" : entry.score.toLocaleString()}
                             </td>
                             <td className="px-4 pr-6 py-3 text-center">
                               {entry.isNaN ? (
-                                <span className="text-xs text-[#D4915E]">NaN</span>
+                                <span className="text-xs text-warn">NaN</span>
                               ) : anomalyNames.has(entry.name) ? (
-                                <span className="text-xs text-[#D4915E]">Anomaly</span>
+                                <span className="text-xs text-warn">Anomaly</span>
                               ) : entry.sandbag ? (
-                                <span className="text-xs text-[#C8A855]">Sandbag</span>
+                                <span className="text-xs text-warn-yellow">Sandbag</span>
                               ) : entry.absent ? (
-                                <span className="text-xs text-[#C87070]">Absent</span>
+                                <span className="text-xs text-danger-light">Absent</span>
                               ) : entry.score === 0 ? (
                                 <span className="text-xs text-tertiary/50">Zero</span>
                               ) : (
-                                <FaCheck size={11} className="inline text-[#669A68]" />
+                                <FaCheck size={11} className="inline text-success" />
                               )}
                             </td>
                           </tr>
@@ -1158,9 +1158,9 @@ const ScannerTabView = () => {
                                 className={cn(
                                   "w-[55px] h-[55px] object-cover rounded-lg border-2 transition-colors",
                                   isFailed
-                                    ? "border-[#C87070] ring-2 ring-[#C87070]/30 opacity-60 cursor-default"
+                                    ? "border-danger-light ring-2 ring-danger-light/30 opacity-60 cursor-default"
                                     : hasNotFound
-                                      ? "border-[#C87070] ring-2 ring-[#C87070]/20 opacity-70 cursor-default"
+                                      ? "border-danger-light ring-2 ring-danger-light/20 opacity-70 cursor-default"
                                       : "border-tertiary/20 cursor-zoom-in hover:border-accent/40"
                                 )}
                               />
@@ -1171,8 +1171,8 @@ const ScannerTabView = () => {
                                   className="absolute inset-0 rounded-lg flex items-center justify-center bg-black/30 hover:bg-black/50 transition-colors"
                                 >
                                   {isRetrying
-                                    ? <div className="w-3.5 h-3.5 rounded-full border-2 border-[#C87070] border-t-transparent animate-spin" />
-                                    : <FaRedo size={11} className="text-[#C87070]" />}
+                                    ? <div className="w-3.5 h-3.5 rounded-full border-2 border-danger-light border-t-transparent animate-spin" />
+                                    : <FaRedo size={11} className="text-danger-light" />}
                                 </button>
                               )}
                             </div>
@@ -1202,9 +1202,9 @@ const ScannerTabView = () => {
                   </div>
                   <div className="flex gap-2.5">
                     <SummaryCard label="Total Scanned" value={results.totalScanned} color="text-white" className="flex-1" />
-                    <SummaryCard label="Matched" value={results.totalSuccess} color="text-[#669A68]" className="flex-1" />
-                    <SummaryCard label="Not Found" value={results.totalFailure} color="text-[#C87070]" className="flex-1" />
-                    <SummaryCard label="Zero Scores" value={results.zeroScores.length} color="text-[#C8A855]" className="flex-1" />
+                    <SummaryCard label="Matched" value={results.totalSuccess} color="text-success" className="flex-1" />
+                    <SummaryCard label="Not Found" value={results.totalFailure} color="text-danger-light" className="flex-1" />
+                    <SummaryCard label="Zero Scores" value={results.zeroScores.length} color="text-warn-yellow" className="flex-1" />
                   </div>
                 </div>
 
@@ -1215,15 +1215,15 @@ const ScannerTabView = () => {
                 {results.anomalies.length > 0 && (
                   <div className="bg-orange-900/10 border border-orange-800/30 rounded-lg p-3">
                     <div className="flex items-center gap-2 mb-2">
-                      <FaExclamationTriangle className="text-[#D4915E] flex-shrink-0" size={11} />
-                      <span className="text-xs font-medium text-[#D4915E] uppercase tracking-wider">
+                      <FaExclamationTriangle className="text-warn flex-shrink-0" size={11} />
+                      <span className="text-xs font-medium text-warn uppercase tracking-wider">
                         Score Anomalies ({results.anomalies.length})
                       </span>
                     </div>
                     <div className="space-y-1.5">
                       {results.anomalies.map((a, i) => (
                         <div key={i} className="flex items-center justify-between gap-3">
-                          <p className="text-xs text-[#D4915E]/80 flex-1 min-w-0">
+                          <p className="text-xs text-warn/80 flex-1 min-w-0">
                             <span className="text-white/80">{a.name}</span>
                             {a.reason
                               ? <>: {a.score > 0 ? a.score.toLocaleString() : "0"} &mdash; {a.reason}</>
@@ -1232,7 +1232,7 @@ const ScannerTabView = () => {
                           {!viewingLastScan && (
                           <button
                             onClick={() => { setCorrectModal({ name: a.name, week: results.week, currentScore: a.score }); setCorrectInput(""); }}
-                            className="flex-shrink-0 text-[10px] text-[#D4915E] hover:text-white border border-[#D4915E]/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors"
+                            className="flex-shrink-0 text-[10px] text-warn hover:text-white border border-warn/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors"
                           >
                             Correct
                           </button>
@@ -1247,8 +1247,8 @@ const ScannerTabView = () => {
                 {results.success.filter((e) => e.sandbag).length > 0 && (
                   <div className="bg-yellow-900/10 border border-yellow-800/30 rounded-lg p-3">
                     <div className="flex items-center gap-2 mb-2">
-                      <FaExclamationTriangle className="text-[#C8A855] flex-shrink-0" size={11} />
-                      <span className="text-xs font-medium text-[#C8A855] uppercase tracking-wider">
+                      <FaExclamationTriangle className="text-warn-yellow flex-shrink-0" size={11} />
+                      <span className="text-xs font-medium text-warn-yellow uppercase tracking-wider">
                         Score Sandbags ({results.success.filter((e) => e.sandbag).length})
                       </span>
                     </div>
@@ -1258,11 +1258,11 @@ const ScannerTabView = () => {
                           ? Math.round((e.score / e.personalBest) * 100)
                           : null;
                         return (
-                          <p key={i} className="text-xs text-[#C8A855]/80">
+                          <p key={i} className="text-xs text-warn-yellow/80">
                             <span className="text-white/80">{e.name}</span>
                             {`: ${e.score.toLocaleString()}`}
                             {pct !== null && (
-                              <span className="text-[#C8A855]/60"> ({pct}% of personal best)</span>
+                              <span className="text-warn-yellow/60"> ({pct}% of personal best)</span>
                             )}
                           </p>
                         );
@@ -1284,7 +1284,7 @@ const ScannerTabView = () => {
                       {results.learned.map((l) => (
                         <div key={l.id} className="flex items-center justify-between gap-3">
                           <p className="text-xs text-[#7FA3C8]/80 flex-1 min-w-0">
-                            {l.replaces && <span className="text-[#C8A855]">Main changed: </span>}
+                            {l.replaces && <span className="text-warn-yellow">Main changed: </span>}
                             <span className="text-white/80">{l.key}</span>
                             {" → "}
                             <span className="text-white/80">{l.name}</span>
@@ -1309,14 +1309,14 @@ const ScannerTabView = () => {
                 {extras.conflicts.length > 0 && (
                   <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
                     <div className="flex items-center gap-2 mb-2">
-                      <FaExclamationTriangle className="text-[#C87070] flex-shrink-0" size={11} />
-                      <span className="text-xs font-medium text-[#C87070] uppercase tracking-wider">
+                      <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
+                      <span className="text-xs font-medium text-danger-light uppercase tracking-wider">
                         Same Person Twice, Not Saved ({extras.conflicts.length})
                       </span>
                     </div>
                     <div className="space-y-1">
                       {extras.conflicts.map((c, i) => (
-                        <p key={i} className="text-xs text-[#C87070]/80">
+                        <p key={i} className="text-xs text-danger-light/80">
                           <span className="text-white/80">{c.characters.join(" / ")}</span>
                           {": "}
                           {c.rows.map((r) => `${r.raw} (${r.score.toLocaleString()})`).join(" and ")}
@@ -1330,15 +1330,15 @@ const ScannerTabView = () => {
                 {extras.checks.length > 0 && (
                   <div className="bg-orange-900/10 border border-orange-800/30 rounded-lg p-3">
                     <div className="flex items-center gap-2 mb-2">
-                      <FaExclamationTriangle className="text-[#D4915E] flex-shrink-0" size={11} />
-                      <span className="text-xs font-medium text-[#D4915E] uppercase tracking-wider">
+                      <FaExclamationTriangle className="text-warn flex-shrink-0" size={11} />
+                      <span className="text-xs font-medium text-warn uppercase tracking-wider">
                         Check, Not Saved ({extras.checks.length})
                       </span>
                     </div>
                     <div className="space-y-1.5">
                       {extras.checks.map((c, i) => (
                         <div key={i} className="flex items-center justify-between gap-3">
-                          <p className="text-xs text-[#D4915E]/80 flex-1 min-w-0">
+                          <p className="text-xs text-warn/80 flex-1 min-w-0">
                             <span className="text-white/80">{c.raw}</span>
                             {" → "}
                             <span className="text-white/80">{c.name}</span>
@@ -1350,7 +1350,7 @@ const ScannerTabView = () => {
                           <button
                             disabled={mainBusy.has(`${c.main}:${c.name}`)}
                             onClick={() => linkMain(c.main!, c.name, c.fingerprint)}
-                            className="flex-shrink-0 text-[10px] text-[#D4915E] hover:text-white border border-[#D4915E]/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors disabled:opacity-40"
+                            className="flex-shrink-0 text-[10px] text-warn hover:text-white border border-warn/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors disabled:opacity-40"
                           >
                             Link and Save
                           </button>
@@ -1365,15 +1365,15 @@ const ScannerTabView = () => {
                 {extras.missing.length > 0 && (
                   <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
                     <div className="flex items-center gap-2 mb-2">
-                      <FaExclamationTriangle className="text-[#C87070] flex-shrink-0" size={11} />
-                      <span className="text-xs font-medium text-[#C87070] uppercase tracking-wider">
+                      <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
+                      <span className="text-xs font-medium text-danger-light uppercase tracking-wider">
                         No Row Found ({extras.missing.length})
                       </span>
                     </div>
                     <div className="space-y-1.5 max-h-60 overflow-y-auto">
                       {extras.missing.map((m) => (
                         <div key={m.discordId} className="flex items-center justify-between gap-3">
-                          <p className="text-xs text-[#C87070]/80 flex-1 min-w-0">
+                          <p className="text-xs text-danger-light/80 flex-1 min-w-0">
                             <span className="text-white/80">{m.characters.join(" / ")}</span>
                             {m.suggestion && (
                               <span className="text-tertiary/50">
@@ -1400,8 +1400,8 @@ const ScannerTabView = () => {
                 {results.notFound.length > 0 && (
                   <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
                     <div className="flex items-center gap-2 mb-2">
-                      <FaExclamationTriangle className="text-[#C87070] flex-shrink-0" size={11} />
-                      <span className="text-xs font-medium text-[#C87070] uppercase tracking-wider">
+                      <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
+                      <span className="text-xs font-medium text-danger-light uppercase tracking-wider">
                         Not Found ({results.notFound.length})
                       </span>
                     </div>
@@ -1453,7 +1453,7 @@ const ScannerTabView = () => {
                   ) : (
                     <span className={cn(
                       "text-xs",
-                      submittedCount >= eligibleChars.length ? "text-[#669A68]" : "text-[#C87070]"
+                      submittedCount >= eligibleChars.length ? "text-success" : "text-danger-light"
                     )}>
                       {submittedCount}
                       <span className="opacity-50"> / </span>
@@ -1503,7 +1503,7 @@ const ScannerTabView = () => {
                   <div className="flex items-center justify-between px-4 py-2.5 border-b border-tertiary/[8%] bg-background/30">
                     <div className="flex items-center gap-3">
                       <h3 className="text-xs font-medium text-tertiary/60 uppercase tracking-wider">DB Week Coverage</h3>
-                      <span className={cn("text-xs tabular-nums", dbWeekScores.length >= eligibleChars.length ? "text-[#669A68]" : "text-[#C8A855]")}>
+                      <span className={cn("text-xs tabular-nums", dbWeekScores.length >= eligibleChars.length ? "text-success" : "text-warn-yellow")}>
                         {dbWeekScores.length} / {eligibleChars.length} submitted
                       </span>
                     </div>
@@ -1530,7 +1530,7 @@ const ScannerTabView = () => {
                     </div>
                     {missingFromDb.length > 0 && (
                       <div className="w-52 border-l border-tertiary/[8%] overflow-y-auto flex-shrink-0 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-panel [&::-webkit-scrollbar-thumb]:bg-tertiary/20 [&::-webkit-scrollbar-thumb]:rounded-full">
-                        <p className="px-3 pt-2 pb-1 text-[10px] text-[#C87070] uppercase tracking-wider font-medium">Missing ({missingFromDb.length})</p>
+                        <p className="px-3 pt-2 pb-1 text-[10px] text-danger-light uppercase tracking-wider font-medium">Missing ({missingFromDb.length})</p>
                         {missingFromDb.map((c, i) => (
                           <p key={i} className="px-3 py-1 text-xs text-white/50">{c.name}</p>
                         ))}
@@ -1687,10 +1687,10 @@ const ScannerTabView = () => {
             <div className="flex-1 overflow-y-auto px-5 py-3">
               {finalizeWarnModal.notFound.length > 0 && (
                 <div className="py-1">
-                  <p className="text-[10px] text-[#C87070] uppercase tracking-wider font-medium mb-1.5">Not Found ({finalizeWarnModal.notFound.length})</p>
+                  <p className="text-[10px] text-danger-light uppercase tracking-wider font-medium mb-1.5">Not Found ({finalizeWarnModal.notFound.length})</p>
                   <div className="flex flex-wrap gap-1.5">
                     {finalizeWarnModal.notFound.map((name, i) => (
-                      <span key={i} className="bg-red-900/20 text-[#C87070] border border-red-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
+                      <span key={i} className="bg-red-900/20 text-danger-light border border-red-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
                     ))}
                   </div>
                 </div>
@@ -1698,10 +1698,10 @@ const ScannerTabView = () => {
               {finalizeWarnModal.notFound.length > 0 && finalizeWarnModal.anomalies.length > 0 && <Divider className="my-4" />}
               {finalizeWarnModal.anomalies.length > 0 && (
                 <div className="py-1">
-                  <p className="text-[10px] text-[#D4915E] uppercase tracking-wider font-medium mb-1.5">Score Anomalies ({finalizeWarnModal.anomalies.length})</p>
+                  <p className="text-[10px] text-warn uppercase tracking-wider font-medium mb-1.5">Score Anomalies ({finalizeWarnModal.anomalies.length})</p>
                   <div className="flex flex-wrap gap-1.5">
                     {finalizeWarnModal.anomalies.map((name, i) => (
-                      <span key={i} className="bg-orange-900/20 text-[#D4915E] border border-orange-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
+                      <span key={i} className="bg-orange-900/20 text-warn border border-orange-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
                     ))}
                   </div>
                 </div>
@@ -1709,10 +1709,10 @@ const ScannerTabView = () => {
               {(finalizeWarnModal.notFound.length > 0 || finalizeWarnModal.anomalies.length > 0) && finalizeWarnModal.missing.length > 0 && <Divider className="my-4" />}
               {finalizeWarnModal.missing.length > 0 && (
                 <div className="py-1">
-                  <p className="text-[10px] text-[#C8A855] uppercase tracking-wider font-medium mb-1.5">Missing Scores ({finalizeWarnModal.missing.length})</p>
+                  <p className="text-[10px] text-warn-yellow uppercase tracking-wider font-medium mb-1.5">Missing Scores ({finalizeWarnModal.missing.length})</p>
                   <div className="flex flex-wrap gap-1.5">
                     {finalizeWarnModal.missing.map((name, i) => (
-                      <span key={i} className="bg-yellow-900/20 text-[#C8A855] border border-yellow-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
+                      <span key={i} className="bg-yellow-900/20 text-warn-yellow border border-yellow-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
                     ))}
                   </div>
                 </div>
@@ -1896,17 +1896,17 @@ const CoveragePanel = ({ liveCharacters, liveScores, selectedWeek, lastScan, onV
           </div>
           <div className="flex items-center justify-between">
             <span className="text-xs text-tertiary/60">Submitted</span>
-            <span className={cn("text-sm font-medium tabular-nums", scoredInWeek.size >= eligibleChars.length ? "text-[#669A68]" : "text-white")}>{scoredInWeek.size}</span>
+            <span className={cn("text-sm font-medium tabular-nums", scoredInWeek.size >= eligibleChars.length ? "text-success" : "text-white")}>{scoredInWeek.size}</span>
           </div>
           {missingCount > 0 && (
             <div className="flex items-center justify-between">
               <span className="text-xs text-tertiary/60">Missing</span>
-              <span className="text-sm font-medium text-[#C87070] tabular-nums">{missingCount}</span>
+              <span className="text-sm font-medium text-danger-light tabular-nums">{missingCount}</span>
             </div>
           )}
           <div className="h-2.5 rounded-full bg-tertiary/10 overflow-hidden">
             <div
-              className="h-full rounded-full bg-[#669A68]/70 transition-all duration-500"
+              className="h-full rounded-full bg-success/70 transition-all duration-500"
               style={{ width: eligibleChars.length > 0 ? `${Math.min(100, (scoredInWeek.size / eligibleChars.length) * 100)}%` : "0%" }}
             />
           </div>
@@ -1923,12 +1923,12 @@ const CoveragePanel = ({ liveCharacters, liveScores, selectedWeek, lastScan, onV
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs text-tertiary/60">Matched</span>
-              <span className="text-xs text-[#669A68] tabular-nums">{lastScan.result.totalSuccess}</span>
+              <span className="text-xs text-success tabular-nums">{lastScan.result.totalSuccess}</span>
             </div>
             {lastScan.result.totalFailure > 0 && (
               <div className="flex items-center justify-between">
                 <span className="text-xs text-tertiary/60">Not Found</span>
-                <span className="text-xs text-[#C87070] tabular-nums">{lastScan.result.totalFailure}</span>
+                <span className="text-xs text-danger-light tabular-nums">{lastScan.result.totalFailure}</span>
               </div>
             )}
             {lastScan.duration !== null && (

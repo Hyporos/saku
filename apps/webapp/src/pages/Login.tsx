@@ -58,7 +58,7 @@ const Login = () => {
         {/* Redirect to the Express OAuth2 login handler */}
         <a
           href={`${apiBase}/auth/login`}
-          className="flex items-center justify-center gap-3 bg-[#5865F2] hover:bg-[#4752C4] transition-colors rounded-lg w-full py-3 text-white font-medium"
+          className="flex items-center justify-center gap-3 bg-discord hover:bg-discord-hover transition-colors rounded-lg w-full py-3 text-white font-medium"
         >
           <FaDiscord size={20} />
           Login with Discord

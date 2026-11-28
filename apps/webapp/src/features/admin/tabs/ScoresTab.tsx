@@ -167,7 +167,7 @@ export const ScoresTab = () => {
                                 s.character === scoreTabInlineEdit!.origCharacter &&
                                 s.date === scoreTabInlineEdit!.dateValue
                             ) && (
-                              <p className="text-[#A46666] text-xs">Warning — score exists for selected date</p>
+                              <p className="text-danger text-xs">Warning — score exists for selected date</p>
                             )}
                         </div>
                       ) : (
@@ -189,7 +189,7 @@ export const ScoresTab = () => {
                           autoFocus
                         />
                       ) : (
-                        <span className={cn(score.score === 0 && "text-[#A46666]")}>
+                        <span className={cn(score.score === 0 && "text-danger")}>
                           {score.score.toLocaleString()}
                         </span>
                       )}
@@ -204,12 +204,12 @@ export const ScoresTab = () => {
                               disabled={!canConfirm}
                               title="Confirm"
                               className={cn(
-                                canConfirm ? "text-[#669A68] hover:text-white" : "text-[#669A68]/35 cursor-default"
+                                canConfirm ? "text-success hover:text-white" : "text-success/35 cursor-default"
                               )}
                             >
                               <FaCheck size={14} style={{ marginBottom: "2px" }} />
                             </Button>
-                            <Button variant="inline" onClick={() => setScoreTabInlineEdit(null)} title="Cancel" className="text-[#A46666] hover:text-white">
+                            <Button variant="inline" onClick={() => setScoreTabInlineEdit(null)} title="Cancel" className="text-danger hover:text-white">
                               <FaTimes size={16} style={{ marginBottom: "2px" }} />
                             </Button>
                           </>
@@ -236,7 +236,7 @@ export const ScoresTab = () => {
                               variant="inline"
                               onClick={(e) => { e.stopPropagation(); deleteScore(score.character, score.date, score._id); }}
                               title="Delete"
-                              className="text-[#A46666]/40 hover:text-[#A46666]"
+                              className="text-danger/40 hover:text-danger"
                             >
                               <FaTrash size={14} style={{ marginBottom: "2px" }} />
                             </Button>

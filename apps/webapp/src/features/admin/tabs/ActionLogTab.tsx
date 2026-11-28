@@ -547,7 +547,7 @@ export const ActionLogTab = () => {
                 <button
                   onClick={closeDetails}
                   aria-label="Close"
-                  className="hit-area relative shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-tertiary/40 hover:text-[#C87070] hover:bg-[#C87070]/10 transition-all duration-200"
+                  className="hit-area relative shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-tertiary/40 hover:text-danger-light hover:bg-danger-light/10 transition-all duration-200"
                 >
                   <FaTimes size={11} />
                 </button>
@@ -588,15 +588,15 @@ export const ActionLogTab = () => {
                             <td className="px-4 py-2.5 text-sm text-center tabular-nums text-white">{row.score}</td>
                             <td className="px-4 py-2.5 text-xs text-center">
                               {row.status === "ok" ? (
-                                <FaCheck size={11} className="inline text-[#669A68]" />
+                                <FaCheck size={11} className="inline text-success" />
                               ) : row.status === "Anomaly" ? (
-                                <span className="text-[#D4915E]">Anomaly</span>
+                                <span className="text-warn">Anomaly</span>
                               ) : row.status === "Sandbag" ? (
-                                <span className="text-[#C8A855]">Sandbag</span>
+                                <span className="text-warn-yellow">Sandbag</span>
                               ) : row.status === "Zero" ? (
                                 <span className="text-tertiary/50">Zero</span>
                               ) : row.status === "Not Found" ? (
-                                <span className="text-[#C87070]">Not Found</span>
+                                <span className="text-danger-light">Not Found</span>
                               ) : (
                                 <span className="text-tertiary/50">{row.status}</span>
                               )}
@@ -619,13 +619,13 @@ export const ActionLogTab = () => {
                       row.oldValue === null ? (
                         <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-[1fr_2fr] gap-3 items-start">
                           <p className="text-sm text-white">{row.label}</p>
-                          <p className="text-sm text-[#669A68] break-words">{row.newValue}</p>
+                          <p className="text-sm text-success break-words">{row.newValue}</p>
                         </div>
                       ) : (
                         <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-[1fr_1fr_1fr] gap-3 items-start">
                           <p className="text-sm text-tertiary">{row.label}</p>
-                          <p className="text-sm text-[#C87070] break-words">{row.oldValue}</p>
-                          <p className="text-sm text-[#669A68] break-words">{row.newValue}</p>
+                          <p className="text-sm text-danger-light break-words">{row.oldValue}</p>
+                          <p className="text-sm text-success break-words">{row.newValue}</p>
                         </div>
                       )
                     ))}

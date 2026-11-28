@@ -137,7 +137,7 @@ const Header = () => {
                     <a
                       href={LOGOUT_URL}
                       onClick={clearSessionCache}
-                      className="flex w-full items-center gap-2 text-left text-sm text-[#C87070] hover:text-red-400 hover:bg-[#A46666]/10 rounded-lg px-4 py-2.5 transition-colors mt-1"
+                      className="flex w-full items-center gap-2 text-left text-sm text-danger-light hover:text-red-400 hover:bg-danger/10 rounded-lg px-4 py-2.5 transition-colors mt-1"
                     >
                       <FaSignOutAlt size={12} style={{ marginBottom: "1px" }} />
                       Log out
@@ -199,7 +199,7 @@ const Header = () => {
               <a
                 href={LOGOUT_URL}
                 onClick={clearSessionCache}
-                className="w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm bg-[#A46666]/10 border border-[#A46666]/30 text-[#C87070] hover:text-red-400 hover:border-[#A46666]/50 transition-colors"
+                className="w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm bg-danger/10 border border-danger/30 text-danger-light hover:text-red-400 hover:border-danger/50 transition-colors"
               >
                 <FaSignOutAlt size={13} />
                 Log out

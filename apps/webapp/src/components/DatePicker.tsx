@@ -330,7 +330,7 @@ const DatePicker = (props: DatePickerProps) => {
               }
               mainButtonRef.current?.focus();
             }}
-            className="hit-area relative self-stretch inline-flex items-center justify-center pl-2.5 pr-3 text-[#A46666] hover:text-white transition-colors focus:outline-none"
+            className="hit-area relative self-stretch inline-flex items-center justify-center pl-2.5 pr-3 text-danger hover:text-white transition-colors focus:outline-none"
             aria-label="Clear date"
           >
             <FaTimes size={12} className="text-current transition-colors" />

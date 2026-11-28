@@ -19,9 +19,9 @@ const STYLES: Record<NotificationType, { icon: string; bar: string; ring: string
     ring: "bg-accent/10",
   },
   error: {
-    icon: "text-[#C87070]",
-    bar:  "bg-[#A46666]",
-    ring: "bg-[#A46666]/10",
+    icon: "text-danger-light",
+    bar:  "bg-danger",
+    ring: "bg-danger/10",
   },
   info: {
     icon: "text-tertiary/70",

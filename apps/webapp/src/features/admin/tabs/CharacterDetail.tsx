@@ -242,7 +242,7 @@ export const CharacterDetail = () => {
                   <Button
                     variant="danger"
                     onClick={(e) => { e.stopPropagation(); closeActions(); setUnlinkModal({ isOpen: true, char: charDetail }); }}
-                    className="w-full justify-start h-auto px-4 py-2 text-sm gap-2.5 bg-transparent hover:bg-[#A46666]/10 border-transparent"
+                    className="w-full justify-start h-auto px-4 py-2 text-sm gap-2.5 bg-transparent hover:bg-danger/10 border-transparent"
                   >
                     <FaUnlink size={11} className="flex-shrink-0" /> Unlink
                   </Button>
@@ -302,7 +302,7 @@ export const CharacterDetail = () => {
           />
           {memberSinceDirty && (
             <div className="flex items-center gap-3">
-              <Button variant="inline" onClick={saveMemberSince} title="Confirm" className="text-[#669A68] hover:text-white">
+              <Button variant="inline" onClick={saveMemberSince} title="Confirm" className="text-success hover:text-white">
                 <FaCheck size={13} />
               </Button>
               <Button
@@ -312,7 +312,7 @@ export const CharacterDetail = () => {
                   setMemberSinceDirty(false);
                 }}
                 title="Cancel"
-                className="text-[#A46666] hover:text-white"
+                className="text-danger hover:text-white"
               >
                 <FaTimes size={16} />
               </Button>
@@ -333,7 +333,7 @@ export const CharacterDetail = () => {
           />
           {graphColorDirty && (
             <div className="flex items-center gap-3">
-              <Button variant="inline" onClick={saveGraphColor} title="Confirm" className="text-[#669A68] hover:text-white">
+              <Button variant="inline" onClick={saveGraphColor} title="Confirm" className="text-success hover:text-white">
                 <FaCheck size={13} />
               </Button>
               <Button
@@ -343,7 +343,7 @@ export const CharacterDetail = () => {
                   setGraphColorDirty(false);
                 }}
                 title="Cancel"
-                className="text-[#A46666] hover:text-white"
+                className="text-danger hover:text-white"
               >
                 <FaTimes size={16} />
               </Button>
@@ -504,7 +504,7 @@ export const CharacterDetail = () => {
                                   s.character === charDetail.name &&
                                   s.date === scoreInlineEdit!.dateValue
                               ) && (
-                                <p className="text-[#A46666] text-xs">Warning — score exists for selected date</p>
+                                <p className="text-danger text-xs">Warning — score exists for selected date</p>
                               )}
                           </div>
                         ) : (
@@ -526,7 +526,7 @@ export const CharacterDetail = () => {
                             autoFocus
                           />
                         ) : (
-                          <span className={cn(entry.score === 0 && "text-[#A46666]")}>
+                          <span className={cn(entry.score === 0 && "text-danger")}>
                             {entry.score.toLocaleString()}
                           </span>
                         )}
@@ -542,7 +542,7 @@ export const CharacterDetail = () => {
                                 disabled={!canConfirm}
                                 title="Confirm"
                                 className={cn(
-                                  canConfirm ? "text-[#669A68] hover:text-white" : "text-[#669A68]/35 cursor-default"
+                                  canConfirm ? "text-success hover:text-white" : "text-success/35 cursor-default"
                                 )}
                               >
                                 <FaCheck size={14} style={{ marginBottom: "2px" }} />
@@ -551,7 +551,7 @@ export const CharacterDetail = () => {
                                 variant="inline"
                                 onClick={() => setScoreInlineEdit(null)}
                                 title="Cancel"
-                                className="text-[#A46666] hover:text-white"
+                                className="text-danger hover:text-white"
                               >
                                 <FaTimes size={16} style={{ marginBottom: "2px" }} />
                               </Button>
@@ -573,7 +573,7 @@ export const CharacterDetail = () => {
                                 variant="inline"
                                 onClick={(e) => { e.stopPropagation(); deleteScore(charDetail.name, entry.date, entry._id); }}
                                 title="Delete"
-                                className="text-[#A46666]/40 hover:text-[#A46666]"
+                                className="text-danger/40 hover:text-danger"
                               >
                                 <FaTrash size={14} style={{ marginBottom: "2px" }} />
                               </Button>

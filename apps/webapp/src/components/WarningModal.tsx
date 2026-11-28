@@ -15,13 +15,13 @@ const colorVariantStyles: Record<
   DialogColorVariant,
   { iconBg: string; btnVariant: "danger" | "primary" | "owner" }
 > = {
-  red:     { iconBg: "bg-[#A46666]/10", btnVariant: "danger"  },
+  red:     { iconBg: "bg-danger/10", btnVariant: "danger"  },
   primary: { iconBg: "bg-accent/10",    btnVariant: "primary" },
   owner:   { iconBg: "bg-lavender/10",  btnVariant: "owner"   },
 };
 
 const defaultIconColor: Record<DialogColorVariant, string> = {
-  red:     "text-[#A46666]",
+  red:     "text-danger",
   primary: "text-accent",
   owner:   "text-lavender",
 };
