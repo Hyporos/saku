@@ -27,6 +27,8 @@ const CASES = [
   { name: "already wished this year", now: "2026-08-15", month: 8, wished: true, expect: /already been wished this year/ },
   { name: "a future month waits for the 1st", now: "2026-08-15", month: 12, wished: false, expect: /on the 1st of \*\*December\*\*/ },
   { name: "a month already gone waits for the 1st", now: "2026-08-15", month: 3, wished: false, expect: /on the 1st of \*\*March\*\*/ },
+  { name: "already wished, moved to a later month, waits a year", now: "2026-08-15", month: 12, wished: true, expect: /already been wished this year.*\*\*December\*\* next year/ },
+  { name: "already wished, moved to an earlier month, next one", now: "2026-08-15", month: 3, wished: true, expect: /on the 1st of \*\*March\*\*, along/ },
 ];
 
 let failed = 0;

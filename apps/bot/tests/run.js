@@ -12,6 +12,7 @@ const TESTS = [
   "anniversary.js",
   "api.js",
   "apiGate.js",
+  "birthdayOnce.js",
   "birthdayTiming.js",
   "canvas.js",
   "characterMeta.js",

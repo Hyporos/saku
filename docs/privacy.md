@@ -39,7 +39,7 @@ The webapp keeps a login session for bees: Discord id, username, avatar link and
 
 ## What members can do today
 
-Clear their birthday with `/birthday clear`. There is no command to see or delete their stored data, and no privacy notice anywhere.
+Clear their birthday with `/birthday clear`. That removes the month; the year it was last announced stays, so clearing and saving it again never brings a second announcement in the same year. There is no command to see or delete their stored data, and no privacy notice anywhere.
 
 ## Discord's privileged intents
 
