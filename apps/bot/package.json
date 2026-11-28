@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --disable-warning=DEP0040 src/index.js",
     "deploy-commands": "node --disable-warning=DEP0040 src/deploy-commands.js",
+    "test": "node tests/run.js",
     "test-chat": "node --disable-warning=DEP0040 tests/chatRegression.js",
     "test-graph": "node --disable-warning=DEP0040 tests/graphWeeks.js",
     "test-starboard": "node --disable-warning=DEP0040 tests/starboard.js",
@@ -16,7 +17,12 @@
     "test-api": "node --disable-warning=DEP0040 tests/api.js",
     "test-chat-modules": "node --disable-warning=DEP0040 tests/chatModules.js",
     "test-scan-match": "node --disable-warning=DEP0040 tests/scanMatch.js",
-    "test-symbols": "node --disable-warning=DEP0040 tests/undefinedSymbols.js"
+    "test-symbols": "node --disable-warning=DEP0040 tests/undefinedSymbols.js",
+    "test-emote-repair": "node --disable-warning=DEP0040 tests/emoteRepair.js",
+    "test-guard": "node --disable-warning=DEP0040 tests/guardUnit.js",
+    "test-event": "node --disable-warning=DEP0040 tests/event.js",
+    "test-starboard-race": "node --disable-warning=DEP0040 tests/starboardRace.js",
+    "test-birthdays": "node --disable-warning=DEP0040 tests/birthdays.js"
   },
   "keywords": [],
   "author": "",

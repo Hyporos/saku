@@ -1,5 +1,6 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
+const { testDbUri } = require("./testDb.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
@@ -13,7 +14,7 @@ const birthdayCmd = require("../src/commands/utility/birthday.js");
 // /birthday and the monthly announcement, driven through the real command and the real announcer
 // against throwaway user documents. Discord is stubbed; nothing is posted.
 //
-// Run: node tests/birthdays.js
+// Run: node tests/birthdays.js, with MONGO_URI naming a database that ends in "-test"
 
 let pass = 0, fail = 0;
 const check = (ok, label) => {
@@ -46,7 +47,7 @@ const interaction = (sub, month, userId) => {
 };
 
 (async () => {
-  await mongoose.connect(process.env.MONGO_URI);
+  await mongoose.connect(testDbUri());
   const users = mongoose.connection.db.collection("user");
   const now = dayjs().tz("America/Los_Angeles");
   const month = now.month() + 1;
