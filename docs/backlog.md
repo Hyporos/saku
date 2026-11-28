@@ -30,7 +30,7 @@ None is exploitable or loses data; each is a choice or a small job.
 
 ## Major upgrades (decision 30)
 
-One at a time, each with its own pass and the bot run against Discord afterwards. Order: React Router 7 now (clears the last two security advisories), Mongoose 8 next (also lets `.npmrc` drop its `DEP0040` warning setting), then the rest:
+One at a time, each with its own pass and the bot run against Discord afterwards. Order: React Router 7 is done (it cleared the last two security advisories in what ships), Mongoose 8 next (also lets `.npmrc` drop its `DEP0040` warning setting), then the rest:
 
 - Express 5
 - React 19

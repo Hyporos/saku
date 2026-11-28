@@ -14,7 +14,7 @@ Every Saku doc, what it covers, and when to read and update it. Start with [AGEN
 | [reminders.md](reminders.md) | Steps only Brian or his PC can do, and the cloud-files line | At session start | Something waits on him, or is done |
 | [mistakes.md](mistakes.md) | One-line rules past mistakes taught | At session start | A mistake teaches a rule |
 | [mistakes-log.md](mistakes-log.md) | What happened behind each rule | When a rule's reason isn't clear | A mistake costs real debugging time |
-| [decisions.md](decisions.md) | Numbered decisions and the Open decisions | Before questioning a choice or starting an open item | A decision is made, a pick comes back, an open item is answered |
+| [decisions.md](decisions.md) | The index of numbered decisions (the entries are in `docs/decisions/`, in parts by number) and the Open decisions | Before questioning a choice or starting an open item | A decision is made, a pick comes back, an open item is answered |
 | [artifacts.md](artifacts.md) | The Saku hub and the Master Index rows | Making a page for Brian | The filing protocol changes |
 | [backlog.md](backlog.md) | Half-built features and the major upgrades | Planning work | Something is finished or found half built |
 
