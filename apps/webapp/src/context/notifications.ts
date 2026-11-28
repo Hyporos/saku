@@ -8,7 +8,7 @@ export interface NotificationItem {
   id: string;
   type: NotificationType;
   message: string;
-  /** Auto-dismiss duration in ms. Default 4000. Pass 0 to persist until manually closed. */
+  /** Auto-dismiss duration in ms. Default 4000, at least 8000 for errors. Pass 0 to persist until manually closed. */
   duration?: number;
   /** If true the bar animation is playing; false when animating out */
   exiting?: boolean;

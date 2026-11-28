@@ -9,7 +9,12 @@ interface SpinnerProps {
 }
 
 export const Spinner = ({ size = 20, className, center }: SpinnerProps) => {
-  const spinner = <FaSpinner size={size} className={cn("animate-spin text-tertiary/30", className)} />;
+  const spinner = (
+    <span role="status" className="inline-flex">
+      <FaSpinner size={size} aria-hidden className={cn("animate-spin text-tertiary/30", className)} />
+      <span className="sr-only">Loading</span>
+    </span>
+  );
   if (!center) return spinner;
   return <div className="flex-1 flex items-center justify-center">{spinner}</div>;
 };

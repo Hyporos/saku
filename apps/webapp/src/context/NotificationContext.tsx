@@ -8,6 +8,9 @@ import {
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
+// An error has to stay long enough to be read twice; 0 still means "until dismissed"
+const ERROR_MIN_MS = 8000;
+
 export const NotificationProvider = ({ children }: { children: ReactNode }) => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -34,7 +37,8 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
   }, [schedule]);
 
   const notify = useCallback(
-    (type: NotificationType, message: string, duration = 4000) => {
+    (type: NotificationType, message: string, requested = 4000) => {
+      const duration = type === "error" && requested > 0 ? Math.max(requested, ERROR_MIN_MS) : requested;
       const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       setNotifications((prev) => {
         // Keep at most 5 visible; drop oldest if needed

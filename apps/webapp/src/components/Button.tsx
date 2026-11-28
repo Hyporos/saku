@@ -62,6 +62,7 @@ export const Button = ({
   <button
     disabled={disabled || loading}
     aria-pressed={pressed}
+    aria-busy={loading || undefined}
     className={cn(
       "relative inline-flex items-center justify-center gap-2 rounded-lg border transition-colors",
       "focus:outline-none focus-visible:ring-offset-0",

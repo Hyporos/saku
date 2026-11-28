@@ -76,7 +76,7 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
         variant="tertiary"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="absolute top-3 right-3 h-auto w-auto p-0 border-0 text-tertiary/40 hover:text-tertiary/80"
+        className="hit-area absolute top-3 right-3 h-auto w-auto p-0 border-0 text-tertiary/40 hover:text-tertiary/80"
       >
         <FaTimes size={10} />
       </Button>
@@ -157,7 +157,17 @@ const Notifications = () => {
     previousTops.current = nextTops;
   }, [notifications]);
 
+  const live = notifications.filter((n) => !n.exiting);
+
   return (
+    <>
+    {/* Screen readers hear each toast from regions that exist before it arrives; errors interrupt */}
+    <div className="sr-only" aria-live="polite">
+      {live.filter((n) => n.type !== "error").map((n) => <p key={n.id}>{n.message}</p>)}
+    </div>
+    <div className="sr-only" aria-live="assertive">
+      {live.filter((n) => n.type === "error").map((n) => <p key={n.id}>{n.message}</p>)}
+    </div>
     <div className="fixed bottom-5 right-5 z-[200] flex flex-col gap-3 pointer-events-none">
       {notifications.map((item) => (
         <div
@@ -172,6 +182,7 @@ const Notifications = () => {
         </div>
       ))}
     </div>
+    </>
   );
 };
 
