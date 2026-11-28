@@ -1,8 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
-const { nameMatch, getResetDates, RANKINGS_URL, RANKINGS_PAGE } = require("../../domain/culvert/utils.js");
+const { nameMatch, getResetDates, lookupRankings, RANKINGS_PAGE } = require("../../domain/culvert/utils.js");
 const dayjs = require("dayjs");
-const axios = require("axios");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -140,8 +139,7 @@ module.exports = {
     // never answered at all.
     let ranked = null;
     try {
-      const { data } = await axios.get(RANKINGS_URL(character.name), { timeout: 10000 });
-      ranked = data?.ranks?.[0] ?? null;
+      ranked = (await lookupRankings(character.name))[0] ?? null;
     } catch (error) {
       console.error("Error - /profile could not reach the rankings:", error?.message ?? error);
     }

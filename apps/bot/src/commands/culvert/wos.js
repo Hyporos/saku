@@ -162,6 +162,7 @@ module.exports = {
       componentType: ComponentType.Button,
       filter: (i) => i.user.id === interaction.user.id, // Only allow the initiator of the command to use the buttons
       idle: 120000, // After 2 minutes, turn off the buttons
+      time: 14 * 60 * 1000, // the token, and with it the end handler, dies at 15 minutes
     });
 
     // Handle button presses via the collector
