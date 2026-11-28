@@ -15,7 +15,7 @@ import { useAdminContext } from "../context";
 
 export const UsersTab = () => {
   const {
-    usersLoading, filteredUsers, pagedUsers, userPageCount,
+    usersLoading, usersError, refreshUsers, filteredUsers, pagedUsers, userPageCount,
     userSearch, setUserSearch, userPage, setUserPage,
     userSort, setUserSort, selUsers, setSelUsers,
     userData, openUserDetail, batchDeleteUsers, deleteUser,
@@ -34,6 +34,8 @@ export const UsersTab = () => {
         />
       }
       loading={usersLoading}
+      error={usersError}
+      onRetry={() => refreshUsers()}
       isEmpty={pagedUsers.length === 0}
       empty={<EmptyState icon={<FaUsers size={24} />} message="No users found" />}
       batchBar={

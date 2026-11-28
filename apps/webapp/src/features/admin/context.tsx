@@ -82,8 +82,11 @@ interface AdminContextValue {
   // Raw data from API
   userData: UserDoc[];
   usersLoading: boolean;
+  /** The last fetch of users (and so characters and scores) failed */
+  usersError: boolean;
   exceptionsData: ExceptionDoc[];
   exceptionsLoading: boolean;
+  exceptionsError: boolean;
 
   // Derived flat views
   liveUsers: LiveUser[];
@@ -279,12 +282,14 @@ interface AdminContextValue {
 
   // Action log
   actionLog: ActionLogEntry[];
+  actionLogError: boolean;
   clearActionLog: () => void;
 
   // Scheduled tasks
   scheduledTasks: ScheduledTask[];
   scheduledTasksDstOffset: 0 | 1;
   scheduledTasksLoading: boolean;
+  scheduledTasksError: boolean;
   scheduledTasksToggling: boolean;
   refreshScheduledTasks: () => Promise<void>;
   toggleScheduledTasksDst: () => Promise<void>;
@@ -377,8 +382,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   // ⎯⎯ Domain hooks ⎯⎯ //
   const {
-    userData, usersLoading,
-    exceptionsData, exceptionsLoading,
+    userData, usersLoading, usersError,
+    exceptionsData, exceptionsLoading, exceptionsError,
     refreshUsers, refreshExceptions,
     liveUsers, liveCharacters, liveScores,
   } = useDataFetching();
@@ -420,12 +425,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     openBatchUnlinkModal, closeBatchUnlinkModal,
   } = useModals();
 
-  const { actionLog, clearActionLog, refreshActionLog } = useActionLog();
+  const { actionLog, actionLogError, clearActionLog, refreshActionLog } = useActionLog();
   const { notify } = useNotifications();
 
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
   const [scheduledTasksDstOffset, setScheduledTasksDstOffset] = useState<0 | 1>(0);
   const [scheduledTasksLoading, setScheduledTasksLoading] = useState(true);
+  const [scheduledTasksError, setScheduledTasksError] = useState(false);
   const [scheduledTasksToggling, setScheduledTasksToggling] = useState(false);
 
   const refreshScheduledTasks = useCallback(async () => {
@@ -437,12 +443,14 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       );
       setScheduledTasksDstOffset(data.dstOffset);
       setScheduledTasks(data.tasks);
-    } catch {
-      // silently fail on preload — tab will show empty state
+      setScheduledTasksError(false);
+    } catch (e) {
+      setScheduledTasksError(true);
+      if (!isSessionExpired(e)) notify("error", "Couldn't load scheduled tasks");
     } finally {
       setScheduledTasksLoading(false);
     }
-  }, []);
+  }, [notify]);
 
   // Extracts a user-friendly error message from an Axios error response
   const notifyError = useCallback((e: unknown, fallback = "Something went wrong") => {
@@ -1253,7 +1261,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   const value: AdminContextValue = {
     activeSection, navigateToSection, backTrail, backTargetLabel, goBackFromTrail,
-    userData, usersLoading, exceptionsData, exceptionsLoading,
+    userData, usersLoading, usersError, exceptionsData, exceptionsLoading, exceptionsError,
     liveUsers, liveCharacters, liveScores,
     userSearch, setUserSearch, userPage, setUserPage, userSort, setUserSort,
     filteredUsers, pagedUsers, userPageCount, selUsers, setSelUsers,
@@ -1292,8 +1300,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     batchDeleteUsers, batchDeleteChars, batchDeleteScores, batchDeleteExcs,
     toggleSel, toggleAll, toggleSort,
     navItems, monitoringItems, toolItems, activeToolSection, navigateToToolSection,
-    actionLog, clearActionLog,
-    scheduledTasks, scheduledTasksDstOffset, scheduledTasksLoading, scheduledTasksToggling,
+    actionLog, actionLogError, clearActionLog,
+    scheduledTasks, scheduledTasksDstOffset, scheduledTasksLoading, scheduledTasksError, scheduledTasksToggling,
     refreshScheduledTasks, toggleScheduledTasksDst,
   };
 

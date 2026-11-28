@@ -16,7 +16,7 @@ import { Button } from "../../../components/Button";
 
 export const ExceptionsTab = () => {
   const {
-    exceptionsLoading, filteredExceptions, pagedExcs, excPageCount,
+    exceptionsLoading, exceptionsError, refreshExceptions, filteredExceptions, pagedExcs, excPageCount,
     excSearch, setExcSearch, excPage, setExcPage,
     excSort, setExcSort, selExcs, setSelExcs,
     excInlineEdit, setExcInlineEdit,
@@ -44,6 +44,8 @@ export const ExceptionsTab = () => {
         />
       }
       loading={exceptionsLoading}
+      error={exceptionsError}
+      onRetry={() => refreshExceptions()}
       isEmpty={pagedExcs.length === 0}
       empty={
         <EmptyState

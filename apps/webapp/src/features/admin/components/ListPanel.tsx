@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { cn } from "../../../lib/utils";
+import { FaExclamationTriangle } from "react-icons/fa";
 import Spinner from "../../../components/Spinner";
+import { Button } from "../../../components/Button";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -15,6 +17,9 @@ interface ListPanelProps {
   /** Full custom filter bar, replacing the standard wrapper. Use for nonstandard layouts. */
   filterBar?: ReactNode;
   loading?: boolean;
+  /** The fetch behind this list failed: shows a Retry state instead of the rows or the empty state. */
+  error?: boolean;
+  onRetry?: () => void;
   isEmpty?: boolean;
   /** Shown in place of the table when isEmpty — typically an <EmptyState>. */
   empty?: ReactNode;
@@ -36,6 +41,8 @@ export const ListPanel = ({
   filter,
   filterBar,
   loading,
+  error,
+  onRetry,
   isEmpty,
   empty,
   batchBar,
@@ -55,6 +62,12 @@ export const ListPanel = ({
 
     {loading ? (
       <Spinner center />
+    ) : error ? (
+      <div role="alert" className="flex-1 flex flex-col items-center justify-center gap-3 py-12 text-tertiary/50">
+        <FaExclamationTriangle size={24} />
+        <p className="text-sm">Couldn't load this list.</p>
+        {onRetry && <Button size="sm" onClick={onRetry}>Retry</Button>}
+      </div>
     ) : (
       <>
         {batchBar}

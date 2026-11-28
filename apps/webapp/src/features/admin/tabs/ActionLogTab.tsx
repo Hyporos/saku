@@ -145,7 +145,7 @@ const parseScanEntries = (details?: string): { name: string; score: string; stat
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export const ActionLogTab = () => {
-  const { actionLog, clearActionLog, confirm, closeModal, liveUsers } = useAdminContext();
+  const { actionLog, actionLogError, refreshActionLog, clearActionLog, confirm, closeModal, liveUsers } = useAdminContext();
   const { notify } = useNotifications();
   const { user } = useAuth();
   const isOwner = !!user?.isOwner;
@@ -346,6 +346,8 @@ export const ActionLogTab = () => {
           }
         />
       }
+      error={actionLogError}
+      onRetry={refreshActionLog}
       isEmpty={paged.length === 0}
       empty={
         <EmptyState

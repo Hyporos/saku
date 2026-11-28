@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import axios from "axios";
 import { BOT_API } from "../constants";
+import { useNotifications } from "../../../context/notifications";
+import { isSessionExpired } from "../../../context/auth";
 import type { UserDoc, ExceptionDoc, CharDetail, LiveUser, LiveScore } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -38,6 +40,9 @@ export function useDataFetching() {
   const [usersLoading, setUsersLoading] = useState(false);
   const [exceptionsData, setExceptionsData] = useState<ExceptionDoc[]>(() => readCache<ExceptionDoc[]>(exceptionsCacheKey) ?? []);
   const [exceptionsLoading, setExceptionsLoading] = useState(false);
+  const [usersError, setUsersError] = useState(false);
+  const [exceptionsError, setExceptionsError] = useState(false);
+  const { notify } = useNotifications();
 
   // The cache only paints the first frame: each mount still fetches once, so a reload shows
   // what changed since. The refs let a section switch (force=false) skip a list already
@@ -60,17 +65,22 @@ export function useDataFetching() {
       .then((res) => {
         const next = Array.isArray(res.data) ? res.data : [];
         setUserData(next);
+        setUsersError(false);
         usersLoadedRef.current = true;
         writeCache(usersCacheKey, next);
       })
-      .catch(console.error)
+      .catch((e) => {
+        console.error(e);
+        setUsersError(true);
+        if (!isSessionExpired(e)) notify("error", "Couldn't load users and scores");
+      })
       .finally(() => {
         usersInFlightRef.current = null;
         setUsersLoading(false);
       }) as Promise<void>;
     usersInFlightRef.current = request;
     return request;
-  }, []);
+  }, [notify]);
 
   const refreshExceptions = useCallback((force = true): Promise<void> => {
     if (!force && exceptionsLoadedRef.current) return Promise.resolve();
@@ -82,17 +92,22 @@ export function useDataFetching() {
       .then((res) => {
         const next = Array.isArray(res.data) ? res.data : [];
         setExceptionsData(next);
+        setExceptionsError(false);
         exceptionsLoadedRef.current = true;
         writeCache(exceptionsCacheKey, next);
       })
-      .catch(console.error)
+      .catch((e) => {
+        console.error(e);
+        setExceptionsError(true);
+        if (!isSessionExpired(e)) notify("error", "Couldn't load exceptions");
+      })
       .finally(() => {
         exceptionsInFlightRef.current = null;
         setExceptionsLoading(false);
       }) as Promise<void>;
     exceptionsInFlightRef.current = request;
     return request;
-  }, []);
+  }, [notify]);
 
   // ⎯⎯ Derived flat views ⎯⎯ //
 
@@ -131,8 +146,8 @@ export function useDataFetching() {
     .sort((a, b) => b.date.localeCompare(a.date));
 
   return {
-    userData, setUserData, usersLoading,
-    exceptionsData, exceptionsLoading,
+    userData, setUserData, usersLoading, usersError,
+    exceptionsData, exceptionsLoading, exceptionsError,
     refreshUsers, refreshExceptions,
     liveUsers, liveCharacters, liveScores,
   };

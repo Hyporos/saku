@@ -61,6 +61,8 @@ export const ScheduledTasksTab = () => {
     scheduledTasks: tasks,
     scheduledTasksDstOffset: dstOffset,
     scheduledTasksLoading: loading,
+    scheduledTasksError,
+    refreshScheduledTasks,
     scheduledTasksToggling: toggling,
     toggleScheduledTasksDst,
   } = useAdminContext();
@@ -145,6 +147,8 @@ export const ScheduledTasksTab = () => {
         />
       }
       loading={loading && tasks.length === 0}
+      error={scheduledTasksError}
+      onRetry={refreshScheduledTasks}
       isEmpty={filteredTasks.length === 0}
       empty={
         <EmptyState

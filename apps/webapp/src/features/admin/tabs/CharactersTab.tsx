@@ -20,7 +20,7 @@ import { Button } from "../../../components/Button";
 
 export const CharactersTab = () => {
   const {
-    usersLoading, filteredChars, pagedChars, charPageCount,
+    usersLoading, usersError, refreshUsers, filteredChars, pagedChars, charPageCount,
     charSearch, setCharSearch, charPage, setCharPage,
     charSort, setCharSort, selChars, setSelChars,
     batchDeleteChars, setUnlinkModal, openCharDetail,
@@ -59,6 +59,8 @@ export const CharactersTab = () => {
           />
         }
         loading={usersLoading}
+        error={usersError}
+        onRetry={() => refreshUsers()}
         isEmpty={pagedChars.length === 0}
         empty={
           <EmptyState

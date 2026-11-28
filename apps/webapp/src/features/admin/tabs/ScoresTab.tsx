@@ -18,7 +18,7 @@ import { Button } from "../../../components/Button";
 
 export const ScoresTab = () => {
   const {
-    usersLoading, filteredScores, pagedScores, scorePageCount,
+    usersLoading, usersError, refreshUsers, filteredScores, pagedScores, scorePageCount,
     scoreSearch, setScoreSearch, scoreDateFilter, setScoreDateFilter,
     scorePage, setScorePage, scoreSort, setScoreSort,
     selScores, setSelScores, scoreTabInlineEdit, setScoreTabInlineEdit,
@@ -70,6 +70,8 @@ export const ScoresTab = () => {
         </>
       }
       loading={usersLoading}
+      error={usersError}
+      onRetry={() => refreshUsers()}
       isEmpty={pagedScores.length === 0}
       empty={
         <EmptyState
