@@ -250,8 +250,8 @@ const COMMANDS = [
     name: "say",
     cat: "Utility",
     bee: true,
-    desc: "Have Saku relay a message for you in the specified channel",
-    params: "`[message]` - The message you would like Saku to send\n`[channel]` - The text channel to send the message in",
+    desc: "Have Saku post a message for you in a text channel or thread. Saku only posts where you could post yourself (you must see the channel and be allowed to send messages there; in a thread, send in threads, and be in it if it is private); otherwise it tells you why and posts nothing. Members still get pinged; a role is pinged only if anyone may mention it, otherwise its name shows without a ping; @everyone and @here never ping. Every post is recorded in the action log.",
+    params: "`[message]` - The message you would like Saku to send\n`[channel]` - The text channel or thread to send it in",
   },
   {
     name: "reload",

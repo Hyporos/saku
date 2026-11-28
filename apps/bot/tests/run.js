@@ -26,6 +26,7 @@ const TESTS = [
   "modelChain.js",
   "permissions.js",
   "scanMatch.js",
+  "say.js",
   "starboardRace.js",
   "undefinedSymbols.js",
 ];
