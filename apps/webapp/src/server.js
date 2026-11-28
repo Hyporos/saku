@@ -1,29 +1,33 @@
+import crypto from "node:crypto";
+import { pathToFileURL } from "node:url";
 import express from "express";
 import axios from "axios";
 import session from "express-session";
 import cors from "cors";
+import { rateLimit } from "express-rate-limit";
 import "dotenv/config";
+import { ROLES, isOwner } from "./config/ids.js";
 
 const PORT = process.env.PORT || 8000;
 const LOCAL_WEB_ORIGIN = "http://localhost:5173";
+const LOCAL_BOT_API_URL = "http://127.0.0.1:25637";
 const DISCORD_API = "https://discord.com/api/v10";
+const OAUTH_STATE_COOKIE = "saku_oauth_state";
 const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
 
-// Role IDs
-const BEE_ROLE_ID = process.env.BEE_ROLE_ID;
-const FRIENDS_ROLE_ID = "720006084252663868";
+// The only bot paths the webapp itself calls. Anything else (/getAll hands back the whole roster)
+// stays unreachable from the internet even for a signed-in member.
+const FORWARDED_PREFIXES = ["/api/admin/", "/api/character/", "/api/rankings/", "/api/user/"];
+const SCAN_PATH = "/api/admin/scanner/scan";
 
-const app = express();
-app.set("trust proxy", 1);
-
-const allowedOrigins = new Set(
-  [
-    LOCAL_WEB_ORIGIN,
-    process.env.WEB_ORIGIN,
-    "https://sakubot.com",
-    "https://www.sakubot.com",
-  ].filter(Boolean)
-);
+if (isProd && !process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET is not set: refusing to sign session cookies with a public string");
+}
+if (isProd && !process.env.WEB_ORIGIN) {
+  console.warn(
+    "WARNING: WEB_ORIGIN is not set. Login redirects are built from the request's Host header; set WEB_ORIGIN to the site's address."
+  );
+}
 
 function getRequestOrigin(req) {
   if (process.env.WEB_ORIGIN) return process.env.WEB_ORIGIN;
@@ -37,186 +41,260 @@ function getRequestOrigin(req) {
   return LOCAL_WEB_ORIGIN;
 }
 
+const readCookie = (req, name) => {
+  for (const part of String(req.headers.cookie ?? "").split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return decodeURIComponent(rest.join("="));
+  }
+  return null;
+};
+
+const sameSecret = (a, b) => {
+  const left = Buffer.from(String(a ?? ""));
+  const right = Buffer.from(String(b ?? ""));
+  return left.length > 0 && left.length === right.length && crypto.timingSafeEqual(left, right);
+};
+
+// Older sessions were stored before isOwner existed, so both flags are worked out from the id here.
+const sessionFlags = (user) => {
+  const owner = isOwner(user.id);
+  return { isBee: Boolean(user.isBee) || owner, isOwner: owner };
+};
+
+const isAdminPath = (pathname) => pathname === "/api/admin" || pathname.startsWith("/api/admin/");
+
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-app.use(
-  cors({
-    origin: (origin, cb) => {
-      if (!origin) return cb(null, true);
-      if (allowedOrigins.has(origin)) return cb(null, true);
-      if (origin.endsWith(".vercel.app")) return cb(null, true);
-      return cb(new Error("Not allowed by CORS"));
-    },
-    credentials: true,
-  })
-);
+export function createApp({ sessionMiddleware } = {}) {
+  const app = express();
+  app.set("trust proxy", 1);
 
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET || "dev-secret-change-me",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
+  const allowedOrigins = new Set(
+    [
+      LOCAL_WEB_ORIGIN,
+      process.env.WEB_ORIGIN,
+      "https://sakubot.com",
+      "https://www.sakubot.com",
+    ].filter(Boolean)
+  );
+
+  // Every *.vercel.app site used to be trusted with credentials. A deploy's own address is still
+  // allowed, because a browser sends Origin on its same-origin POSTs too.
+  app.use(
+    cors((req, cb) => {
+      const origin = req.headers.origin;
+      const ownOrigin = `${req.protocol}://${req.headers["x-forwarded-host"] || req.headers.host}`;
+      if (!origin || allowedOrigins.has(origin) || origin === ownOrigin) {
+        return cb(null, { origin: true, credentials: true });
+      }
+      return cb(new Error("Not allowed by CORS"));
+    })
+  );
+
+  app.use(
+    sessionMiddleware ??
+      session({
+        secret: process.env.SESSION_SECRET || "dev-secret-change-me",
+        resave: false,
+        saveUninitialized: false,
+        cookie: {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: isProd,
+          maxAge: 1000 * 60 * 60 * 24, // 24 hours
+        },
+      })
+  );
+
+  const authLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false });
+  // Per signed-in user, after the session check. Generous: a bee submitting a week of screenshots
+  // and rescanning a few must never be stopped.
+  const perUser = (limit) =>
+    rateLimit({
+      windowMs: 60_000,
+      limit,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      keyGenerator: (req) => req.session.user.id,
+    });
+  const botLimiter = perUser(300);
+  const scanLimiter = perUser(60);
+  const json = express.json({ limit: "100kb" });
+  const scanJson = express.json({ limit: "10mb" });
+
+  // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+  app.use("/auth", authLimiter);
+
+  // Redirect the user to Discord's OAuth2 authorization page. The state lives in its own short cookie
+  // rather than the session, so it still matches when the callback lands on another server instance.
+  app.get("/auth/login", (_req, res) => {
+    const state = crypto.randomBytes(16).toString("hex");
+    res.cookie(OAUTH_STATE_COOKIE, state, {
       httpOnly: true,
       sameSite: "lax",
       secure: isProd,
-      maxAge: 1000 * 60 * 60 * 24, // 24 hours
-    },
-  })
-);
-
-app.use(express.json({ limit: "50mb" }));
-
-// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-
-// Redirect the user to Discord's OAuth2 authorization page
-app.get("/auth/login", (_req, res) => {
-  const params = new URLSearchParams({
-    client_id: process.env.DISCORD_CLIENT_ID,
-    redirect_uri: process.env.DISCORD_REDIRECT_URI,
-    response_type: "code",
-    // identify — user profile, guilds.members.read — server roles
-    scope: "identify guilds.members.read",
-  });
-  res.redirect(`https://discord.com/api/oauth2/authorize?${params}`);
-});
-
-// Exchange the OAuth2 code for a token, verify guild membership and roles
-app.get("/auth/callback", async (req, res) => {
-  const appOrigin = getRequestOrigin(req);
-  const { code } = req.query;
-  if (!code) return res.redirect(`${appOrigin}/login?error=no_code`);
-
-  try {
-    // Exchange the authorization code for an access token
-    const tokenRes = await axios.post(
-      `${DISCORD_API}/oauth2/token`,
-      new URLSearchParams({
-        client_id: process.env.DISCORD_CLIENT_ID,
-        client_secret: process.env.DISCORD_CLIENT_SECRET,
-        grant_type: "authorization_code",
-        code: String(code),
-        redirect_uri: process.env.DISCORD_REDIRECT_URI,
-      }),
-      { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
-    );
-
-    const { access_token } = tokenRes.data;
-
-    // Fetch the Discord user's profile
-    const userRes = await axios.get(`${DISCORD_API}/users/@me`, {
-      headers: { Authorization: `Bearer ${access_token}` },
+      maxAge: 10 * 60 * 1000,
+      path: "/auth",
     });
-
-    const { id, username, avatar } = userRes.data;
-
-    // Fetch the user's membership info for the Saku guild (roles, nickname, etc.)
-    const memberRes = await axios.get(
-      `${DISCORD_API}/users/@me/guilds/${process.env.SAKU_GUILD_ID}/member`,
-      { headers: { Authorization: `Bearer ${access_token}` } }
-    );
-
-    const roles = memberRes.data.roles ?? [];
-
-    // Friends (role) are not permitted to access the dashboard
-    if (roles.includes(FRIENDS_ROLE_ID)) {
-      return res.redirect(`${appOrigin}/login?error=friends`);
-    }
-
-    const isBee = roles.includes(BEE_ROLE_ID);
-
-    const avatarUrl = avatar
-      ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.webp`
-      : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(id) % 5n)}.png`;
-
-    // Persist the user to the session cookie
-    req.session.user = { id, username, avatar: avatarUrl, isBee };
-
-    res.redirect(appOrigin);
-  } catch (error) {
-    console.error("OAuth2 callback error:", error?.response?.data ?? error);
-
-    // If Discord returns 404 the user is simply not in the guild
-    const status = error?.response?.status;
-    const errorKey = status === 404 ? "not_in_guild" : "auth_failed";
-    res.redirect(`${appOrigin}/login?error=${errorKey}`);
-  }
-});
-
-// Return the authenticated user from the session, or 401 if not logged in
-app.get("/auth/me", (req, res) => {
-  if (!req.session.user) return res.status(401).json({ error: "Unauthorized" });
-  res.json(req.session.user);
-});
-
-// Destroy the session and redirect back to the login page
-app.get("/auth/logout", (req, res) => {
-  const appOrigin = getRequestOrigin(req);
-  req.session.destroy(() => {
-    res.redirect(`${appOrigin}/login`);
+    const params = new URLSearchParams({
+      client_id: process.env.DISCORD_CLIENT_ID,
+      redirect_uri: process.env.DISCORD_REDIRECT_URI,
+      response_type: "code",
+      // identify — user profile, guilds.members.read — server roles
+      scope: "identify guilds.members.read",
+      state,
+    });
+    res.redirect(`https://discord.com/api/oauth2/authorize?${params}`);
   });
-});
 
-// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+  // Exchange the OAuth2 code for a token, verify guild membership and roles
+  app.get("/auth/callback", async (req, res) => {
+    const appOrigin = getRequestOrigin(req);
+    const { code, state } = req.query;
+    const expectedState = readCookie(req, OAUTH_STATE_COOKIE);
+    res.clearCookie(OAUTH_STATE_COOKIE, { path: "/auth" });
+    // Without this, a link carrying someone else's code signs the visitor into that account.
+    if (!sameSecret(state, expectedState)) return res.redirect(`${appOrigin}/login?error=auth_failed`);
+    if (!code) return res.redirect(`${appOrigin}/login?error=no_code`);
 
-// Proxy all /bot/* requests to the bot's Express API server-side.
-// This avoids Mixed Content errors when the webapp is served over HTTPS
-// but the bot API is plain HTTP (e.g. a raw VPS/game-host IP).
-app.all("/bot/*", async (req, res) => {
-  // For admin routes: verify the session user is a bee (or the owner).
-  // If not, reject before forwarding — never let unauth requests reach the bot.
-  const targetPath = req.path.replace(/^\/bot/, "");
-  if (targetPath.startsWith("/api/admin/")) {
+    try {
+      // Exchange the authorization code for an access token
+      const tokenRes = await axios.post(
+        `${DISCORD_API}/oauth2/token`,
+        new URLSearchParams({
+          client_id: process.env.DISCORD_CLIENT_ID,
+          client_secret: process.env.DISCORD_CLIENT_SECRET,
+          grant_type: "authorization_code",
+          code: String(code),
+          redirect_uri: process.env.DISCORD_REDIRECT_URI,
+        }),
+        { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+      );
+
+      const { access_token } = tokenRes.data;
+
+      // Fetch the Discord user's profile
+      const userRes = await axios.get(`${DISCORD_API}/users/@me`, {
+        headers: { Authorization: `Bearer ${access_token}` },
+      });
+
+      const { id, username, avatar } = userRes.data;
+
+      // Fetch the user's membership info for the Saku guild (roles, nickname, etc.)
+      const memberRes = await axios.get(
+        `${DISCORD_API}/users/@me/guilds/${process.env.SAKU_GUILD_ID}/member`,
+        { headers: { Authorization: `Bearer ${access_token}` } }
+      );
+
+      const roles = memberRes.data.roles ?? [];
+
+      // Friends (role) are not permitted to access the dashboard
+      if (roles.includes(ROLES.FRIEND)) {
+        return res.redirect(`${appOrigin}/login?error=friends`);
+      }
+
+      const avatarUrl = avatar
+        ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.webp`
+        : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(id) % 5n)}.png`;
+
+      // A fresh session id on login, so one planted before it is worth nothing after.
+      req.session.regenerate((error) => {
+        if (error) {
+          console.error("Session regenerate error:", error);
+          return res.redirect(`${appOrigin}/login?error=auth_failed`);
+        }
+        const user = { id, username, avatar: avatarUrl, isBee: roles.includes(ROLES.BEE) };
+        req.session.user = { ...user, ...sessionFlags(user) };
+        res.redirect(appOrigin);
+      });
+    } catch (error) {
+      console.error("OAuth2 callback error:", error?.response?.data ?? error);
+
+      // If Discord returns 404 the user is simply not in the guild
+      const status = error?.response?.status;
+      const errorKey = status === 404 ? "not_in_guild" : "auth_failed";
+      res.redirect(`${appOrigin}/login?error=${errorKey}`);
+    }
+  });
+
+  // Return the authenticated user from the session, or 401 if not logged in
+  app.get("/auth/me", (req, res) => {
     const user = req.session.user;
-    const isOwner = user?.id === process.env.OWNER_ID;
-    if (!user || (!user.isBee && !isOwner)) {
+    if (!user) return res.status(401).json({ error: "Unauthorized" });
+    res.json({ ...user, ...sessionFlags(user) });
+  });
+
+  // Destroy the session and redirect back to the login page
+  app.get("/auth/logout", (req, res) => {
+    const appOrigin = getRequestOrigin(req);
+    req.session.destroy(() => {
+      res.redirect(`${appOrigin}/login`);
+    });
+  });
+
+  // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+  // Proxy /bot/* to the bot's Express API server-side. This avoids Mixed Content errors when the
+  // webapp is served over HTTPS but the bot API is plain HTTP (e.g. a raw VPS/game-host IP).
+  //
+  // Paths are decided on the form the bot will actually receive: dot segments resolved the way the
+  // request library resolves them, then lowercased, because the bot used to match /ADMIN as /admin.
+  app.all("/bot/*", (req, res, next) => {
+    if (!req.session.user) return res.status(401).json({ error: "Unauthorized" });
+    const targetPath = new URL(req.path.replace(/^\/bot/, ""), "http://bot").pathname;
+    const lower = targetPath.toLowerCase();
+    if (!FORWARDED_PREFIXES.some((prefix) => lower.startsWith(prefix)) && !isAdminPath(lower)) {
+      return res.status(404).json({ error: "Not found" });
+    }
+    if (isAdminPath(lower) && !sessionFlags(req.session.user).isBee) {
       return res.status(403).json({ error: "Forbidden" });
     }
-  }
+    res.locals.targetPath = targetPath;
+    res.locals.isScan = lower === SCAN_PATH;
+    next();
+  });
 
-  // Dynamically determine bot API URL: prefer LOCAL_BOT_API_URL when running locally,
-  // falling back to BOT_API_URL (which points to the production server).
-  let botApiUrl = process.env.BOT_API_URL;
-  const isLocal = ["localhost", "127.0.0.1"].some((host) =>
-    req.headers.host?.startsWith(host)
-  );
-  if (isLocal) {
-    botApiUrl = process.env.LOCAL_BOT_API_URL || "http://127.0.0.1:3000";
-  }
-  if (!botApiUrl) {
-    return res.status(503).json({ error: "BOT_API_URL is not configured" });
-  }
+  app.all("/bot/*", botLimiter, (req, res, next) => (res.locals.isScan ? scanLimiter(req, res, next) : next()));
+  app.all("/bot/*", (req, res, next) => (res.locals.isScan ? scanJson : json)(req, res, next));
 
-  // Strip the /bot prefix and forward to the real bot API
-  const query = req.url.includes("?") ? "?" + req.url.split("?")[1] : "";
-  const targetUrl = `${botApiUrl}${targetPath}${query}`;
+  app.all("/bot/*", async (req, res) => {
+    const botApiUrl = isProd ? process.env.BOT_API_URL : (process.env.LOCAL_BOT_API_URL || LOCAL_BOT_API_URL);
+    if (!botApiUrl) {
+      return res.status(503).json({ error: "BOT_API_URL is not configured" });
+    }
 
-  // The bot requires this secret on EVERY route, not just admin: its read routes hand back the whole
-  // roster and its port is internet-reachable, so this is what keeps them from being world readable.
-  const extraHeaders = { "x-admin-secret": process.env.ADMIN_API_SECRET ?? "" };
+    const query = req.url.includes("?") ? "?" + req.url.split("?")[1] : "";
+    const targetUrl = `${botApiUrl}${res.locals.targetPath}${query}`;
 
-  // Admin routes additionally carry who the (already role-checked) caller is, for the action log.
-  if (targetPath.startsWith("/api/admin/")) {
-    extraHeaders["x-admin-user-id"] = req.session.user?.id ?? "";
-    extraHeaders["x-admin-username"] = req.session.user?.username ?? "";
-    extraHeaders["x-admin-is-owner"] = String(req.session.user?.id === process.env.OWNER_ID);
-  }
+    // The bot requires the secret on EVERY route: its port is internet-reachable. It also checks the
+    // caller's bee role itself, live, from this id.
+    const headers = {
+      "Content-Type": "application/json",
+      "x-admin-secret": process.env.ADMIN_API_SECRET ?? "",
+      "x-admin-user-id": req.session.user.id,
+    };
 
-  try {
-    const botRes = await axios({
-      method: req.method,
-      url: targetUrl,
-      data: Object.keys(req.body ?? {}).length ? req.body : undefined,
-      headers: { "Content-Type": "application/json", ...extraHeaders },
-    });
-    res.status(botRes.status).json(botRes.data);
-  } catch (error) {
-    const status = error?.response?.status ?? 502;
-    res.status(status).json(error?.response?.data ?? { error: "Bot API error" });
-  }
-});
+    try {
+      const botRes = await axios({
+        method: req.method,
+        url: targetUrl,
+        data: Object.keys(req.body ?? {}).length ? req.body : undefined,
+        headers,
+      });
+      res.status(botRes.status).json(botRes.data);
+    } catch (error) {
+      const status = error?.response?.status ?? 502;
+      res.status(status).json(error?.response?.data ?? { error: "Bot API error" });
+    }
+  });
 
-if (!process.env.VERCEL) {
+  return app;
+}
+
+const app = createApp();
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   app.listen(PORT, () => {
     console.log(`Server started on port ${PORT}`);
   });
