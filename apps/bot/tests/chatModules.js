@@ -69,7 +69,7 @@ check("no circular imports between chat modules", cycles.length === 0, cycles.le
 
 // ⎯⎯ The public surface is unchanged ⎯⎯ //
 const EXPECTED = [
-  "askSaku", "isBee", "canChat", "canMentionAnywhere", "collectImages", "onCooldown", "refreshRosterMeta",
+  "askSaku", "startTurn", "chatPaused", "isBee", "canChat", "canMentionAnywhere", "collectImages", "onCooldown", "refreshRosterMeta",
   "refreshServerExtras", "unsupportedNumbers", "unsupportedNames", "repairEmotes", "rememberTurn",
   "recallTurn", "formatTurnUsage", "explainTurn", "MENTION_CHANNEL_ID", "NOT_MEMBER_NOTICE",
   "wrongChannelNotice", "setChatCommandId",

@@ -1,0 +1,78 @@
+const path = require("node:path");
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+// Chat's daily limits: a cap on each member's turns, a spend ceiling that pauses chat and tells the
+// owner once, and one turn at a time per member. The usage document is an in-memory stand-in; the
+// spend is what the ledger itself estimates from token counts.
+//
+// Run: node tests/chatLimits.js
+
+let doc = null;
+const notified = { value: false };
+const resolved = require.resolve(path.join(__dirname, "../src/schemas/usageSchema.js"));
+require.cache[resolved] = {
+  id: resolved,
+  filename: resolved,
+  loaded: true,
+  exports: {
+    findById: () => ({ lean: async () => doc }),
+    updateOne: async (filter, update) => {
+      if (filter.pauseNotified) {
+        if (notified.value) return { modifiedCount: 0 };
+        notified.value = true;
+        return { modifiedCount: 1 };
+      }
+      return { modifiedCount: 1 };
+    },
+  },
+};
+
+const { CHAT_DAILY_TURNS, CHAT_DAILY_USD } = require("../src/config/chat.js");
+const { USERS } = require("../src/config/ids.js");
+const usage = require("../src/features/chat/usage.js");
+const { startTurn } = require("../src/features/chat/limits.js");
+
+let failed = 0;
+const check = (name, ok, detail = "") => {
+  if (!ok) failed++;
+  console.log(`${ok ? "pass" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+};
+
+const sent = [];
+const client = { users: { send: async (id, text) => sent.push({ id, text }) } };
+const MEMBER = "900000000000000201";
+
+(async () => {
+  doc = { requests: {}, tokens: {}, turns: { [MEMBER]: CHAT_DAILY_TURNS - 1 } };
+
+  const first = await startTurn(MEMBER, client);
+  check("a member under the cap may chat", typeof first.release === "function" && !first.notice);
+  const second = await startTurn(MEMBER, client);
+  check("a second turn while one runs is turned away", Boolean(second.notice) && !second.release, second.notice);
+  first.release();
+
+  usage.countMemberTurn(MEMBER);
+  check("an answered turn counts towards the cap", usage.memberTurns(MEMBER) === CHAT_DAILY_TURNS);
+  const capped = await startTurn(MEMBER, client);
+  check("a member at the cap is turned away with a line", Boolean(capped.notice), capped.notice);
+  const again = await startTurn(MEMBER, client);
+  check("a refused turn does not leave the member stuck as busy", again.notice === capped.notice);
+
+  const owner = await startTurn(USERS.OWNER, client);
+  check("the owner is exempt from the cap", typeof owner.release === "function");
+  owner.release();
+
+  // Enough Opus input tokens to pass the ceiling: 4 dollars per million.
+  usage.countTokens("claude-opus-5-5", { input_tokens: Math.ceil(((CHAT_DAILY_USD + 1) / 4) * 1_000_000), output_tokens: 0 });
+  const other = "900000000000000202";
+  const paused = await startTurn(other, client);
+  check("past the spend ceiling chat pauses", Boolean(paused.notice) && paused.notice !== capped.notice, paused.notice);
+  check("the owner is told once", sent.length === 1 && sent[0].id === USERS.OWNER, JSON.stringify(sent));
+  await startTurn("900000000000000203", client);
+  check("and not again on the next turn", sent.length === 1);
+  const ownerPaused = await startTurn(USERS.OWNER, client);
+  check("the owner can still chat while paused", typeof ownerPaused.release === "function");
+
+  console.log(failed ? `${failed} failed` : "all passed");
+  process.exit(failed ? 1 : 0);
+})();

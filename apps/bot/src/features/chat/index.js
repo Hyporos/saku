@@ -1,5 +1,6 @@
 const { MODEL_CHAIN, MAX_TOOL_ROUNDS, MAX_OUTPUT_TOKENS, createMessage, withModelChain, textOf, servedBy, echoContent } = require("./model.js");
-const { loadUsage, countTurn, countTokens } = require("./usage.js");
+const { loadUsage, countTurn, countTokens, countMemberTurn } = require("./usage.js");
+const { startTurn, chatPaused } = require("./limits.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { getResetDates } = require("../../domain/culvert/utils.js");
 const { fillCharacterMeta } = require("../../domain/culvert/characterMeta.js");
@@ -358,6 +359,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // Private /chat turns, and any turn a bee-only lookup answered, are kept out of later public replies.
   const privateTurn = isPrivate || toolsUsed.some((t) => BEE_TOOL_NAMES.has(t));
   saveTurn(userId, spoken, reply, turnFacts, turn, privateTurn).catch((err) => console.error("Error - Saku saveTurn failed:", err?.message));
+  countMemberTurn(userId); // only answered turns count towards the daily cap
   return reply;
 }
 
@@ -378,4 +380,4 @@ async function refreshRosterMeta() {
 // them through live chat proves nothing and they need deterministic cases. unsupportedNames matters
 // most: with the corrective round gone it is the only guard that still ACTS on a reply, and a false
 // positive there costs a sentence, or the whole answer if nothing else is left standing.
-module.exports = { askSaku, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };
+module.exports = { askSaku, startTurn, chatPaused, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };

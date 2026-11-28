@@ -168,7 +168,7 @@ const COMMANDS = [
   {
     name: "chat",
     cat: "Fun",
-    desc: "Chat with Saku AI. Talk MapleStory (bosses, gear, progression, patches) or ask about your culvert scores, the leaderboard, and when culvert resets — Saku pulls live guild data and can search the web to answer, and remembers your conversation. `/chat` works in any channel because the reply is only visible to you. @mentioning Saku is public, so that one is limited to the Saku chat channel; bees can mention anywhere. Guild members only.",
+    desc: "Chat with Saku AI. Talk MapleStory (bosses, gear, progression, patches) or ask about your culvert scores, the leaderboard, and when culvert resets — Saku pulls live guild data and can search the web to answer, and remembers your conversation. `/chat` works in any channel because the reply is only visible to you. @mentioning Saku is public, so that one is limited to the Saku chat channel; bees can mention anywhere. Guild members only, one message at a time, with a daily limit per member; Saku also rests for the day if the whole bot's chat spend hits its daily ceiling.",
     params:
       "`[message]` - What you want to say or ask Saku\n`[image]` - A screenshot for Saku to look at, such as gear, a boss drop or a score screen (optional)",
   },
