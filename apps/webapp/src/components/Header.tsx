@@ -1,13 +1,11 @@
 import { useRef, useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { cn } from "../lib/utils";
-import useAuth from "../hooks/useAuth";
+import { useAuth } from "../context/auth";
+import DialogPanel from "./DialogPanel";
 import logo from "../assets/logo.webp";
+import { LOGOUT_URL, clearSessionCache } from "../lib/logout";
 import { FaSignOutAlt, FaShieldAlt, FaUserAlt } from "react-icons/fa";
-
-// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-
-const OWNER_ID = import.meta.env.VITE_OWNER_ID as string | undefined;
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -36,6 +34,17 @@ const Header = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setDropdownOpen(false);
+      dropdownRef.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [dropdownOpen]);
+
   // Mount before animating in; allow CSS transition to play
   const openDropdown = () => {
     setDropdownMounted(true);
@@ -57,7 +66,7 @@ const Header = () => {
   };
 
   const roleLabel =
-    user?.isBee ? "Bee (Staff)" : user?.id === OWNER_ID ? "Owner" : "Member";
+    user?.isOwner ? "Owner" : user?.isBee ? "Bee (Staff)" : "Member";
 
   return (
     <section className="flex justify-center bg-panel h-[80px] flex-shrink-0">
@@ -76,14 +85,17 @@ const Header = () => {
               {/* Mobile: bare avatar → opens right sidebar */}
               <button
                 onClick={openProfile}
-                className="md:hidden p-0.5 rounded-full border-2 border-accent/60 hover:border-accent transition-colors"
+                aria-label="Account menu"
+                aria-haspopup="dialog"
+                aria-expanded={profileAnimating}
+                className="hit-area relative md:hidden p-0.5 rounded-full border-2 border-accent/60 hover:border-accent transition-colors"
               >
                 <img
                   className="rounded-full object-cover block"
                   src={user.avatar}
                   width={30}
                   height={30}
-                  alt={user.username}
+                  alt=""
                 />
               </button>
 
@@ -91,6 +103,7 @@ const Header = () => {
               <div className="relative hidden md:block" ref={dropdownRef}>
                 <button
                   onClick={toggleDropdown}
+                  aria-expanded={dropdownOpen}
                   className={cn(
                     "flex items-center gap-2.5 rounded-xl pl-2 pr-3 py-1.5 border transition-colors",
                     dropdownOpen
@@ -103,7 +116,7 @@ const Header = () => {
                     src={user.avatar}
                     width={30}
                     height={30}
-                    alt={user.username}
+                    alt=""
                   />
                   <span className="text-sm text-white/90 font-medium">{user.username}</span>
                 </button>
@@ -122,8 +135,9 @@ const Header = () => {
                       <p className="text-xs text-tertiary/60 mt-0.5">{roleLabel}</p>
                     </div>
                     <a
-                      href="http://localhost:8000/auth/logout"
-                      className="flex w-full items-center gap-2 text-left text-sm text-[#C87070] hover:text-red-400 hover:bg-[#A46666]/10 rounded-lg px-4 py-2.5 transition-colors mt-1"
+                      href={LOGOUT_URL}
+                      onClick={clearSessionCache}
+                      className="flex w-full items-center gap-2 text-left text-sm text-danger-light hover:text-red-400 hover:bg-danger/10 rounded-lg px-4 py-2.5 transition-colors mt-1"
                     >
                       <FaSignOutAlt size={12} style={{ marginBottom: "1px" }} />
                       Log out
@@ -149,7 +163,10 @@ const Header = () => {
           />
 
           {/* Panel */}
-          <div
+          <DialogPanel
+            open={profileAnimating}
+            onClose={closeProfile}
+            aria-label="Account"
             className={cn(
               "fixed right-0 top-0 h-full w-[260px] bg-panel border-l border-tertiary/[6%] z-[130] flex flex-col md:hidden transition-transform duration-300",
               profileAnimating ? "translate-x-0" : "translate-x-full"
@@ -180,14 +197,15 @@ const Header = () => {
             {/* Log out pinned at bottom */}
             <div className="mt-auto border-t border-tertiary/[8%] p-4">
               <a
-                href="http://localhost:8000/auth/logout"
-                className="w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm bg-[#A46666]/10 border border-[#A46666]/30 text-[#C87070] hover:text-red-400 hover:border-[#A46666]/50 transition-colors"
+                href={LOGOUT_URL}
+                onClick={clearSessionCache}
+                className="w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm bg-danger/10 border border-danger/30 text-danger-light hover:text-red-400 hover:border-danger/50 transition-colors"
               >
                 <FaSignOutAlt size={13} />
                 Log out
               </a>
             </div>
-          </div>
+          </DialogPanel>
         </>
       )}
     </section>

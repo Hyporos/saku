@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { AdminProvider, useAdminContext } from "../features/admin/context";
 import { useMatch } from "react-router-dom";
 import { FaBars } from "react-icons/fa";
@@ -8,7 +8,6 @@ import { DrawerPanel } from "../features/admin/components/DrawerPanel";
 import { TransferModal } from "../features/admin/components/TransferModal";
 import { RenameModal } from "../features/admin/components/RenameModal";
 import { UnlinkModal } from "../features/admin/components/UnlinkModal";
-import { BatchUnlinkModal } from "../features/admin/components/BatchUnlinkModal";
 import { UsersTab } from "../features/admin/tabs/UsersTab";
 import { CharactersTab } from "../features/admin/tabs/CharactersTab";
 import { ScoresTab } from "../features/admin/tabs/ScoresTab";
@@ -16,10 +15,15 @@ import { ExceptionsTab } from "../features/admin/tabs/ExceptionsTab";
 import { CharacterDetail } from "../features/admin/tabs/CharacterDetail";
 import { UserDetail } from "../features/admin/tabs/UserDetail";
 import { ActionLogTab } from "../features/admin/tabs/ActionLogTab";
-import { ScannerTab } from "../features/admin/tabs/ScannerTab";
 import { ScheduledTasksTab } from "../features/admin/tabs/ScheduledTasksTab";
 import WarningModal from "../components/WarningModal";
 import { Button } from "../components/Button";
+import Spinner from "../components/Spinner";
+
+// The scanner is the biggest tab and most visits never open it
+const ScannerTab = lazy(() =>
+  import("../features/admin/tabs/ScannerTab").then((m) => ({ default: m.ScannerTab }))
+);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -29,6 +33,10 @@ const AdminPanelLayout = () => {
   const isCharDetailRoute = !!useMatch("/admin/characters/:charName");
   const isUserDetailRoute = !!useMatch("/admin/users/:userId");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Mounted on the first visit, then kept alive so its results survive tab switches
+  const [scannerMounted, setScannerMounted] = useState(activeToolSection === "scanner");
+  if (activeToolSection === "scanner" && !scannerMounted) setScannerMounted(true);
 
   const mobileLabel =
     charDetail ? charDetail.name
@@ -68,6 +76,9 @@ const AdminPanelLayout = () => {
           variant="tertiary"
           size="mobile"
           onClick={() => setSidebarOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={sidebarOpen}
+          aria-controls="admin-sidebar"
           className="p-1 -ml-1"
         >
           <FaBars size={16} />
@@ -84,15 +95,19 @@ const AdminPanelLayout = () => {
         onClick={() => setSidebarOpen(false)}
       />
 
-      <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <AdminSidebar panelId="admin-sidebar" isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col gap-4 md:gap-6">
-        {/* ScannerTab is always mounted so its results survive tab switches.
+        {/* Once opened, ScannerTab stays mounted so its results survive tab switches.
             display:contents makes it transparent to the flex layout when active;
             display:none hides it (but keeps it alive in the tree) when inactive. */}
-        <div className={activeToolSection === "scanner" ? "contents" : "hidden"}>
-          <ScannerTab />
-        </div>
+        {scannerMounted && (
+          <div className={activeToolSection === "scanner" ? "contents" : "hidden"}>
+            <Suspense fallback={<Spinner center />}>
+              <ScannerTab />
+            </Suspense>
+          </div>
+        )}
         {activeToolSection !== "scanner" && renderMain()}
       </main>
 
@@ -116,8 +131,8 @@ const AdminPanelLayout = () => {
 
       <TransferModal />
       <RenameModal />
-      <UnlinkModal />
-      <BatchUnlinkModal />
+      <UnlinkModal mode="single" />
+      <UnlinkModal mode="batch" />
     </section>
   );
 };

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FaCheck, FaTimes, FaInfoCircle } from "react-icons/fa";
 import { cn } from "../lib/utils";
-import { useNotifications, type NotificationItem, type NotificationType } from "../context/NotificationContext";
+import { useNotificationList, useNotifications, type NotificationItem, type NotificationType } from "../context/notifications";
 import { Button } from "./Button";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -19,9 +19,9 @@ const STYLES: Record<NotificationType, { icon: string; bar: string; ring: string
     ring: "bg-accent/10",
   },
   error: {
-    icon: "text-[#C87070]",
-    bar:  "bg-[#A46666]",
-    ring: "bg-[#A46666]/10",
+    icon: "text-danger-light",
+    bar:  "bg-danger",
+    ring: "bg-danger/10",
   },
   info: {
     icon: "text-tertiary/70",
@@ -76,7 +76,7 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
         variant="tertiary"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="absolute top-3 right-3 h-auto w-auto p-0 border-0 text-tertiary/40 hover:text-tertiary/80"
+        className="hit-area absolute top-3 right-3 h-auto w-auto p-0 border-0 text-tertiary/40 hover:text-tertiary/80"
       >
         <FaTimes size={10} />
       </Button>
@@ -124,7 +124,8 @@ const ProgressBar = ({
 
 /** Renders all active notifications stacked in the bottom-right corner. */
 const Notifications = () => {
-  const { notifications, dismiss } = useNotifications();
+  const notifications = useNotificationList();
+  const { dismiss } = useNotifications();
   const itemRefs = useRef(new Map<string, HTMLDivElement>());
   const previousTops = useRef(new Map<string, number>());
 
@@ -156,7 +157,17 @@ const Notifications = () => {
     previousTops.current = nextTops;
   }, [notifications]);
 
+  const live = notifications.filter((n) => !n.exiting);
+
   return (
+    <>
+    {/* Screen readers hear each toast from regions that exist before it arrives; errors interrupt */}
+    <div className="sr-only" aria-live="polite">
+      {live.filter((n) => n.type !== "error").map((n) => <p key={n.id}>{n.message}</p>)}
+    </div>
+    <div className="sr-only" aria-live="assertive">
+      {live.filter((n) => n.type === "error").map((n) => <p key={n.id}>{n.message}</p>)}
+    </div>
     <div className="fixed bottom-5 right-5 z-[200] flex flex-col gap-3 pointer-events-none">
       {notifications.map((item) => (
         <div
@@ -171,6 +182,7 @@ const Notifications = () => {
         </div>
       ))}
     </div>
+    </>
   );
 };
 

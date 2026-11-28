@@ -2,7 +2,8 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { FaHistory, FaTrash, FaTimes, FaChevronUp, FaChevronDown, FaCheck, FaEye } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
 import DatePicker from "../../../components/DatePicker";
-import Dropdown from "../../../components/Dropdown";
+import Select from "../../../components/Select";
+import DialogPanel from "../../../components/DialogPanel";
 import Badge, { type BadgeProps } from "../../../components/Badge";
 import { FilterSidebar, FilterTrigger } from "../components/FilterSidebar";
 import { Pagination } from "../components/Pagination";
@@ -12,8 +13,8 @@ import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { Button } from "../../../components/Button";
 import { useAdminContext } from "../context";
-import { useNotifications } from "../../../context/NotificationContext";
-import useAuth from "../../../hooks/useAuth";
+import { useNotifications } from "../../../context/notifications";
+import { useAuth } from "../../../context/auth";
 import type { ActionLogCategory } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -145,11 +146,10 @@ const parseScanEntries = (details?: string): { name: string; score: string; stat
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export const ActionLogTab = () => {
-  const { actionLog, clearActionLog, confirm, closeModal, liveUsers } = useAdminContext();
+  const { actionLog, actionLogError, refreshActionLog, clearActionLog, confirm, closeModal, liveUsers } = useAdminContext();
   const { notify } = useNotifications();
   const { user } = useAuth();
-  const ownerId = import.meta.env.VITE_OWNER_ID as string | undefined;
-  const isOwner = user?.id === ownerId;
+  const isOwner = !!user?.isOwner;
   const [search, setSearch] = useState("");
   const [actorFilter, setActorFilter] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<ActionLogCategory | null>(null);
@@ -206,8 +206,10 @@ export const ActionLogTab = () => {
       actorMap.set(user.id, user.username);
     }
 
+    // Anyone who has acted gets a name too (the owner is not a bee in the guild data)
+    const actorIds = new Set(actionLog.map((entry) => entry.actorId));
     liveUsers
-      .filter((u) => u.role === "bee" || (!!ownerId && u.id === ownerId))
+      .filter((u) => u.role === "bee" || actorIds.has(u.id))
       .forEach((u) => actorMap.set(u.id, (u.username ?? u.id).trim()));
 
     actionLog.forEach((entry) => {
@@ -222,7 +224,7 @@ export const ActionLogTab = () => {
         .sort((a, b) => a[1].localeCompare(b[1]))
         .map(([id, name]) => ({ value: id, label: name })),
     ];
-  }, [actionLog, liveUsers, ownerId, user]);
+  }, [actionLog, liveUsers, user]);
 
   const filtered = useMemo(() => {
     const next = actionLog.filter((entry) => {
@@ -232,7 +234,8 @@ export const ActionLogTab = () => {
       if (categoryFilter && entry.category !== categoryFilter) return false;
       if (dateFrom || dateTo) {
         const ts = new Date(entry.timestamp).valueOf();
-        if (dateFrom && ts < new Date(dateFrom).valueOf()) return false;
+        // Both ends in local time, like the timestamps shown (a bare "YYYY-MM-DD" would parse as UTC)
+        if (dateFrom && ts < new Date(dateFrom + "T00:00:00").valueOf()) return false;
         if (dateTo && ts > new Date(dateTo + "T23:59:59.999").valueOf()) return false;
       }
       if (search) {
@@ -339,12 +342,14 @@ export const ActionLogTab = () => {
                 className="md:h-[30px] md:w-auto md:px-3"
               >
                 <FaTrash size={11} className="mb-px shrink-0" />
-                <span className="hidden md:inline">Clear Log</span>
+                <span className="max-md:sr-only">Clear Log</span>
               </Button>
             )
           }
         />
       }
+      error={actionLogError}
+      onRetry={refreshActionLog}
       isEmpty={paged.length === 0}
       empty={
         <EmptyState
@@ -379,9 +384,10 @@ export const ActionLogTab = () => {
           placeholder="Filter by action, target, or details..."
           inputClassName="flex-1 min-w-[120px]"
         />
-        <Dropdown
+        <Select
           variant="plain"
           align="right"
+          label="User"
           options={actorOptions}
           value={actorFilter ?? "all"}
           onChange={(v) => resetPage(() => setActorFilter(v === "all" ? null : v))}
@@ -389,9 +395,10 @@ export const ActionLogTab = () => {
           compact
           subtle
         />
-        <Dropdown
+        <Select
           variant="plain"
           align="right"
+          label="Category"
           options={categoryOptions}
           value={categoryFilter ?? "all"}
           onChange={(v) => resetPage(() => setCategoryFilter(v === "all" ? null : (v as ActionLogCategory)))}
@@ -489,6 +496,7 @@ export const ActionLogTab = () => {
                           <Button
                             variant="inline"
                             onClick={() => openDetails(entry)}
+                            aria-label="View details"
                             className="text-tertiary/40 hover:text-white leading-none"
                           >
                             <FaEye size={14} />
@@ -513,7 +521,9 @@ export const ActionLogTab = () => {
             onClick={closeDetails}
           />
           <div className="fixed inset-0 flex items-center justify-center z-[90] pointer-events-none">
-            <div
+            <DialogPanel
+              open={detailsAnimating}
+              onClose={closeDetails}
               className={cn(
                 "bg-panel border border-tertiary/[8%] rounded-2xl p-6 w-[560px] max-w-[92vw] pointer-events-auto drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)] transition-all duration-200",
                 detailsAnimating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-1"
@@ -536,7 +546,7 @@ export const ActionLogTab = () => {
                 <button
                   onClick={closeDetails}
                   aria-label="Close"
-                  className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-tertiary/40 hover:text-[#C87070] hover:bg-[#C87070]/10 transition-all duration-200"
+                  className="hit-area relative shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-tertiary/40 hover:text-danger-light hover:bg-danger-light/10 transition-all duration-200"
                 >
                   <FaTimes size={11} />
                 </button>
@@ -577,15 +587,15 @@ export const ActionLogTab = () => {
                             <td className="px-4 py-2.5 text-sm text-center tabular-nums text-white">{row.score}</td>
                             <td className="px-4 py-2.5 text-xs text-center">
                               {row.status === "ok" ? (
-                                <FaCheck size={11} className="inline text-[#669A68]" />
+                                <FaCheck size={11} className="inline text-success" />
                               ) : row.status === "Anomaly" ? (
-                                <span className="text-[#D4915E]">Anomaly</span>
+                                <span className="text-warn">Anomaly</span>
                               ) : row.status === "Sandbag" ? (
-                                <span className="text-[#C8A855]">Sandbag</span>
+                                <span className="text-warn-yellow">Sandbag</span>
                               ) : row.status === "Zero" ? (
                                 <span className="text-tertiary/50">Zero</span>
                               ) : row.status === "Not Found" ? (
-                                <span className="text-[#C87070]">Not Found</span>
+                                <span className="text-danger-light">Not Found</span>
                               ) : (
                                 <span className="text-tertiary/50">{row.status}</span>
                               )}
@@ -608,28 +618,29 @@ export const ActionLogTab = () => {
                       row.oldValue === null ? (
                         <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-[1fr_2fr] gap-3 items-start">
                           <p className="text-sm text-white">{row.label}</p>
-                          <p className="text-sm text-[#669A68] break-words">{row.newValue}</p>
+                          <p className="text-sm text-success break-words">{row.newValue}</p>
                         </div>
                       ) : (
                         <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-[1fr_1fr_1fr] gap-3 items-start">
                           <p className="text-sm text-tertiary">{row.label}</p>
-                          <p className="text-sm text-[#C87070] break-words">{row.oldValue}</p>
-                          <p className="text-sm text-[#669A68] break-words">{row.newValue}</p>
+                          <p className="text-sm text-danger-light break-words">{row.oldValue}</p>
+                          <p className="text-sm text-success break-words">{row.newValue}</p>
                         </div>
                       )
                     ))}
                   </div>
                 </div>
               )}
-            </div>
+            </DialogPanel>
           </div>
         </>
       )}
     <FilterSidebar isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} hasActiveFilters={!!(actorFilter || categoryFilter || dateFrom || dateTo)} onClear={() => resetPage(() => { setActorFilter(null); setCategoryFilter(null); setDateFrom(""); setDateTo(""); })}>
       <div className="flex flex-col gap-1.5">
         <label className="text-xs text-tertiary/70 uppercase tracking-wider font-medium">User</label>
-        <Dropdown
+        <Select
           variant="plain"
+          label="User"
           options={actorOptions}
           value={actorFilter ?? "all"}
           onChange={(v) => resetPage(() => setActorFilter(v === "all" ? null : v))}
@@ -638,8 +649,9 @@ export const ActionLogTab = () => {
       </div>
       <div className="flex flex-col gap-1.5">
         <label className="text-xs text-tertiary/70 uppercase tracking-wider font-medium">Category</label>
-        <Dropdown
+        <Select
           variant="plain"
+          label="Category"
           options={categoryOptions}
           value={categoryFilter ?? "all"}
           onChange={(v) => resetPage(() => setCategoryFilter(v === "all" ? null : (v as ActionLogCategory)))}

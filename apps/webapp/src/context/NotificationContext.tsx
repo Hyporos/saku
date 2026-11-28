@@ -1,53 +1,44 @@
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+  NotificationActionsContext,
+  NotificationListContext,
+  type NotificationItem,
+  type NotificationType,
+} from "./notifications";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-export type NotificationType = "success" | "error" | "info";
-
-export interface NotificationItem {
-  id: string;
-  type: NotificationType;
-  message: string;
-  /** Auto-dismiss duration in ms. Default 4000. Pass 0 to persist until manually closed. */
-  duration?: number;
-  /** If true the bar animation is playing; false when animating out */
-  exiting?: boolean;
-}
-
-interface NotificationContextValue {
-  notify: (type: NotificationType, message: string, duration?: number) => void;
-  dismiss: (id: string) => void;
-  notifications: NotificationItem[];
-}
-
-// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-
-const NotificationContext = createContext<NotificationContextValue | null>(null);
+// An error has to stay long enough to be read twice; 0 still means "until dismissed"
+const ERROR_MIN_MS = 8000;
 
 export const NotificationProvider = ({ children }: { children: ReactNode }) => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  // Runs fn after ms and forgets the timer once it has fired
+  const schedule = useCallback((key: string, ms: number, fn: () => void) => {
+    timers.current.set(
+      key,
+      setTimeout(() => {
+        timers.current.delete(key);
+        fn();
+      }, ms)
+    );
+  }, []);
 
   const dismiss = useCallback((id: string) => {
     // Mark as exiting first to play out-animation, then remove
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, exiting: true } : n))
     );
-    const removeTimer = setTimeout(() => {
+    schedule(`${id}-remove`, 300, () => {
       setNotifications((prev) => prev.filter((n) => n.id !== id));
-    }, 300);
-    timers.current.set(`${id}-remove`, removeTimer);
-  }, []);
+    });
+  }, [schedule]);
 
   const notify = useCallback(
-    (type: NotificationType, message: string, duration = 4000) => {
+    (type: NotificationType, message: string, requested = 4000) => {
+      const duration = type === "error" && requested > 0 ? Math.max(requested, ERROR_MIN_MS) : requested;
       const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       setNotifications((prev) => {
         // Keep at most 5 visible; drop oldest if needed
@@ -55,28 +46,20 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         return [...next, { id, type, message, duration }];
       });
 
-      if (duration > 0) {
-        const t = setTimeout(() => dismiss(id), duration);
-        timers.current.set(id, t);
-      }
+      if (duration > 0) schedule(id, duration, () => dismiss(id));
 
       return id;
     },
-    [dismiss]
+    [dismiss, schedule]
   );
+
+  const actions = useMemo(() => ({ notify, dismiss }), [notify, dismiss]);
 
   return (
-    <NotificationContext.Provider value={{ notify, dismiss, notifications }}>
-      {children}
-    </NotificationContext.Provider>
+    <NotificationActionsContext.Provider value={actions}>
+      <NotificationListContext.Provider value={notifications}>
+        {children}
+      </NotificationListContext.Provider>
+    </NotificationActionsContext.Provider>
   );
-};
-
-// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const useNotifications = (): NotificationContextValue => {
-  const ctx = useContext(NotificationContext);
-  if (!ctx) throw new Error("useNotifications must be used inside NotificationProvider");
-  return ctx;
 };

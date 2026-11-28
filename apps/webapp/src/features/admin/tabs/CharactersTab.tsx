@@ -20,7 +20,7 @@ import { Button } from "../../../components/Button";
 
 export const CharactersTab = () => {
   const {
-    usersLoading, filteredChars, pagedChars, charPageCount,
+    usersLoading, usersError, refreshUsers, filteredChars, pagedChars, charPageCount,
     charSearch, setCharSearch, charPage, setCharPage,
     charSort, setCharSort, selChars, setSelChars,
     batchDeleteChars, setUnlinkModal, openCharDetail,
@@ -46,7 +46,7 @@ export const CharactersTab = () => {
                 className="md:h-[30px] md:w-auto md:px-3"
               >
                 <FaPlus size={11} style={{ marginBottom: "1px" }} />
-                <span className="hidden md:inline">Add New</span>
+                <span className="max-md:sr-only">Add New</span>
               </Button>
             }
           />
@@ -59,6 +59,8 @@ export const CharactersTab = () => {
           />
         }
         loading={usersLoading}
+        error={usersError}
+        onRetry={() => refreshUsers()}
         isEmpty={pagedChars.length === 0}
         empty={
           <EmptyState

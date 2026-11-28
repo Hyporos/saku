@@ -7,7 +7,7 @@ import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { useAdminContext } from "../context";
-import useAuth from "../../../hooks/useAuth";
+import { useAuth } from "../../../context/auth";
 import { Button } from "../../../components/Button";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -61,13 +61,14 @@ export const ScheduledTasksTab = () => {
     scheduledTasks: tasks,
     scheduledTasksDstOffset: dstOffset,
     scheduledTasksLoading: loading,
+    scheduledTasksError,
+    refreshScheduledTasks,
     scheduledTasksToggling: toggling,
     toggleScheduledTasksDst,
   } = useAdminContext();
 
   const { user } = useAuth();
-  const ownerId = import.meta.env.VITE_OWNER_ID as string | undefined;
-  const isOwner = user?.id === ownerId;
+  const isOwner = !!user?.isOwner;
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -131,7 +132,7 @@ export const ScheduledTasksTab = () => {
                 className="md:h-[30px] md:w-auto md:gap-2 md:px-3"
               >
                 {isDst ? <FaSun size={11} style={{ marginBottom: "1px" }} /> : <FaMoon size={11} style={{ marginBottom: "1px" }} />}
-                <span className="hidden md:inline">{isDst ? "Disable DST" : "Enable DST"}</span>
+                <span className="max-md:sr-only">{isDst ? "Disable DST" : "Enable DST"}</span>
               </Button>
             )
           }
@@ -146,6 +147,8 @@ export const ScheduledTasksTab = () => {
         />
       }
       loading={loading && tasks.length === 0}
+      error={scheduledTasksError}
+      onRetry={refreshScheduledTasks}
       isEmpty={filteredTasks.length === 0}
       empty={
         <EmptyState

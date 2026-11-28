@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useId, type ReactNode } from "react";
 import { FaExclamationTriangle } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { Button } from "./Button";
+import DialogPanel from "./DialogPanel";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -14,13 +15,13 @@ const colorVariantStyles: Record<
   DialogColorVariant,
   { iconBg: string; btnVariant: "danger" | "primary" | "owner" }
 > = {
-  red:     { iconBg: "bg-[#A46666]/10", btnVariant: "danger"  },
+  red:     { iconBg: "bg-danger/10", btnVariant: "danger"  },
   primary: { iconBg: "bg-accent/10",    btnVariant: "primary" },
   owner:   { iconBg: "bg-lavender/10",  btnVariant: "owner"   },
 };
 
 const defaultIconColor: Record<DialogColorVariant, string> = {
-  red:     "text-[#A46666]",
+  red:     "text-danger",
   primary: "text-accent",
   owner:   "text-lavender",
 };
@@ -74,7 +75,8 @@ const WarningModal = ({
   const [confirmInput, setConfirmInput] = useState("");
   const [visible, setVisible] = useState(false);
   const [animating, setAnimating] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const descId = useId();
+  const inputId = useId();
 
   useEffect(() => {
     if (isOpen) {
@@ -82,16 +84,13 @@ const WarningModal = ({
       setVisible(true);
       // Tiny delay so that CSS transition runs from the initial state
       requestAnimationFrame(() => requestAnimationFrame(() => setAnimating(true)));
-      if (variant === "sensitive") {
-        setTimeout(() => inputRef.current?.focus(), 80);
-      }
     } else {
       setAnimating(false);
       // Keep DOM mounted until exit animation finishes
       const t = setTimeout(() => setVisible(false), 220);
       return () => clearTimeout(t);
     }
-  }, [isOpen, variant]);
+  }, [isOpen]);
 
   if (!visible) return null;
 
@@ -121,7 +120,10 @@ const WarningModal = ({
 
       {/* Modal */}
       <div className="fixed inset-0 flex items-center justify-center z-[70] pointer-events-none">
-        <div
+        <DialogPanel
+          open={isOpen}
+          onClose={onCancel}
+          aria-describedby={descId}
           className={cn(
             "bg-panel border border-tertiary/[8%] rounded-2xl p-6 md:p-8 w-full md:w-[440px] mx-4 pointer-events-auto drop-shadow-[0_4px_20px_rgba(0,0,0,0.3)] flex flex-col gap-4 transition-all duration-200",
             animating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-2"
@@ -139,16 +141,17 @@ const WarningModal = ({
           </div>
 
           {/* Description — separate row, not grouped with title */}
-          <p className="text-sm text-tertiary leading-relaxed">{description}</p>
+          <p id={descId} className="text-sm text-tertiary leading-relaxed">{description}</p>
 
           {/* Sensitive variant — type-to-confirm input */}
           {variant === "sensitive" && (
             <div className="flex flex-col gap-2">
-              <label className="text-xs text-tertiary uppercase tracking-wide font-medium">
+              <label htmlFor={inputId} className="text-xs text-tertiary uppercase tracking-wide font-medium">
                 Type <span className="text-white font-semibold">{word}</span> to confirm
               </label>
               <input
-                ref={inputRef}
+                id={inputId}
+                data-autofocus
                 value={confirmInput}
                 onChange={(e) => setConfirmInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && canConfirm && onConfirm()}
@@ -177,12 +180,13 @@ const WarningModal = ({
             <Button
               variant="secondary"
               onClick={onCancel}
+              data-autofocus={variant === "confirm" || undefined}
               className="flex-1 h-auto py-2.5"
             >
               Cancel
             </Button>
           </div>
-        </div>
+        </DialogPanel>
       </div>
     </>
   );

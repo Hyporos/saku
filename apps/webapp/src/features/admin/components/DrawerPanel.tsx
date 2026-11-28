@@ -142,7 +142,7 @@ const DrawerFields = () => {
             liveScores.some(
               (s) => s.character === data.character && s.date === data.date
             ) && (
-              <p className="text-[#A46666] text-xs px-0.5 -mt-1">
+              <p className="text-danger text-xs px-0.5 -mt-1">
                 A score for this character on this date already exists.
               </p>
             )}

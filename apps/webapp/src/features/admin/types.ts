@@ -270,4 +270,63 @@ export type FinalizeResult = {
   backupFilename?: string;
 };
 
+export type ScanImageFile = {
+  file: File;
+  preview: string;
+  fingerprint: string;
+};
 
+export type ScanPhase = "idle" | "scanning" | "done";
+
+export type ScanAnomaly = {
+  name: string;
+  score: number;
+  previousScore?: number;
+  reason?: string;
+};
+
+// What one image's scan reported beyond its scores. Kept per image so a rescan replaces only its own.
+export type ScanImageExtras = {
+  conflicts: ScanConflict[];
+  checks: ScanCheck[];
+  missing: ScanMissing[];
+};
+
+export type ScanAggregate = {
+  success: ScanResultEntry[];
+  notFound: ScanNotFound[];
+  learned: (LearnedMain & { fingerprint: string })[];
+  perImage: Record<string, ScanImageExtras>;
+  nanScores: { name: string }[];
+  zeroScores: { name: string }[];
+  absentScores: ScanResultEntry[];
+  totalSuccess: number;
+  totalFailure: number;
+  totalScanned: number;
+  week: string;
+  anomalies: ScanAnomaly[];
+};
+
+export type ScanTableSort = { field: "name" | "score" | "status"; dir: "asc" | "desc" } | null;
+
+// The last completed scan, kept for later review
+export type SavedScan = {
+  result: ScanAggregate;
+  duration: number | null;
+};
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+// Scheduled tasks
+
+export type ScheduledTask = {
+  id: string;
+  name: string;
+  channelName: string;
+  category: "reminder" | "mp";
+  description: string;
+  baseHour: number;
+  days: number[];
+  effectiveHour: number;
+  effectiveMinute: number;
+  nextRun: string | null;
+};

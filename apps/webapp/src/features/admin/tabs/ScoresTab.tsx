@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { cn } from "../../../lib/utils";
-import { FaEdit, FaCheck, FaTimes, FaHistory, FaTrash } from "react-icons/fa";
+import { FaHistory } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import DatePicker from "../../../components/DatePicker";
 import { SortableHead } from "../components/SortableHead";
 import { BatchPopup } from "../components/BatchPopup";
+import { ScoreEditCells } from "../components/ScoreEditCells";
 import { FilterSidebar, FilterTrigger } from "../components/FilterSidebar";
 import { Pagination } from "../components/Pagination";
 import { SectionHeader } from "../components/SectionHeader";
@@ -18,7 +19,7 @@ import { Button } from "../../../components/Button";
 
 export const ScoresTab = () => {
   const {
-    usersLoading, filteredScores, pagedScores, scorePageCount,
+    usersLoading, usersError, refreshUsers, filteredScores, pagedScores, scorePageCount,
     scoreSearch, setScoreSearch, scoreDateFilter, setScoreDateFilter,
     scorePage, setScorePage, scoreSort, setScoreSort,
     selScores, setSelScores, scoreTabInlineEdit, setScoreTabInlineEdit,
@@ -70,6 +71,8 @@ export const ScoresTab = () => {
         </>
       }
       loading={usersLoading}
+      error={usersError}
+      onRetry={() => refreshUsers()}
       isEmpty={pagedScores.length === 0}
       empty={
         <EmptyState
@@ -113,15 +116,6 @@ export const ScoresTab = () => {
                 const isEditing =
                   scoreTabInlineEdit?.origCharacter === score.character &&
                   scoreTabInlineEdit?.origDate === score.date;
-                const hasScoreChange =
-                  isEditing && Number(scoreTabInlineEdit!.scoreValue) !== score.score;
-                const hasDateChange =
-                  isEditing && scoreTabInlineEdit!.dateValue !== score.date;
-                const canConfirm =
-                  isEditing &&
-                  !!scoreTabInlineEdit!.dateValue.trim() &&
-                  !!scoreTabInlineEdit!.scoreValue.trim() &&
-                  (hasScoreChange || hasDateChange);
                 return (
                   <tr
                     key={`${score.character}-${score.date}-${i}`}
@@ -149,99 +143,28 @@ export const ScoresTab = () => {
                         {score.character}
                       </Button>
                     </td>
-                    {/* Date — editable when in edit mode */}
-                    <td className="px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
-                      {isEditing ? (
-                        <div className="flex flex-col gap-1">
-                          <DatePicker
-                            subtle compact wednesdayOnly
-                            value={scoreTabInlineEdit!.dateValue}
-                            onChange={(v) => setScoreTabInlineEdit((s) => s && { ...s, dateValue: v })}
-                          />
-                          {scoreTabInlineEdit!.dateValue &&
-                            scoreTabInlineEdit!.dateValue !== scoreTabInlineEdit!.origDate &&
-                            liveScores.some(
-                              (s) =>
-                                s.character === scoreTabInlineEdit!.origCharacter &&
-                                s.date === scoreTabInlineEdit!.dateValue
-                            ) && (
-                              <p className="text-[#A46666] text-xs">Warning — score exists for selected date</p>
-                            )}
-                        </div>
-                      ) : (
-                        <span className="text-tertiary">{score.date}</span>
-                      )}
-                    </td>
-                    {/* Score — editable when in edit mode */}
-                    <td className="px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
-                      {isEditing ? (
-                        <input
-                          type="number"
-                          value={scoreTabInlineEdit!.scoreValue}
-                          onChange={(e) => setScoreTabInlineEdit((s) => s && { ...s, scoreValue: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") inlineSaveScoreTab();
-                            if (e.key === "Escape") setScoreTabInlineEdit(null);
-                          }}
-                          className="w-[74px] bg-background border border-tertiary/20 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-accent/40 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          autoFocus
-                        />
-                      ) : (
-                        <span className={cn(score.score === 0 && "text-[#A46666]")}>
-                          {score.score.toLocaleString()}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-4">
-                        {isEditing ? (
-                          <>
-                            <Button
-                              variant="inline"
-                              onClick={inlineSaveScoreTab}
-                              disabled={!canConfirm}
-                              title="Confirm"
-                              className={cn(
-                                canConfirm ? "text-[#669A68] hover:text-white" : "text-[#669A68]/35 cursor-default"
-                              )}
-                            >
-                              <FaCheck size={14} style={{ marginBottom: "2px" }} />
-                            </Button>
-                            <Button variant="inline" onClick={() => setScoreTabInlineEdit(null)} title="Cancel" className="text-[#A46666] hover:text-white">
-                              <FaTimes size={16} style={{ marginBottom: "2px" }} />
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              variant="inline"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setScoreTabInlineEdit({
-                                  scoreId: score._id,
-                                  origCharacter: score.character,
-                                  origDate: score.date,
-                                  dateValue: score.date,
-                                  scoreValue: String(score.score),
-                                });
-                              }}
-                              title="Edit"
-                              className="text-tertiary/40 hover:text-accent"
-                            >
-                              <FaEdit size={14} style={{ marginBottom: "2px" }} />
-                            </Button>
-                            <Button
-                              variant="inline"
-                              onClick={(e) => { e.stopPropagation(); deleteScore(score.character, score.date, score._id); }}
-                              title="Delete"
-                              className="text-[#A46666]/40 hover:text-[#A46666]"
-                            >
-                              <FaTrash size={14} style={{ marginBottom: "2px" }} />
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                    <ScoreEditCells
+                      character={score.character}
+                      date={score.date}
+                      score={score.score}
+                      draft={isEditing ? scoreTabInlineEdit : null}
+                      onDraftChange={(patch) => setScoreTabInlineEdit((s) => s && { ...s, ...patch })}
+                      onEdit={() =>
+                        setScoreTabInlineEdit({
+                          scoreId: score._id,
+                          origCharacter: score.character,
+                          origDate: score.date,
+                          dateValue: score.date,
+                          scoreValue: String(score.score),
+                        })
+                      }
+                      onSave={inlineSaveScoreTab}
+                      onCancel={() => setScoreTabInlineEdit(null)}
+                      onDelete={() => deleteScore(score.character, score.date, score._id)}
+                      liveScores={liveScores}
+                      cellPadding="py-4"
+                      dateClassName="text-tertiary"
+                    />
                   </tr>
                 );
                 })}

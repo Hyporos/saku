@@ -1,6 +1,8 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { BOT_API } from "../constants";
+import { useNotifications } from "../../../context/notifications";
+import { isSessionExpired } from "../../../context/auth";
 import type { UserDoc, ExceptionDoc, CharDetail, LiveUser, LiveScore } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -38,54 +40,88 @@ export function useDataFetching() {
   const [usersLoading, setUsersLoading] = useState(false);
   const [exceptionsData, setExceptionsData] = useState<ExceptionDoc[]>(() => readCache<ExceptionDoc[]>(exceptionsCacheKey) ?? []);
   const [exceptionsLoading, setExceptionsLoading] = useState(false);
+  const [usersError, setUsersError] = useState(false);
+  const [exceptionsError, setExceptionsError] = useState(false);
+  const { notify } = useNotifications();
 
-  // Refs track whether data has been loaded so refreshX(false) can short-circuit
-  // without closing over state (which would cause new callback refs on every load).
-  const usersLoadedRef = useRef((readCache<UserDoc[]>(usersCacheKey)?.length ?? 0) > 0);
-  const exceptionsLoadedRef = useRef((readCache<ExceptionDoc[]>(exceptionsCacheKey)?.length ?? 0) > 0);
+  // The cache only paints the first frame: each mount still fetches once, so a reload shows
+  // what changed since. The refs let a section switch (force=false) skip a list already
+  // fetched, and share a request still in flight, without closing over state.
+  const usersLoadedRef = useRef(false);
+  const exceptionsLoadedRef = useRef(false);
+  const usersInFlightRef = useRef<Promise<void> | null>(null);
+  const exceptionsInFlightRef = useRef<Promise<void> | null>(null);
+  // While the cached copy is on screen the mount fetch runs without a spinner
+  const usersCachedRef = useRef(userData.length > 0);
+  const exceptionsCachedRef = useRef(exceptionsData.length > 0);
 
   const refreshUsers = useCallback((force = true): Promise<void> => {
     if (!force && usersLoadedRef.current) return Promise.resolve();
-    setUsersLoading(true);
-    return axios
+    if (!force && usersInFlightRef.current) return usersInFlightRef.current;
+    if (!usersCachedRef.current) setUsersLoading(true);
+    usersCachedRef.current = false;
+    const request = axios
       .get<UserDoc[]>(`${BOT_API}/bot/api/admin/users`)
       .then((res) => {
         const next = Array.isArray(res.data) ? res.data : [];
         setUserData(next);
+        setUsersError(false);
         usersLoadedRef.current = true;
         writeCache(usersCacheKey, next);
       })
-      .catch(console.error)
-      .finally(() => setUsersLoading(false)) as Promise<void>;
-  }, []);
+      .catch((e) => {
+        console.error(e);
+        setUsersError(true);
+        if (!isSessionExpired(e)) notify("error", "Couldn't load users and scores");
+      })
+      .finally(() => {
+        usersInFlightRef.current = null;
+        setUsersLoading(false);
+      }) as Promise<void>;
+    usersInFlightRef.current = request;
+    return request;
+  }, [notify]);
 
   const refreshExceptions = useCallback((force = true): Promise<void> => {
     if (!force && exceptionsLoadedRef.current) return Promise.resolve();
-    setExceptionsLoading(true);
-    return axios
+    if (!force && exceptionsInFlightRef.current) return exceptionsInFlightRef.current;
+    if (!exceptionsCachedRef.current) setExceptionsLoading(true);
+    exceptionsCachedRef.current = false;
+    const request = axios
       .get<ExceptionDoc[]>(`${BOT_API}/bot/api/admin/exceptions`)
       .then((res) => {
         const next = Array.isArray(res.data) ? res.data : [];
         setExceptionsData(next);
+        setExceptionsError(false);
         exceptionsLoadedRef.current = true;
         writeCache(exceptionsCacheKey, next);
       })
-      .catch(console.error)
-      .finally(() => setExceptionsLoading(false)) as Promise<void>;
-  }, []);
+      .catch((e) => {
+        console.error(e);
+        setExceptionsError(true);
+        if (!isSessionExpired(e)) notify("error", "Couldn't load exceptions");
+      })
+      .finally(() => {
+        exceptionsInFlightRef.current = null;
+        setExceptionsLoading(false);
+      }) as Promise<void>;
+    exceptionsInFlightRef.current = request;
+    return request;
+  }, [notify]);
 
   // ⎯⎯ Derived flat views ⎯⎯ //
 
-  const liveUsers: LiveUser[] = userData.map((u) => ({
+  // Memoized on the raw data: rebuilding these (every score, sorted) on each render made typing slow
+  const liveUsers: LiveUser[] = useMemo(() => userData.map((u) => ({
     id: u._id,
     graphColor: u.graphColor,
     characterCount: u.characters.length,
     username: u.username ?? null,
     nickname: u.nickname ?? null,
     role: u.role ?? null,
-  }));
+  })), [userData]);
 
-  const liveCharacters: CharDetail[] = userData.flatMap((u) =>
+  const liveCharacters: CharDetail[] = useMemo(() => userData.flatMap((u) =>
     u.characters.map((c) => {
       const participated = c.scores.filter((s) => s.score > 0).length;
       const total = c.scores.length;
@@ -96,9 +132,9 @@ export function useDataFetching() {
         participationRate: total > 0 ? Math.round((participated / total) * 100) : 0,
       };
     })
-  );
+  ), [userData]);
 
-  const liveScores: LiveScore[] = liveCharacters
+  const liveScores: LiveScore[] = useMemo(() => liveCharacters
     .flatMap((c) =>
       c.scores.map((s) => ({
         _id: s._id,
@@ -108,11 +144,11 @@ export function useDataFetching() {
         score: s.score,
       }))
     )
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => b.date.localeCompare(a.date)), [liveCharacters]);
 
   return {
-    userData, setUserData, usersLoading,
-    exceptionsData, exceptionsLoading,
+    userData, setUserData, usersLoading, usersError,
+    exceptionsData, exceptionsLoading, exceptionsError,
     refreshUsers, refreshExceptions,
     liveUsers, liveCharacters, liveScores,
   };

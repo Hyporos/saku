@@ -17,11 +17,18 @@ export default {
           DEFAULT: "#E4C6FF",
         },
         danger: {
-          DEFAULT: "#FFC3C6",
+          DEFAULT: "#A46666",
+          light: "#C87070",
         },
-        orange: {
-          DEFAULT: "#7C2D12",
-        }
+        success: "#669A68",
+        warn: {
+          DEFAULT: "#D4915E",
+          yellow: "#C8A855",
+        },
+        discord: {
+          DEFAULT: "#5865F2",
+          hover: "#4752C4",
+        },
       },
       keyframes: {
         lbIn: {

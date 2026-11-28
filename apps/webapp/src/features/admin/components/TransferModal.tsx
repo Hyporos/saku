@@ -56,7 +56,7 @@ export const TransferModal = () => {
         inputClassName={cn(inputCls)}
       />
       {isSelf && (
-        <p className="text-xs text-[#C87070] -mt-2">Cannot transfer to the same user.</p>
+        <p className="text-xs text-danger-light -mt-2">Cannot transfer to the same user.</p>
       )}
       <label className="flex items-center gap-3 cursor-pointer select-none">
         <Checkbox

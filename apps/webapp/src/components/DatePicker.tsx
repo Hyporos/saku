@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from "react";
 import dayjs from "dayjs";
 import { cn } from "../lib/utils";
 import { FaChevronLeft, FaChevronRight, FaRegCalendarAlt, FaArrowRight, FaTimes } from "react-icons/fa";
@@ -89,10 +89,24 @@ const DatePicker = (props: DatePickerProps) => {
   // Fixed viewport coords for the popup — prevents clipping by overflow containers
   const [popupPos, setPopupPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number }>({});
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const mainButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Closing from inside the calendar would drop focus on the page, so hand it back to the trigger
+  const close = () => {
+    const hadFocus = ref.current?.contains(document.activeElement);
+    setOpen(false);
+    if (hadFocus) mainButtonRef.current?.focus();
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || !open) return;
+    e.stopPropagation();
+    close();
+  };
 
   const adjustPopupPlacement = () => {
-    if (!ref.current) return;
-    const trigger = ref.current.querySelector("button");
+    const trigger = triggerRef.current;
     if (!trigger) return;
 
     const rect = trigger.getBoundingClientRect();
@@ -227,7 +241,7 @@ const DatePicker = (props: DatePickerProps) => {
     if (props.wednesdayOnly && dow !== 3) return;
     if (!isRange) {
       (props as DatePickerSingleProps).onChange(iso);
-      setOpen(false);
+      close();
       return;
     }
     const rangeProps = props as DatePickerRangeProps;
@@ -241,7 +255,7 @@ const DatePicker = (props: DatePickerProps) => {
         setPicking("to");
       } else {
         rangeProps.onRangeChange(rangeProps.from, iso);
-        setOpen(false);
+        close();
         setPicking("from");
       }
     }
@@ -271,63 +285,64 @@ const DatePicker = (props: DatePickerProps) => {
   };
 
   return (
-    <div ref={ref} className={cn("relative inline-block", props.className)}>
-      {/* Trigger — Button secondary base; active accent border when open, white text when a value is set */}
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
+    <div ref={ref} onKeyDown={onKeyDown} className={cn("relative inline-block", props.className)}>
+      {/* Trigger — the clear button sits beside the main button, not inside it, so both are real buttons */}
+      <div
+        ref={triggerRef}
         className={cn(
-          "group inline-flex items-center gap-2 bg-transparent border border-tertiary/20 rounded-lg px-3 text-sm",
+          "group inline-flex items-center bg-transparent border border-tertiary/20 rounded-lg text-sm",
           "text-tertiary hover:text-white hover:border-tertiary/40 active:bg-tertiary/[8%]",
-          "transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-tertiary/40",
-          props.compact ? "py-1" : "py-2",
-          // When open: active/pressed effect (matches Dropdown open state)
+          "transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-tertiary/40",
+          // When open: active/pressed effect (matches Select open state)
           open && "bg-tertiary/[8%] border-tertiary/40 text-white",
           // When a value is already set: white text to signal an active filter
           !open && hasValue && "text-white",
         )}
       >
-        <FaRegCalendarAlt
-          size={12}
-          className="flex-shrink-0 leading-none transition-colors mb-[2px] text-current opacity-50"
-        />
-        <span>{displayValue}</span>
+        <button
+          ref={mainButtonRef}
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className={cn(
+            "inline-flex items-center gap-2 px-3 cursor-pointer focus:outline-none",
+            props.compact ? "py-1" : "py-2",
+            props.clearable && hasValue && "pr-0",
+          )}
+        >
+          <FaRegCalendarAlt
+            size={12}
+            aria-hidden
+            className="flex-shrink-0 leading-none transition-colors mb-[2px] text-current opacity-50"
+          />
+          <span>{displayValue}</span>
+        </button>
         {props.clearable && hasValue && (
-          <span
-            role="button"
-            tabIndex={0}
-            onClick={(e) => {
-              e.stopPropagation();
+          <button
+            type="button"
+            onClick={() => {
               if (isRange) {
                 (props as DatePickerRangeProps).onRangeChange("", "");
                 setPicking("from");
               } else {
                 (props as DatePickerSingleProps).onChange("");
               }
+              mainButtonRef.current?.focus();
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                e.stopPropagation();
-                if (isRange) {
-                  (props as DatePickerRangeProps).onRangeChange("", "");
-                  setPicking("from");
-                } else {
-                  (props as DatePickerSingleProps).onChange("");
-                }
-              }
-            }}
-            className="ml-0.5 inline-flex items-center justify-center text-[#A46666] hover:text-white transition-colors"
+            className="hit-area relative self-stretch inline-flex items-center justify-center pl-2.5 pr-3 text-danger hover:text-white transition-colors focus:outline-none"
             aria-label="Clear date"
           >
             <FaTimes size={12} className="text-current transition-colors" />
-          </span>
+          </button>
         )}
-      </button>
+      </div>
 
       {/* Calendar dropdown — fixed so it is never clipped by overflow:hidden ancestors */}
       {visible && (
         <div
+          role="dialog"
+          aria-label={isRange ? "Choose a date range" : "Choose a date"}
           className={cn(
             "fixed z-[300] bg-panel border border-tertiary/[8%] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] p-4 transition-all duration-[180ms]",
             popupSideY === "up"
@@ -369,16 +384,18 @@ const DatePicker = (props: DatePickerProps) => {
             <button
               type="button"
               onClick={() => setViewing((v) => v.subtract(1, "month"))}
+              aria-label="Previous month"
               className="p-1.5 rounded-lg text-tertiary hover:text-white hover:bg-background/60 transition-colors"
             >
               <FaChevronLeft size={9} />
             </button>
-            <span className="text-sm font-medium select-none">
+            <span className="text-sm font-medium select-none" aria-live="polite">
               {MONTHS[viewing.month()]} {viewing.year()}
             </span>
             <button
               type="button"
               onClick={() => setViewing((v) => v.add(1, "month"))}
+              aria-label="Next month"
               className="p-1.5 rounded-lg text-tertiary hover:text-white hover:bg-background/60 transition-colors"
             >
               <FaChevronRight size={9} />
@@ -411,6 +428,8 @@ const DatePicker = (props: DatePickerProps) => {
                   type="button"
                   disabled={disabled}
                   onClick={() => handleDayClick(iso)}
+                  aria-label={dayjs(iso).format("dddd, MMMM D, YYYY")}
+                  aria-pressed={isSelected}
                   onMouseEnter={() => !disabled && isRange && handleHoverEnter(iso)}
                   onMouseLeave={() => isRange && handleHoverLeave()}
                   className={cn(

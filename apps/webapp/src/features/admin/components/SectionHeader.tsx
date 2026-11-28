@@ -44,7 +44,7 @@ export const SectionHeader = ({
             className="md:h-[30px] md:w-auto md:px-3"
           >
             <FaPlus size={11} className="mb-px shrink-0" />
-            <span className="hidden md:inline">Add New</span>
+            <span className="max-md:sr-only">Add New</span>
           </Button>
         )}
       </div>

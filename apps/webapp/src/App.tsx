@@ -1,13 +1,21 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import Notifications from "./components/Notifications";
-import useAuth from "./hooks/useAuth";
+import { useAuth } from "./context/auth";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
-import Dashboard from "./pages/Dashboard";
-import AdminPanel from "./pages/AdminPanel";
-import Login from "./pages/Login";
+import BeesOnly from "./pages/BeesOnly";
+
+// Each page is its own chunk: the admin never downloads the dashboard's chart library
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const AdminPanel = lazy(() => import("./pages/AdminPanel"));
+const Login = lazy(() => import("./pages/Login"));
+
+// Fallbacks take the box of the page that replaces them, so nothing jumps when it arrives
+const PAGE_FALLBACK = <div className="flex flex-1 min-h-0" />;
+const LOGIN_FALLBACK = <div className="bg-background h-dvh" />;
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -20,9 +28,8 @@ const AppLayout = ({ children, noFooter = false }: { children: React.ReactNode; 
   </div>
 );
 
-// Redirect to /login if unauthenticated; redirect to / if bee access is required
-// but the user isn't a bee. Shows a blank loading state while the session resolves.
-const OWNER_ID = import.meta.env.VITE_OWNER_ID as string | undefined;
+// Redirect to /login if unauthenticated; send a member who is not a bee to /bees-only when the
+// page needs a bee (never back to "/", which would bounce them to /admin again).
 const ProtectedRoute = ({
   children,
   requireBee = false,
@@ -34,20 +41,22 @@ const ProtectedRoute = ({
 
   if (isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center text-tertiary/50 text-sm">
+      <div role="status" className="flex flex-1 items-center justify-center text-tertiary/50 text-sm">
         Loading...
       </div>
     );
   }
 
   if (!user) return <Navigate to="/login" replace />;
-  if (
-    requireBee &&
-    !(user.isBee || user.id === OWNER_ID)
-  )
-    return <Navigate to="/" replace />;
+  if (requireBee && !user.isBee) return <Navigate to="/bees-only" replace />;
 
   return <>{children}</>;
+};
+
+// "/" is where login lands: bees (and the owner) go to the admin, everyone else to /bees-only
+const RootRedirect = () => {
+  const { user } = useAuth();
+  return <Navigate to={user?.isBee ? "/admin" : "/bees-only"} replace />;
 };
 
 // All /admin/* routes render the same component — extract once to avoid repeating
@@ -55,7 +64,9 @@ const ProtectedRoute = ({
 const AdminRoute = () => (
   <ProtectedRoute requireBee>
     <AppLayout noFooter>
-      <AdminPanel />
+      <Suspense fallback={PAGE_FALLBACK}>
+        <AdminPanel />
+      </Suspense>
     </AppLayout>
   </ProtectedRoute>
 );
@@ -69,10 +80,32 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          <Route
+            path="/login"
+            element={
+              <Suspense fallback={LOGIN_FALLBACK}>
+                <Login />
+              </Suspense>
+            }
+          />
 
-          {/* Root redirects to admin */}
-          <Route path="/" element={<Navigate to="/admin" replace />} />
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <RootRedirect />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/bees-only"
+            element={
+              <ProtectedRoute>
+                <BeesOnly />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Dashboard still accessible directly */}
           <Route
@@ -80,7 +113,9 @@ function App() {
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <Dashboard />
+                  <Suspense fallback={PAGE_FALLBACK}>
+                    <Dashboard />
+                  </Suspense>
                 </AppLayout>
               </ProtectedRoute>
             }
@@ -98,7 +133,7 @@ function App() {
           <Route path="/admin/scheduled-tasks"   element={<AdminRoute />} />
 
           {/* Catch-all redirect */}
-          <Route path="*" element={<Navigate to="/admin" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </BrowserRouter>
       </AuthProvider>

@@ -7,6 +7,7 @@
     "dev": "concurrently -n vite,server -c cyan,magenta \"vite\" \"node src/server.js\"",
     "build": "tsc && vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
+    "test": "vitest run",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"

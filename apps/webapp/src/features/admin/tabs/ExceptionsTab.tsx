@@ -16,7 +16,7 @@ import { Button } from "../../../components/Button";
 
 export const ExceptionsTab = () => {
   const {
-    exceptionsLoading, filteredExceptions, pagedExcs, excPageCount,
+    exceptionsLoading, exceptionsError, refreshExceptions, filteredExceptions, pagedExcs, excPageCount,
     excSearch, setExcSearch, excPage, setExcPage,
     excSort, setExcSort, selExcs, setSelExcs,
     excInlineEdit, setExcInlineEdit,
@@ -44,6 +44,8 @@ export const ExceptionsTab = () => {
         />
       }
       loading={exceptionsLoading}
+      error={exceptionsError}
+      onRetry={() => refreshExceptions()}
       isEmpty={pagedExcs.length === 0}
       empty={
         <EmptyState
@@ -153,7 +155,7 @@ export const ExceptionsTab = () => {
                               disabled={!canConfirm}
                               title="Confirm"
                               className={cn(
-                                canConfirm ? "text-[#669A68] hover:text-white" : "text-[#669A68]/35 cursor-default"
+                                canConfirm ? "text-success hover:text-white" : "text-success/35 cursor-default"
                               )}
                             >
                               <FaCheck size={14} style={{ marginBottom: "2px" }} />
@@ -162,7 +164,7 @@ export const ExceptionsTab = () => {
                               variant="inline"
                               onClick={() => setExcInlineEdit(null)}
                               title="Cancel"
-                              className="text-[#A46666] hover:text-white"
+                              className="text-danger hover:text-white"
                             >
                               <FaTimes size={16} style={{ marginBottom: "2px" }} />
                             </Button>
@@ -184,7 +186,7 @@ export const ExceptionsTab = () => {
                               variant="inline"
                               onClick={(e) => { e.stopPropagation(); deleteException(exc._id, exc.name); }}
                               title="Delete"
-                              className="text-[#A46666]/40 hover:text-[#A46666]"
+                              className="text-danger/40 hover:text-danger"
                             >
                               <FaTrash size={14} style={{ marginBottom: "2px" }} />
                             </Button>

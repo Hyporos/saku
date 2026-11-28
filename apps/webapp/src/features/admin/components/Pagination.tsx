@@ -19,6 +19,7 @@ export const Pagination = ({ page, total, pageCount, onPrev, onNext }: Paginatio
         size="sm"
         disabled={page <= 1}
         onClick={onPrev}
+        className="hit-area"
       >
         Prev
       </Button>
@@ -27,6 +28,7 @@ export const Pagination = ({ page, total, pageCount, onPrev, onNext }: Paginatio
         size="sm"
         disabled={page >= pageCount}
         onClick={onNext}
+        className="hit-area"
       >
         Next
       </Button>

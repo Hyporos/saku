@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect } from "react";
 import axios from "axios";
 import { BOT_API } from "../constants";
+import { useNotifications } from "../../../context/notifications";
+import { isSessionExpired } from "../../../context/auth";
 import type { ActionLogEntry } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -11,6 +13,8 @@ const MAX_ENTRIES = 500;
 
 export const useActionLog = () => {
   const [actionLog, setActionLog] = useState<ActionLogEntry[]>([]);
+  const [actionLogError, setActionLogError] = useState(false);
+  const { notify } = useNotifications();
 
   const refreshActionLog = useCallback(async () => {
     try {
@@ -18,10 +22,13 @@ export const useActionLog = () => {
         params: { limit: MAX_ENTRIES },
       });
       setActionLog(Array.isArray(res.data) ? res.data : []);
+      setActionLogError(false);
     } catch (error) {
       console.error("Failed to fetch action log:", error);
+      setActionLogError(true);
+      if (!isSessionExpired(error)) notify("error", "Couldn't load the action log");
     }
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     refreshActionLog();
@@ -33,5 +40,5 @@ export const useActionLog = () => {
       .then(() => setActionLog([]));
   }, []);
 
-  return { actionLog, clearActionLog, refreshActionLog };
+  return { actionLog, actionLogError, clearActionLog, refreshActionLog };
 };
