@@ -81,9 +81,7 @@ const announceBirthdays = async (client) => {
  * One job in a named timezone has none of that: cron resolves the zone itself, so the DST shift is
  * handled, and nothing is precomputed per person.
  */
-const setBirthdays = (client) => {
-  new cron.CronJob("0 0 * * *", () => announceBirthdays(client), null, true, BIRTHDAY_TZ);
-};
+const setBirthdays = (client) => new cron.CronJob("0 0 * * *", () => announceBirthdays(client), null, true, BIRTHDAY_TZ);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -93,8 +91,9 @@ const ANNIVERSARY_CHANNEL_ID = CHANNELS.SAKU;
  * Schedules a daily midnight UTC job that announces server join anniversaries.
  *
  * @param {Object} client - The Discord.js client.
+ * @returns {Object} The running CronJob.
  */
-const setAnniversaries = (client) => {
+const setAnniversaries = (client) =>
   new cron.CronJob(
     "0 0 * * *",
     async () => {
@@ -168,7 +167,6 @@ const setAnniversaries = (client) => {
     true,
     "UTC"
   );
-};
 
 // announceBirthdays is exported for the test suite: the schedule only fires on the 1st, so there is
 // otherwise no way to exercise it without waiting for the calendar.

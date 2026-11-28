@@ -8,8 +8,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 require("dotenv").config();
 const express = require("express");
+const mongoose = require("mongoose");
 const routes = require("./api/index.js");
 const { loadDstOffset, saveDstState, JOB_DEFINITIONS, computeNextRun, startAllJobs } = require("./scheduling/registry.js");
+const { setBirthdays, setAnniversaries } = require("./scheduling/jobs.js");
+const { stopLatencyMonitor } = require("./scheduling/latencyMonitor.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -103,8 +106,6 @@ app.set("cronRegistry", {
   computeNextRun: (def) => computeNextRun(def, dstOffset),
 });
 
-startAllJobs(client, activeJobs, dstOffset);
-
 // Grab all of the slash command files
 client.commands = new Collection();
 
@@ -150,5 +151,49 @@ for (const file of eventFiles) {
   else client.on(event.name, run);
 }
 
-// Log in to Discord with the bot's token
-client.login(process.env.DISCORD_TOKEN);
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+// Startup and shutdown
+
+// Jobs started here rather than in ready.js, so shutdown can stop every one of them.
+const otherJobs = [];
+
+// The database first: commands, jobs and the ready handler all read it, and a connect that was never
+// awaited left them waiting in mongoose's buffer, or failed as an unhandled rejection.
+async function start() {
+  try {
+    await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 15_000 });
+  } catch (error) {
+    console.error(`Error - Could not connect to MongoDB, check MONGO_URI: ${error.message}`);
+    process.exit(1);
+  }
+  console.log("Connected to MongoDB");
+
+  startAllJobs(client, activeJobs, dstOffset);
+  otherJobs.push(setBirthdays(client), setAnniversaries(client));
+
+  // Log in to Discord with the bot's token
+  await client.login(process.env.DISCORD_TOKEN);
+}
+
+// Stops taking new work, then closes the connections, so a restart from the panel does not cut a
+// write off halfway. Forced after ten seconds in case a close hangs.
+let stopping = false;
+async function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal} received, shutting down`);
+  setTimeout(() => process.exit(0), 10_000).unref();
+
+  for (const job of [...Object.values(activeJobs), ...otherJobs]) job.stop();
+  stopLatencyMonitor();
+  await client.destroy().catch((error) => console.error("Error - Could not close the Discord client:", error));
+  await mongoose.disconnect().catch((error) => console.error("Error - Could not close MongoDB:", error));
+  process.exit(0);
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+start().catch((error) => {
+  console.error("Error - Saku could not start:", error);
+  process.exit(1);
+});

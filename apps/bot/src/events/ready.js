@@ -1,8 +1,6 @@
 const { Events } = require("discord.js");
-const mongoose = require("mongoose");
 const os = require("os");
 const { checkForCrashes } = require("../scheduling/health.js");
-const { setBirthdays, setAnniversaries } = require("../scheduling/jobs.js");
 const { startLatencyMonitor } = require("../scheduling/latencyMonitor.js");
 const { refreshRosterMeta, refreshServerExtras, setChatCommandId } = require("../features/chat/index.js");
 const { reconcileStarboard } = require("../domain/starboard.js");
@@ -16,9 +14,6 @@ module.exports = {
   async execute(client) {
     // Set the activity of the bot
     client.user.setActivity("MapleStory | /help");
-
-    // Connect to the database
-    mongoose.connect(process.env.MONGO_URI);
 
     // Warm the caches everything else reads from, so nothing depends on a lazy fetch later. Members
     // back the roster's person search and pronoun lookups; emotes back Saku's own emote list and the
@@ -50,9 +45,6 @@ module.exports = {
       const channel = client.channels.cache.get(CHANNELS.CRASH_LOG);
       checkForCrashes(channel);
     }
-
-    await setBirthdays(client);
-    setAnniversaries(client);
 
     // Start the server latency monitor. Its failure must not skip the catch-ups below.
     await startLatencyMonitor(client).catch((error) => console.error("Error - Could not start the latency monitor:", error));
