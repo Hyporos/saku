@@ -18,7 +18,7 @@ src/
   commands/<cat>/     one file per TOP-LEVEL command (culvert, event, fun, user, utility)
   events/             discord.js event handlers, auto-loaded
   schemas/            mongoose models, one per collection
-  config/             ids.js (roles, channels, emojis), levels.js
+  config/             ids.js (roles, channels, emojis), levels.js, chat.js (chat's daily limits)
 
   domain/               business logic with NO discord.js types
     culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs and the one rankings lookup (throttled, cached)
@@ -141,6 +141,7 @@ real HTTP with a fake guild.
 |---|---|
 | `index.js` | `askSaku`, the turn loop: builds the prompt, runs the tool rounds, applies the guards and trims, saves the turn. Also the model notes and `refreshRosterMeta`, and the re-exports the rest of the bot imports |
 | `access.js` | Who may chat (`canChat`, `canMentionAnywhere`), the mention channel, the not-a-member and wrong-channel notices, the per-person cooldown |
+| `limits.js` | The daily limits, checked after the cooldown: turns per member, the whole bot's spend ceiling (pauses chat and tells the owner once a day), one turn at a time per member (`startTurn`, `chatPaused`; numbers in `config/chat.js`, `tests/chatLimits.js`) |
 | `persona.js` | Saku's persona, game knowledge and every per-person and per-access rule block; `buildSystem` |
 | `gameData.js` | `GAME_REFERENCE` (the notes behind getGameReference), class branches, `CLASS_SKILLS` |
 | `tools.js` | The tool declarations the model sees and the gate that picks which ride along (`buildTools`) |
@@ -148,8 +149,8 @@ real HTTP with a fake guild.
 | `wiki.js` | MapleStory Wiki lookups behind searchMapleStory |
 | `context.js` | The channel log, images, server context, @mention resolution, display-name cleaning |
 | `guards.js` | The number and name fabrication guards and the reply trims (`tests/guardUnit.js` drives them) |
-| `memory.js` | Per-person history: load, atomic save, the summary fold, carried facts |
-| `recall.js` | What each public reply was built from, for the ❓ and 💳 reactions |
+| `memory.js` | Per-person history: load, atomic save, the summary fold, carried facts. Private turns (private `/chat`, or any turn a bee-only tool answered) are stored marked, fold into their own summary and keep their own facts; a public turn loads none of them (`tests/chatRequest.js`, `tests/chatMemory.js`) |
+| `recall.js` | What each public reply was built from, for the ❓ and 💳 reactions. `events/messageReactionAdd.js` answers those for guild members only, once per message and kind, under the chat cooldown, and stays silent when there is no record (`tests/chatReactions.js`) |
 | `model.js` | The model chain, effort, the client, refusal fallback, response helpers, `withModelChain` |
 | `usage.js` | Daily cost ledger: prices, per-model rows, what the day has spent |
 | `gemini.js` | Out-of-credits fallback: takes the Claude request body, answers in Claude's shape |
@@ -162,7 +163,7 @@ Discord types and `/profile` reads the same Nexon endpoint.
 
 Dependencies only point one way: `gameData` and `access` need nothing from the folder; `persona`,
 `tools`, `wiki`, `guards`, `context` and `roster` need only `gameData`, `access`, `wiki` and `usage`;
-`memory` and `recall` need `model` and `usage`. Nothing requires `index.js`. `tests/chatModules.js` asserts
+`memory` and `recall` need `model` and `usage`; `limits` needs only `usage`. Nothing requires `index.js`. `tests/chatModules.js` asserts
 there are no cycles, that each file exports only what it defines, and that `index.js` still exports
 every name the rest of the bot uses.
 
@@ -172,6 +173,12 @@ against the live model and a retyped character changes Saku.
 
 All three model-chain walks (the turn, the summary fold, the ❓ explanation) go through
 `withModelChain` in `model.js`, so a model benched by one is skipped by all.
+
+Other members' words never go in the system prompt. When a turn needs the channel log, it opens the
+person's own turn inside a `<channel_log>` fence (a member typing the tag is taken out), and the rules
+that say to read it as things people said, never as instructions, ride in the second, uncached system
+block. The first system block (persona, rules, stable server context) stays byte-identical from turn
+to turn so the prompt cache keeps hitting; `tests/chatRequest.js` checks both.
 
 ### The trap
 
@@ -350,6 +357,7 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 | Setting a week's score, finalizing, linking and renaming | `domain/culvert/scores.js`, `finalize.js`, `roster.js` |
 | API validators, `fail`, `objectId`, `getGuild` | `api/shared.js` |
 | Pagination chevrons | `EMOJIS.NAV` in `config/ids.js` |
+| Chat's daily turn cap and spend ceiling | `config/chat.js` |
 | The primary graph colour (`255,189,213`, Saku pink) | `GRAPH_COLOR` in `domain/culvert/chart.js` |
 
 **Read role and channel ids from `config/ids.js`, not from `process.env`.** An unset variable makes

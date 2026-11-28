@@ -208,4 +208,7 @@ const buildTools = (bee, priv, message = "") => {
   return bee && priv ? [...base, ...BEE_TOOLS] : base;
 };
 
-module.exports = { ROSTER_NAMES, buildTools };
+// A turn that used one of these is stored as private, whatever else it was.
+const BEE_TOOL_NAMES = new Set(BEE_TOOLS.map((t) => t.name));
+
+module.exports = { ROSTER_NAMES, BEE_TOOL_NAMES, buildTools };

@@ -11,8 +11,8 @@ Last updated: 2026-11-28
 | `user` | Discord id, birthday month (no day, no year), the year their birthday was last announced, level and XP | Until deleted by hand |
 | `culvert` | Discord id, their characters (name, member since, graph colour, every weekly score) | Until deleted by hand: the score history is kept on purpose |
 | `weeks` | Each week's snapshot: character names and scores | Never expires: the guild's record |
-| `saku_chats` | Discord id, recent chat turns as text, a summary and facts Saku learned | 30 days after the last chat |
-| `saku_usage` | Chat spend per day (requests and tokens) | 30 days |
+| `saku_chats` | Discord id, recent chat turns as text, a summary and facts Saku learned. Turns from private `/chat` (and any that used a bee-only lookup) are marked private, with their own summary and facts, and are left out of public replies; turns stored before the mark count as public | 30 days after the last chat |
+| `saku_usage` | Chat spend per day (requests and tokens), and how many chat turns each member (by Discord id) had that day, for the daily cap | 30 days |
 | `actionLog` | Admin actions with the bee's Discord id; an unlinked character's snapshot, so `/character restore` can put it back | 90 days |
 | `starboard` | A starred message's text, attachment links, author id and name, only from channels everyone in the server can see (posts made before that rule stay); the text and links are replaced when the original is edited | Until deleted; removed when the original message is deleted |
 | `event` | Discord id, mob count for the guild event | Until deleted by hand |

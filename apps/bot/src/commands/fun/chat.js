@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, MessageFlags } = require("discord.js");
-const { askSaku, isBee, canChat, collectImages, onCooldown, NOT_MEMBER_NOTICE } = require("../../features/chat/index.js");
+const { askSaku, startTurn, isBee, canChat, collectImages, onCooldown, NOT_MEMBER_NOTICE } = require("../../features/chat/index.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -40,9 +40,11 @@ module.exports = {
       });
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const gate = await startTurn(interaction.user.id, interaction.client);
+    if (gate.notice) return interaction.reply({ content: gate.notice, flags: MessageFlags.Ephemeral });
 
     try {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const username = interaction.member?.displayName || interaction.user.username;
       const images = attachment ? await collectImages([attachment]) : [];
       const reply = await askSaku({
@@ -68,6 +70,8 @@ module.exports = {
       // Guarded: if the failure was the interaction itself timing out, the edit throws too, and that
       // second throw is what actually reached the console as an unhandled rejection.
       await interaction.editReply("Error - Saku's brain short-circuited. Try again in a moment.").catch(() => {});
+    } finally {
+      gate.release();
     }
   },
 };

@@ -1,15 +1,17 @@
 const { Events } = require("discord.js");
 const { syncStarboard, isStarEmoji, fetchFullReaction, starRejection, rejectStar, STARBOARD_CHANNEL_ID } = require("../domain/starboard.js");
-const { recallTurn, formatTurnUsage, explainTurn, onCooldown } = require("../features/chat/index.js");
+const { recallTurn, formatTurnUsage, explainTurn, onCooldown, canChat, chatPaused } = require("../features/chat/index.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const EXPLAIN_EMOJI = "❓";
 const RECEIPT_EMOJI = "💳";
-const FORGOTTEN = "I don't have the working for that one any more, sorry. Ask me again and react to the new reply.";
 
-// ❓ shows what a reply was built on, 💳 shows what it cost. Both only apply to Saku's own replies,
-// and only to ones still in the turn memory, which is the recent few hundred.
+// ❓ shows what a reply was built on, 💳 shows what it cost. Both only apply to Saku's own replies that
+// are still in the turn memory (the recent few hundred), only for guild members, and each kind answers
+// once per message: a later reaction of the same kind does nothing. Anything else gets no reply at
+// all, so a reaction on a reminder or a starboard post stays quiet. Both share the chat cooldown, and
+// ❓ (a real request) also rests while chat is paused for the day.
 async function handleSakuReaction(reaction, user) {
   const emoji = reaction.emoji.name;
   if (emoji !== EXPLAIN_EMOJI && emoji !== RECEIPT_EMOJI) return false;
@@ -17,24 +19,29 @@ async function handleSakuReaction(reaction, user) {
   const message = reaction.message;
   if (message.author?.id !== reaction.client.user.id) return false;
 
+  const member = message.guild ? await message.guild.members.fetch(user.id).catch(() => null) : null;
+  if (!canChat(member, user.id)) return true;
+
   const record = recallTurn(message.id);
-  if (!record) {
-    await message.reply({ content: FORGOTTEN, allowedMentions: { parse: [] } }).catch(() => {});
-    return true;
-  }
+  if (!record) return true;
+  record.answered ??= new Set();
+  if (record.answered.has(emoji)) return true;
+  if (onCooldown(user.id)) return true;
 
   if (emoji === RECEIPT_EMOJI) {
     // Free: everything on the card was measured while the reply was being produced.
+    record.answered.add(emoji);
     await message.reply({ content: formatTurnUsage(record), allowedMentions: { parse: [] } }).catch(() => {});
     return true;
   }
 
-  // Explaining costs a real request, so it shares the chat rate limit rather than being free to spam.
-  if (onCooldown(user.id)) return true;
+  if (await chatPaused(reaction.client)) return true;
+  // Marked before the request goes out, so a second ❓ landing meanwhile can't buy another one.
+  record.answered.add(emoji);
   await message.channel.sendTyping().catch(() => {});
   const explanation = await explainTurn(record);
   await message
-    .reply({ content: explanation ?? "I couldn't put the working together just now, try again in a moment.", allowedMentions: { parse: [] } })
+    .reply({ content: explanation ?? "I couldn't put the working together just now, sorry.", allowedMentions: { parse: [] } })
     .catch(() => {});
   return true;
 }

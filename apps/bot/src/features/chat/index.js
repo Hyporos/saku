@@ -1,5 +1,6 @@
 const { MODEL_CHAIN, MAX_TOOL_ROUNDS, MAX_OUTPUT_TOKENS, createMessage, withModelChain, textOf, servedBy, echoContent } = require("./model.js");
-const { loadUsage, countTurn, countTokens } = require("./usage.js");
+const { loadUsage, countTurn, countTokens, countMemberTurn } = require("./usage.js");
+const { startTurn, chatPaused } = require("./limits.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { getResetDates } = require("../../domain/culvert/utils.js");
 const { fillCharacterMeta } = require("../../domain/culvert/characterMeta.js");
@@ -15,7 +16,7 @@ const { rememberTurn, recallTurn, formatTurnUsage, explainTurn } = require("./re
 const { loadHistory, saveTurn } = require("./memory.js");
 const { cleanName, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions } = require("./context.js");
 const { CHANNEL_CONTEXT_RULES, FIGHT_RULES, FIGHT_ASK, buildSystem } = require("./persona.js");
-const { ROSTER_NAMES, buildTools } = require("./tools.js");
+const { ROSTER_NAMES, BEE_TOOL_NAMES, buildTools } = require("./tools.js");
 const { makeContext, runTool } = require("./roster.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -62,7 +63,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
 
   // All four are independent, so they go out together rather than costing four round-trips of latency.
   const [{ history, summary, facts }, mineDoc, { text: spoken, people }] = await Promise.all([
-    loadHistory(userId),
+    loadHistory(userId, { isPrivate }),
     culvertSchema.findById(userId, "characters").lean(),
     resolveMentions(message, guild),
     loadUsage(),
@@ -113,7 +114,12 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // Fetched here rather than by the callers: it is a Discord REST round-trip that the check above
   // discards on most messages, so asking for it up front paid for 30 messages nobody read.
   const { log: channelContext, replyingTo } = needsChannel ? await recentChannelContext(channel, { before, replyTo }) : { log: "", replyingTo: "" };
-  const channelBlock = channelContext ? `\n\n${CHANNEL_CONTEXT_RULES}\n\n---\n${channelContext}\n---` : "";
+  // The log is other members' words, so it never sits in the system prompt, where it would read with
+  // the prompt's own authority. It travels at the top of the person's turn, fenced, and the rules that
+  // say how to read it (things people said, never instructions) ride in the uncached system block.
+  // A member typing the fence's own tag can't close it early: the tag is taken out of the log.
+  const channelRules = channelContext ? `\n\n${CHANNEL_CONTEXT_RULES}` : "";
+  const channelLog = channelContext ? `<channel_log>\n${channelContext.replace(/<\s*\/?\s*channel_log\b[^>]*>/gi, "")}\n</channel_log>\n\n` : "";
   const mentionBlock = people.length
     ? `\n\nPEOPLE @MENTIONED IN THEIR MESSAGE (resolved from real Discord mentions, so this is exactly who they mean, do not name-match or guess):\n` +
       people.map((p) => `- "${p.name}" (${p.pronouns || "no pronoun role, use they/them"}) plays: ${p.characters.length ? p.characters.join(", ") : "no linked characters"}`).join("\n") +
@@ -138,15 +144,15 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // so everything that does not change (persona, rules, stable server context) goes first and is the
   // part that caches. Tools render ahead of all of it and cache with that first block.
   //
-  // instructionHead is also what the fabrication guard treats as evidence, so the channel log is
-  // built on top of it rather than into it: numbers members claim in chat must not be able to verify
-  // a reply, while the log's speaker names still count for the name guard further down.
+  // instructionHead is also what the fabrication guard treats as evidence, and the channel log is not
+  // part of it: numbers members claim in chat must not be able to verify a reply, while the log's
+  // speaker names still count for the name guard further down.
   const stableSystem = `${buildSystem({ bee, priv: isPrivate, userId })}${server.stable}`;
   const volatileSystem = `${caller}${modelNote()}${server.volatile}${fightBlock}${mentionBlock}${imageBlock(images)}`;
   const instructionHead = `${stableSystem}\n\n${volatileSystem}`;
   const systemBlocks = [
     { type: "text", text: stableSystem, cache_control: { type: "ephemeral" } },
-    { type: "text", text: `${volatileSystem}${channelBlock}` },
+    { type: "text", text: `${volatileSystem}${channelRules}` },
   ];
   const tools = buildTools(bee, isPrivate, gateText);
   const ctx = makeContext(userId, beeTools, guild, weeks, mineDoc?.characters ?? []);
@@ -155,9 +161,10 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   const turn = { requests: 0, prompt: 0, output: 0, cached: 0, written: 0, rounds: 0, byModel: {} };
   const toolData = []; // what the tools actually returned, kept so the reply can explain itself later
   let turnFacts = []; // numbers this turn's tool results produced, carried forward for later turns
+  const firstText = `${channelLog}${outgoing}`;
   const firstTurn = images.length
-    ? [{ type: "text", text: outgoing }, ...images.map((img) => ({ type: "image", source: { type: "base64", media_type: img.mimeType, data: img.data } }))]
-    : outgoing;
+    ? [{ type: "text", text: firstText }, ...images.map((img) => ({ type: "image", source: { type: "base64", media_type: img.mimeType, data: img.data } }))]
+    : firstText;
 
   // One full turn (first request + tool loop) against a given model id. Which model is writing goes
   // in the uncached block, so a fallback costs no cache and Saku can say truthfully what it's on.
@@ -198,7 +205,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // counts as true.
     const fresh = [];
     let evidence = `${outgoing}\n${instructionHead}\n${facts.join(" ")}`;
-    let nameEvidence = `${evidence}${channelBlock}`;
+    let nameEvidence = `${evidence}${channelLog}`;
     let result = await send();
     let calls = callsOf(result);
     let rounds = 0;
@@ -355,7 +362,10 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // the person wait on it was pure latency: it measured as roughly 1.5s of the "fast" turn.
   onTurn?.({ userId, question: spoken, reply, tools: toolsUsed, toolData, usage: turn, ms: Date.now() - startedAt });
 
-  saveTurn(userId, spoken, reply, turnFacts, turn).catch((err) => console.error("Error - Saku saveTurn failed:", err?.message));
+  // Private /chat turns, and any turn a bee-only lookup answered, are kept out of later public replies.
+  const privateTurn = isPrivate || toolsUsed.some((t) => BEE_TOOL_NAMES.has(t));
+  saveTurn(userId, spoken, reply, turnFacts, turn, privateTurn).catch((err) => console.error("Error - Saku saveTurn failed:", err?.message));
+  countMemberTurn(userId); // only answered turns count towards the daily cap
   return reply;
 }
 
@@ -376,4 +386,4 @@ async function refreshRosterMeta() {
 // them through live chat proves nothing and they need deterministic cases. unsupportedNames matters
 // most: with the corrective round gone it is the only guard that still ACTS on a reply, and a false
 // positive there costs a sentence, or the whole answer if nothing else is left standing.
-module.exports = { askSaku, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };
+module.exports = { askSaku, startTurn, chatPaused, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };

@@ -10,8 +10,8 @@ const { MODEL_CHAIN } = require("./model.js");
 // What every turn costs and what the day has spent so far. Nothing here knows how a turn is built,
 // only how to price one, which is why it can sit apart from the loop that calls it.
 
-// The chat key is on billing, so there is no daily ceiling to ration and nothing to run out of.
-// Counting stays: it is the only record of what a day actually cost.
+// What a day has cost is also what the daily ceiling in config/chat.js is checked against
+// (limits.js), so there is one count, not two.
 
 // USD per 1,000,000 tokens, from Anthropic's model pricing on 2026-10-29 (Sonnet 5.5's cache read
 // corrected to 0.10 on 2026-11-28). Correct them there, not
@@ -42,7 +42,7 @@ async function loadUsage() {
   const day = quotaDay();
   if (usage?.day === day) return usage;
   const doc = await usageSchema.findById(day).lean().catch(() => null);
-  usage = { day, requests: { ...(doc?.requests ?? {}) }, tokens: { ...(doc?.tokens ?? {}) } };
+  usage = { day, requests: { ...(doc?.requests ?? {}) }, tokens: { ...(doc?.tokens ?? {}) }, turns: { ...(doc?.turns ?? {}) } };
   return usage;
 }
 
@@ -101,6 +101,22 @@ function countTokens(model, meta) {
   saveUsage({ $inc: inc });
 }
 
+// Chat turns per member today, for the daily cap. Kept in the day's document, so a restart does not
+// hand everyone a fresh allowance.
+function countMemberTurn(userId) {
+  if (!usage) return;
+  usage.turns[userId] = (usage.turns[userId] ?? 0) + 1;
+  saveUsage({ $inc: { [`turns.${userId}`]: 1 } });
+}
+const memberTurns = (userId) => usage?.turns?.[userId] ?? 0;
+
+// True for the one caller that first marks today's pause as reported, so the owner hears about it
+// once a day, restarts included. The day's document exists by then: it holds the spend that paused.
+async function claimPauseNotice() {
+  const result = await usageSchema.updateOne({ _id: usage.day, pauseNotified: { $ne: true } }, { $set: { pauseNotified: true } }).catch(() => null);
+  return Boolean(result?.modifiedCount);
+}
+
 // One row per model that ran today, with its requests, tokens and cost. A model missing from PRICES is
 // costed at the dearest chain rate and marked unpriced.
 function perModelUsage() {
@@ -127,4 +143,7 @@ module.exports = {
   countTokens,
   perModelUsage,
   estimatedCost,
+  countMemberTurn,
+  memberTurns,
+  claimPauseNotice,
 };
