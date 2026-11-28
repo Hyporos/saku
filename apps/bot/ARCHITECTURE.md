@@ -119,48 +119,49 @@ served. If you add or rename a route, update that list in the same change.
 
 ## The chat feature (`src/features/chat/`)
 
-| File | Lines | Purpose |
-|---|---|---|
-| `model.js` | ~92 | Which Claude models to try and in what order, effort, the client, refusal fallback and response helpers |
-| `gemini.js` | ~136 | Out-of-credits fallback: takes the Claude request body, answers in Claude's shape |
-| `usage.js` | ~133 | Daily cost ledger: prices a request, tracks what the day has spent |
-| `emotes.js` | ~103 | Emote rationing, the channel-request detector, `:name:` repair |
-| `index.js` | ~2,515 | Everything else, including `askSaku` — the turn loop |
+| File | Holds |
+|---|---|
+| `index.js` | `askSaku`, the turn loop: builds the prompt, runs the tool rounds, applies the guards and trims, saves the turn. Also the model notes and `refreshRosterMeta`, and the re-exports the rest of the bot imports |
+| `access.js` | Who may chat (`canChat`, `canMentionAnywhere`), the mention channel, the not-a-member and wrong-channel notices, the per-person cooldown |
+| `persona.js` | Saku's persona, game knowledge and every per-person and per-access rule block; `buildSystem` |
+| `gameData.js` | `GAME_REFERENCE` (the notes behind getGameReference), class branches, `CLASS_SKILLS` |
+| `tools.js` | The tool declarations the model sees and the gate that picks which ride along (`buildTools`) |
+| `roster.js` | The tool implementations: the per-turn context and `runTool` |
+| `wiki.js` | MapleStory Wiki lookups behind searchMapleStory |
+| `context.js` | The channel log, images, server context, @mention resolution, display-name cleaning |
+| `guards.js` | The number and name fabrication guards and the reply trims (`tests/guardUnit.js` drives them) |
+| `memory.js` | Per-person history: load, atomic save, the summary fold, carried facts |
+| `recall.js` | What each public reply was built from, for the ❓ and 💳 reactions |
+| `model.js` | The model chain, effort, the client, refusal fallback, response helpers, `withModelChain` |
+| `usage.js` | Daily cost ledger: prices, per-model rows, what the day has spent |
+| `gemini.js` | Out-of-credits fallback: takes the Claude request body, answers in Claude's shape |
+| `emotes.js` | Emote rationing, the channel-request detector, `:name:` repair |
 
-### Why `index.js` is still large, and why that is not simply a to-do
+Character class and level lookups live in `domain/culvert/characterMeta.js`, not here: they hold no
+Discord types and `/profile` reads the same Nexon endpoint.
 
-The file was 2,781 lines. Measuring the coupling before cutting showed it is **not** uniformly
-tangled — it is a legitimate orchestrator with a few unrelated modules that had drifted into the same
-file:
+### How the split is held together
 
-| Section | Lines | Symbols it needs from elsewhere |
-|---|---|---|
-| emote repair | 88 | **0** |
-| usage ledger | 123 | 4 (all config) |
-| persona + guardrails | 105 | 2 |
-| channel context | 52 | 0 |
-| `askSaku` (turn loop) | ~318 | ~45 |
-| server context | 446 | 7, but 15 of its own are used elsewhere |
+Dependencies only point one way: `gameData` and `access` need nothing from the folder; `persona`,
+`tools`, `wiki`, `guards`, `context` and `roster` need only `gameData`, `access`, `wiki` and `usage`;
+`memory` and `recall` need `model` and `usage`. Nothing requires `index.js`. `tests/chatModules.js` asserts
+there are no cycles, that each file exports only what it defines, and that `index.js` still exports
+the 19 names the rest of the bot uses.
 
-The three genuinely independent pieces were extracted. `askSaku` needing ~45 symbols is **correct** —
-it is the orchestrator; assembling the prompt, tools, history, context and usage is its whole job.
-Splitting it further would move the same graph behind more `require` calls without simplifying it.
+The split was made by cutting the original source text into the new files with a script, never by
+retyping, and checked by rendering the full prompt and tool list for a fixed set of turns before and
+after: byte-identical. Do the same for any further move: the persona and tool wording are tuned by
+hand against the live model and a retyped character changes Saku.
 
-`model.js` had to come out **before** `usage.js`: the ledger needs the model chain to
-price a request, and importing it from `index.js` would have been a cycle.
-`tests/chatModules.js` asserts there are no cycles between these files.
-
-### What is genuinely still worth doing
-
-`server context` (446 lines, 38 declarations, 15 used elsewhere) is the largest remaining candidate.
-It is not a leaf, so it needs its consumers untangled first — a design change, not a file move.
+All three model-chain walks (the turn, the summary fold, the ❓ explanation) go through
+`withModelChain` in `model.js`, so a model benched by one is skipped by all.
 
 ### The trap this split has already sprung once
 
 Moving a block into a new module and forgetting to export one symbol **passes `node --check`, and the
 module still loads.** It only fails when that code path runs. `MAX_HISTORY` did exactly this and took
-the chat regression from 11/11 to 0/11. `tests/chatModules.js` now checks that every export exists and
-that the public surface (19 names) is unchanged.
+the chat regression from 11/11 to 0/11. `tests/chatModules.js` and `tests/undefinedSymbols.js` now
+catch it.
 
 **After touching anything in this folder, run `pnpm test-chat` — a load check is not enough.**
 

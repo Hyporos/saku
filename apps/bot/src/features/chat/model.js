@@ -1,5 +1,5 @@
 const Anthropic = require("@anthropic-ai/sdk");
-const { isOutOfCredits, geminiFallbackReady, creditsOut, benchCredits } = require("../../lib/transient.js");
+const { isOutOfCredits, isTransient, geminiFallbackReady, creditsOut, benchCredits } = require("../../lib/transient.js");
 const { geminiMessage } = require("./gemini.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -8,7 +8,8 @@ const { geminiMessage } = require("./gemini.js");
 
 // Tried in order, dropping to the next whenever one is rate limited or down. This is an outage chain,
 // not a budget one: the order is purely about which model should answer when they're all available.
-// SAKU_CHAT_MODEL jumps the queue for a session.
+// SAKU_CHAT_MODEL jumps the queue for a session. A Haiku id there is the one case where a decline
+// walks the chain: Haiku has no server-side refusal fallback, so askSaku treats its refusal as an outage.
 const MODEL_CHAIN = [...new Set([process.env.SAKU_CHAT_MODEL, "claude-opus-5-5", "claude-sonnet-5-5"].filter(Boolean))];
 // Every round re-sends the entire prompt, so a turn's cost is roughly (rounds + 1) x the prompt, and
 // five rounds meant one indecisive turn could cost six. Three is where measurement landed: at two, a
@@ -77,16 +78,52 @@ const isMissingModel = (err) => err instanceof Anthropic.NotFoundError;
 // A minute, because on billing the only thing a 429 can mean is a per-minute burst, and benching the
 // best model for longer hands the rest of the conversation to a weaker one for no reason.
 const MODEL_COOLDOWN_MS = 60 * 1000;
+const modelCooldowns = new Map();
+
+function availableModels() {
+  const ready = MODEL_CHAIN.filter((m) => Date.now() > (modelCooldowns.get(m) ?? 0));
+  return ready.length ? ready : MODEL_CHAIN; // everything is cooling down, so try anyway
+}
+
+// Walks the chain for chat turns, summaries and explanations alike, so a model benched by one of them
+// is skipped by all three. fn returns undefined to hand over to the next model, anything else to stop;
+// throwing { declined: true } moves on without benching. Outages and quota errors bench the model for a
+// minute; any other error is a bug and is thrown. Returns { value, modelId, declined }, value null when
+// no model answered.
+async function withModelChain(fn) {
+  let declined = false;
+  for (const modelId of availableModels()) {
+    try {
+      const value = await fn(modelId);
+      modelCooldowns.delete(modelId);
+      if (value !== undefined) return { value, modelId, declined };
+    } catch (err) {
+      if (err?.declined) {
+        declined = true;
+        continue;
+      }
+      // A typo in MODEL_CHAIN shouldn't take chat down, so skip the bad id and say so loudly.
+      if (isMissingModel(err)) {
+        console.error(`Error - Saku chat: model "${modelId}" does not exist. Fix MODEL_CHAIN; skipping it for now.`);
+        modelCooldowns.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
+        continue;
+      }
+      if (!isTransient(err)) throw err;
+      modelCooldowns.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
+      console.warn(`Saku chat: ${modelId} unavailable, benched for a minute (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+    }
+  }
+  return { value: null, modelId: null, declined };
+}
 
 module.exports = {
   MODEL_CHAIN,
   MAX_TOOL_ROUNDS,
   MAX_HISTORY,
   MAX_OUTPUT_TOKENS,
-  MODEL_COOLDOWN_MS,
   createMessage,
+  withModelChain,
   textOf,
   servedBy,
   echoContent,
-  isMissingModel,
 };
