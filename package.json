@@ -20,6 +20,8 @@
     "webapp:lint": "pnpm --filter saku-webapp lint",
     "webapp:build": "pnpm --filter saku-webapp build",
     "webapp:test": "pnpm --filter saku-webapp test",
+    "host:build": "pnpm --filter saku-webapp exec vite build",
+    "host:start": "node --disable-warning=DEP0040 scripts/host-start.js",
     "docs:check": "node scripts/docs-check.mjs",
     "check": "pnpm test && pnpm webapp:lint && pnpm webapp:build && pnpm webapp:test && pnpm docs:check"
   }

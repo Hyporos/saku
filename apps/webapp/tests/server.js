@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -188,6 +190,73 @@ const noCookie = await request(port, "GET", `/auth/callback?code=abc&state=${sta
 check("a callback with no state cookie is refused", noCookie.headers.location?.endsWith("/login?error=auth_failed"));
 const rightState = await request(port, "GET", `/auth/callback?state=${state}`, { headers: { cookie } });
 check("a matching state gets past the check", rightState.headers.location?.endsWith("/login?error=no_code"));
+
+// ⎯⎯ The built frontend, when the bot serves the webapp ⎯⎯ //
+const site = fs.mkdtempSync(path.join(os.tmpdir(), "saku-site-"));
+const dist = path.join(site, "dist");
+fs.mkdirSync(path.join(dist, "assets"), { recursive: true });
+fs.writeFileSync(path.join(dist, "index.html"), "<!doctype html><title>saku index</title>");
+fs.writeFileSync(path.join(dist, "assets", "app-abc123.js"), "console.log('saku asset')");
+fs.writeFileSync(path.join(dist, "favicon.png"), "png");
+fs.writeFileSync(path.join(site, "outside.txt"), "OUTSIDE-THE-BUILD");
+
+const siteServer = await listen(createApp({ frontendDir: dist }));
+const sitePort = siteServer.address().port;
+const get = (rawPath, headers = {}) => request(sitePort, "GET", rawPath, { headers });
+const isIndex = (res) => res.status === 200 && res.body.includes("saku index");
+
+for (const p of ["/", "/login", "/admin/users/123", "/dashboard?x=1"]) {
+  const res = await get(p);
+  check(`${p} gets index.html, never cached`, isIndex(res) && res.headers["cache-control"] === "no-store", `${res.status} ${res.headers["cache-control"]}`);
+}
+const asset = await get("/assets/app-abc123.js");
+check("a hashed asset is served and kept for a year", asset.status === 200 && asset.body.includes("saku asset") && asset.headers["cache-control"] === "public, max-age=31536000, immutable", `${asset.status} ${asset.headers["cache-control"]}`);
+const favicon = await get("/favicon.png");
+check("a file outside assets/ is served without the long cache", favicon.status === 200 && !String(favicon.headers["cache-control"]).includes("immutable"));
+const missingAsset = await get("/assets/app-gone.js");
+check("a missing asset is a 404, not index.html", missingAsset.status === 404 && !missingAsset.body.includes("saku index"), `${missingAsset.status}`);
+
+check("/auth/me still answers itself", (await get("/auth/me")).status === 401);
+check("/auth/me still answers for a bee", (await get("/auth/me", as(bee))).status === 200);
+for (const p of ["/auth/nothing", "/AUTH/nothing", "/bot/api/getAll", "/bot/anything"]) {
+  const res = await get(p, as(member));
+  check(`${p} is never answered with index.html`, !res.body.includes("saku index"), `${res.status}`);
+}
+const siteProxy = await (async () => {
+  const before = seen.length;
+  const res = await get("/bot/api/character/Somebody", as(member));
+  return { status: res.status, hit: seen.slice(before)[0] ?? null };
+})();
+check("the proxy still forwards with the frontend mounted", siteProxy.status === 200 && siteProxy.hit?.path === "/api/character/Somebody");
+check("a POST to a client route is not answered with index.html", !(await request(sitePort, "POST", "/dashboard", { body: "{}" })).body.includes("saku index"));
+
+const tricks = [
+  "/../outside.txt",
+  "/%2e%2e/outside.txt",
+  "/%2E%2E%2Foutside.txt",
+  "/assets/../../outside.txt",
+  "/assets/%2e%2e/%2e%2e/outside.txt",
+  "/assets/..%2f..%2foutside.txt",
+  "/..%5coutside.txt",
+  "/assets/..%5c..%5coutside.txt",
+  "//outside.txt",
+  "/dist/../outside.txt",
+];
+for (const p of tricks) {
+  const res = await get(p);
+  check(`nothing outside the build is served through ${p}`, !res.body.includes("OUTSIDE-THE-BUILD"), `${res.status}`);
+}
+
+check("a missing build refuses to start and names the command", (() => {
+  try {
+    createApp({ frontendDir: path.join(site, "not-built") });
+    return false;
+  } catch (error) {
+    return error.message.includes("pnpm host:build");
+  }
+})());
+siteServer.close();
+fs.rmSync(site, { recursive: true, force: true });
 
 // ⎯⎯ Production startup ⎯⎯ //
 const prod = spawnSync(process.execPath, ["--input-type=module", "-e", "await import('./src/server.js')"], {

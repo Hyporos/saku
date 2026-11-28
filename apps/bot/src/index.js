@@ -14,6 +14,7 @@ const { SCHEDULE_TZ, JOB_DEFINITIONS, computeNextRun, startAllJobs } = require("
 const { setBirthdays, setAnniversaries } = require("./scheduling/jobs.js");
 const { stopLatencyMonitor } = require("./scheduling/latencyMonitor.js");
 const { loadCommands } = require("./lib/loadCommands.js");
+const { hostingPlan, startWebapp } = require("./hosting.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -59,16 +60,25 @@ app.get("/health", (_req, res) => {
 // Bodies are parsed inside the router, after its secret check.
 app.use("/api", routes);
 
-const PORT = process.env.PORT || 25637;
-const server = app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server Started at ${PORT}`);
+// With SERVE_WEBAPP on, the webapp is served from this process too and the API answers on localhost
+// only (hosting.js, docs/deploy.md).
+let plan;
+try {
+  plan = hostingPlan();
+} catch (error) {
+  console.error(`Error - ${error.message}`);
+  process.exit(1);
+}
+const server = app.listen(plan.apiPort, plan.apiHost, () => {
+  console.log(`Server Started at ${plan.apiHost}:${plan.apiPort}`);
 });
 // A bot with no API looks alive on Discord while the panel is dead, so a failed listen ends the
 // process and lets the host restart it.
 server.on("error", (error) => {
-  console.error(`Error - The API could not listen on port ${PORT}:`, error);
+  console.error(`Error - The API could not listen on port ${plan.apiPort}:`, error);
   process.exit(1);
 });
+let webServer = null;
 
 // Create a new client instance
 const client = new Client({
@@ -141,6 +151,18 @@ const otherJobs = [];
 // The database first: commands, jobs and the ready handler all read it, and a connect that was never
 // awaited left them waiting in mongoose's buffer, or failed as an unhandled rejection.
 async function start() {
+  // First, so a missing build or SESSION_SECRET stops the start at once, in plain words.
+  if (plan.webPort !== null) {
+    try {
+      webServer = await startWebapp(plan);
+    } catch (error) {
+      console.error(`Error - The webapp could not start: ${error.message}`);
+      process.exit(1);
+    }
+    webServer.on("error", (error) => console.error("Error - The webapp server failed:", error));
+    console.log(`Webapp served on port ${plan.webPort}`);
+  }
+
   try {
     await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 15_000 });
   } catch (error) {
@@ -168,6 +190,7 @@ async function shutdown(signal) {
   for (const job of [...Object.values(activeJobs), ...otherJobs]) job.stop();
   stopLatencyMonitor();
   server.close();
+  webServer?.close();
   await client.destroy().catch((error) => console.error("Error - Could not close the Discord client:", error));
   await mongoose.disconnect().catch((error) => console.error("Error - Could not close MongoDB:", error));
   process.exit(0);

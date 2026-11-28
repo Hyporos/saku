@@ -13,6 +13,7 @@ the bot's; this file explains the reasoning behind them.
 ```
 src/
   index.js            entry point: client, express, cron bootstrap, command/event loaders
+  hosting.js          where the API listens, and the webapp served from this process (SERVE_WEBAPP)
   deploy-commands.js  one-off slash command registration
 
   commands/<cat>/     one file per TOP-LEVEL command (culvert, event, fun, user, utility)
@@ -116,6 +117,8 @@ needs the secret, not just the admin ones: `/getAll` alone returns every charact
 score history. The secret check runs before any body is read, so an anonymous caller cannot make the
 bot buffer an upload. Do not re-apply a gate per file; `tests/api.js` asserts no resource file does.
 `GET /health` is the one open route, in `src/index.js` outside the router: status and uptime only.
+
+**Where it listens** (`src/hosting.js`, `hostingPlan()`): on every address on `PORT` normally; on `127.0.0.1` only when `SERVE_WEBAPP` is on, because the webapp is then served from this same process (`startWebapp()` imports `apps/webapp/src/server.js` and listens on `SERVER_PORT`) and its proxy is the only caller. Equal ports are refused before either listen; a missing webapp build or `SESSION_SECRET` ends the start. Shutdown closes both servers. `tests/hosting.js` covers the plan, the localhost bind and the co-hosted start. Steps: [deploy.md](../../docs/deploy.md#together-on-sparked-host).
 
 `tests/api.js` walks the mounted router tree and compares it against its list of every path. If you
 add or rename a route, update that list in the same change. `tests/apiGate.js` drives the gates over
@@ -307,6 +310,7 @@ Import it from `domain/`; never copy it.
 | `pnpm test` | Every test that needs no database and no API key, in one run (`tests/run.js` lists them) |
 | `pnpm test-symbols` | **Every identifier is declared, imported, or a real global** |
 | `pnpm test-api` | Every API route still mounted, secret gate applied once |
+| `tests/hosting.js` | Where the API listens with `SERVE_WEBAPP` off and on, and the co-hosted start reaching it on localhost |
 | `tests/apiGate.js` | The secret, bee and owner gates over real HTTP with a fake guild |
 | `tests/culvertWrites.js` | One score per week however many writes race; finalize planning |
 | `pnpm test-permissions` | Every command's tier, and tags matching enforcement |
