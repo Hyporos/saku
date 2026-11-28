@@ -3,11 +3,22 @@ import { useLocation } from "react-router-dom";
 import { cn } from "../lib/utils";
 import useAuth from "../hooks/useAuth";
 import logo from "../assets/logo.webp";
+import { apiBase } from "../config/apiBase";
 import { FaSignOutAlt, FaShieldAlt, FaUserAlt } from "react-icons/fa";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const OWNER_ID = import.meta.env.VITE_OWNER_ID as string | undefined;
+const LOGOUT_URL = `${apiBase}/auth/logout`;
+
+// The admin keeps its lists in sessionStorage; drop them so the next person on this browser starts clean
+const clearSessionCache = () => {
+  try {
+    sessionStorage.clear();
+  } catch {
+    // storage blocked: nothing cached
+  }
+};
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -122,7 +133,8 @@ const Header = () => {
                       <p className="text-xs text-tertiary/60 mt-0.5">{roleLabel}</p>
                     </div>
                     <a
-                      href="http://localhost:8000/auth/logout"
+                      href={LOGOUT_URL}
+                      onClick={clearSessionCache}
                       className="flex w-full items-center gap-2 text-left text-sm text-[#C87070] hover:text-red-400 hover:bg-[#A46666]/10 rounded-lg px-4 py-2.5 transition-colors mt-1"
                     >
                       <FaSignOutAlt size={12} style={{ marginBottom: "1px" }} />
@@ -180,7 +192,8 @@ const Header = () => {
             {/* Log out pinned at bottom */}
             <div className="mt-auto border-t border-tertiary/[8%] p-4">
               <a
-                href="http://localhost:8000/auth/logout"
+                href={LOGOUT_URL}
+                onClick={clearSessionCache}
                 className="w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm bg-[#A46666]/10 border border-[#A46666]/30 text-[#C87070] hover:text-red-400 hover:border-[#A46666]/50 transition-colors"
               >
                 <FaSignOutAlt size={13} />
