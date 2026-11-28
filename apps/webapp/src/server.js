@@ -21,6 +21,7 @@ const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERC
 // stays unreachable from the internet even for a signed-in member.
 const FORWARDED_PREFIXES = ["/api/admin/", "/api/character/", "/api/rankings/", "/api/user/"];
 const SCAN_PATH = "/api/admin/scanner/scan";
+const USER_PREFIX = "/api/user/";
 
 if (isProd && !process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET is not set: refusing to sign session cookies with a public string");
@@ -283,6 +284,10 @@ export function createApp() {
       return res.status(404).json({ error: "Not found" });
     }
     if (isAdminPath(lower) && !req.session.user.isBee) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    // A member reads only their own user record (which characters are theirs); bees may read anyone's
+    if (lower.startsWith(USER_PREFIX) && !req.session.user.isBee && targetPath.slice(USER_PREFIX.length) !== req.session.user.id) {
       return res.status(403).json({ error: "Forbidden" });
     }
     res.locals.targetPath = targetPath;

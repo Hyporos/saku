@@ -107,6 +107,18 @@ const character = await forwarded(member, "GET", "/bot/api/character/Somebody");
 check("a member's character lookup is forwarded", character.status === 200 && character.hit?.path === "/api/character/Somebody");
 check("it carries the secret and who is asking", character.hit?.headers["x-admin-secret"] === "proxy-test-secret" && character.hit?.headers["x-admin-user-id"] === MEMBER_ID);
 
+// ⎯⎯ A member reads only their own user record ⎯⎯ //
+const ownRecord = await forwarded(member, "GET", `/bot/api/user/${MEMBER_ID}`);
+check("a member's own user record is forwarded", ownRecord.status === 200 && ownRecord.hit?.path === `/api/user/${MEMBER_ID}`, `${ownRecord.status}`);
+for (const p of [`/bot/api/user/${BEE_ID}`, `/bot/api/user/${MEMBER_ID}/../${BEE_ID}`, `/bot/api/user/${MEMBER_ID}/extra`, "/bot/api/user/"]) {
+  const { status, hit } = await forwarded(member, "GET", p);
+  check(`a member cannot read another user record through ${p}`, status === 403 && !hit, `${status}`);
+}
+const beeReadsMember = await forwarded(bee, "GET", `/bot/api/user/${MEMBER_ID}`);
+check("a bee can read a member's user record", beeReadsMember.status === 200 && beeReadsMember.hit?.path === `/api/user/${MEMBER_ID}`);
+const rankings = await forwarded(member, "GET", "/bot/api/rankings/Somebody");
+check("a member's rankings lookup is still forwarded", rankings.status === 200 && rankings.hit?.path === "/api/rankings/Somebody");
+
 // ⎯⎯ Bees and the owner ⎯⎯ //
 const beeUsers = await forwarded(bee, "GET", "/bot/api/admin/users");
 check("a bee's admin request is forwarded", beeUsers.status === 200 && beeUsers.hit?.path === "/api/admin/users");

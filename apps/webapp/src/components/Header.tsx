@@ -1,11 +1,11 @@
 import { useRef, useState, useEffect } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { cn } from "../lib/utils";
 import { useAuth } from "../context/auth";
 import DialogPanel from "./DialogPanel";
 import logo from "../assets/logo.webp";
 import { LOGOUT_URL, clearSessionCache } from "../lib/logout";
-import { FaSignOutAlt, FaShieldAlt, FaUserAlt } from "react-icons/fa";
+import { FaSignOutAlt, FaShieldAlt, FaUserAlt, FaChartBar } from "react-icons/fa";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -64,6 +64,13 @@ const Header = () => {
     setProfileAnimating(false);
     setTimeout(() => setProfileMounted(false), 300);
   };
+
+  // Bees switch between the admin and their own dashboard; members only have the dashboard
+  const switchTo = user?.isBee
+    ? isAdminPanel
+      ? { to: "/dashboard", label: "My dashboard", Icon: FaChartBar }
+      : { to: "/admin", label: "Admin panel", Icon: FaShieldAlt }
+    : null;
 
   const roleLabel =
     user?.isOwner ? "Owner" : user?.isBee ? "Bee (Staff)" : "Member";
@@ -134,6 +141,16 @@ const Header = () => {
                       <p className="text-sm font-medium">{user.username}</p>
                       <p className="text-xs text-tertiary/60 mt-0.5">{roleLabel}</p>
                     </div>
+                    {switchTo && (
+                      <Link
+                        to={switchTo.to}
+                        onClick={closeDropdown}
+                        className="flex w-full items-center gap-2 text-left text-sm text-tertiary hover:text-white hover:bg-background/60 rounded-lg px-4 py-2.5 transition-colors mt-1"
+                      >
+                        <switchTo.Icon size={12} style={{ marginBottom: "1px" }} />
+                        {switchTo.label}
+                      </Link>
+                    )}
                     <a
                       href={LOGOUT_URL}
                       onClick={clearSessionCache}
@@ -191,6 +208,19 @@ const Header = () => {
                     {roleLabel}
                   </p>
                 </div>
+              </div>
+            )}
+
+            {switchTo && (
+              <div className="p-4">
+                <Link
+                  to={switchTo.to}
+                  onClick={closeProfile}
+                  className="w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm border border-tertiary/20 text-tertiary hover:text-white hover:border-tertiary/40 transition-colors"
+                >
+                  <switchTo.Icon size={13} />
+                  {switchTo.label}
+                </Link>
               </div>
             )}
 

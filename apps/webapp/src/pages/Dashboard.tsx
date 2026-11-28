@@ -1,210 +1,240 @@
-import { useState, useEffect } from "react";
-import axios from "axios";
-import dayjs from "dayjs";
+import { useState, type ReactNode } from "react";
+import { FaChartLine, FaExclamationTriangle, FaListUl, FaUserAlt } from "react-icons/fa";
 import { PreviousScore } from "../components/PreviousScore";
 import Graph from "../components/Graph";
-import { ChatMessage } from "../components/ChatMessage";
+import Select from "../components/Select";
+import { Button } from "../components/Button";
+import { EmptyState } from "../features/admin/components/EmptyState";
 import useCharacter from "../hooks/useCharacter";
+import useMemberCharacters from "../hooks/useMemberCharacters";
 import { useAuth } from "../context/auth";
-import { apiBase } from "../config/apiBase";
 import { getCulvertWednesday } from "../lib/culvertWeek";
+import { cn } from "../lib/utils";
+import {
+  byWeek,
+  formatWeek,
+  lifetimeScore,
+  participation,
+  personalBest,
+  scoreForWeek,
+  trend,
+} from "../lib/characterStats";
 
-// The owner has no linked character — show Rally's data instead
-const OWNER_FALLBACK_CHAR = "Rally";
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+// The member page: the signed-in person's own characters and their culvert scores. Every box has a
+// fixed height, so the loading placeholder, the empty states and the real page take the same space.
 
-const Dashboard = () => {
-  const { user, isLoading } = useAuth();
+const PANEL = "bg-panel rounded-xl";
+const DIVIDER = <div className="bg-tertiary/20 rounded-full w-full h-px flex-shrink-0" />;
 
-  // Resolved character name (empty until auth + lookup complete)
-  const [charName, setCharName] = useState("");
+// A grey bar standing in for text while it loads
+const Bar = ({ className }: { className?: string }) => (
+  <span aria-hidden className={cn("block rounded bg-tertiary/10 motion-safe:animate-pulse", className)} />
+);
 
-  useEffect(() => {
-    if (isLoading || !user) return;
+const Page = ({ children, busy }: { children: ReactNode; busy?: boolean }) => (
+  <section aria-busy={busy || undefined} className="flex flex-1 min-h-0 overflow-y-auto">
+    <div className="flex flex-col lg:flex-row lg:justify-center gap-6 p-4 md:p-12 w-full h-fit">{children}</div>
+  </section>
+);
 
-    // Owner has no character — fall back to Rally
-    if (user.isOwner) {
-      setCharName(OWNER_FALLBACK_CHAR);
-      return;
-    }
+// A message in place of the page: nothing linked, or a failed load
+const Notice = ({ icon, children, action }: { icon: ReactNode; children: ReactNode; action?: ReactNode }) => (
+  <Page>
+    <div className={cn(PANEL, "flex flex-col items-center justify-center gap-3 text-center text-tertiary/50 px-6 py-12 w-full lg:max-w-[945px]")}>
+      {icon}
+      <div className="text-sm leading-relaxed max-w-sm">{children}</div>
+      {action}
+    </div>
+  </Page>
+);
 
-    // Look up which characters are linked to the logged-in Discord user
-    axios
-      .get(`${apiBase}/bot/api/user/${user.id}`)
-      .then((res) => {
-        const names: string[] = res.data.characters ?? [];
-        setCharName(names[0] ?? OWNER_FALLBACK_CHAR);
-      })
-      .catch(() => setCharName(OWNER_FALLBACK_CHAR));
-  }, [user, isLoading]);
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-  // Character object
-  const characterData = useCharacter(charName);
+interface StatProps {
+  label: string;
+  value: string | null;
+  loading: boolean;
+}
 
-  const reset = getCulvertWednesday();
+const Stat = ({ label, value, loading }: StatProps) => (
+  <div className={cn(PANEL, "flex flex-col justify-center items-center px-4 py-4 w-full h-[80px]")}>
+    <h2 className="text-lg md:text-xl">{label}</h2>
+    {loading ? (
+      <Bar className="h-5 w-20 mt-1" />
+    ) : value === null ? (
+      <p className="text-tertiary/60">None yet</p>
+    ) : (
+      <p className="text-lg md:text-xl text-accent">{value}</p>
+    )}
+  </div>
+);
 
-  // Get the current score of the character
-  const getCurrentScore = () => {
-    if (
-      !characterData.scores ||
-      characterData.scores[characterData.scores.length - 1]?.date !== reset
-    )
-      return 0;
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-    return characterData.scores[
-      characterData.scores.length - 1
-    ].score.toLocaleString();
-  };
+interface CharacterViewProps {
+  names: string[];
+  selected: string;
+  onSelect: (name: string) => void;
+}
 
-  // Get the best score of the character
-  const getPersonalBest = () => {
-    if (!characterData.scores) return 0;
+const CharacterView = ({ names, selected, onSelect }: CharacterViewProps) => {
+  const { status, character, rankingStatus, ranking, retry } = useCharacter(selected);
 
-    return Math.max(
-      ...characterData.scores.map((score) => score.score),
-      0
-    ).toLocaleString();
-  };
+  if (status === "error") {
+    return (
+      <Notice
+        icon={<FaExclamationTriangle size={24} />}
+        action={<Button size="sm" onClick={retry}>Retry</Button>}
+      >
+        <p role="alert">Couldn't load {selected}'s scores.</p>
+      </Notice>
+    );
+  }
 
-  // Get the participation rate of the character
-  const getParticipationRate = () => {
-    const totalScores = characterData.scores?.length ?? 0;
-    if (totalScores === 0) return "0/0 (0%)";
-
-    const missedScores = characterData.scores.filter(
-      (score) => score.score === 0
-    ).length;
-
-    return `${totalScores - missedScores}/${totalScores} (${Math.round(
-      ((totalScores - missedScores) / totalScores) * 100
-    )}%)`;
-  };
-
-  // Get the trend for the character's score list
-  const getScoreState = (
-    score: { score: number },
-    index: number,
-    scores: { score: number }[]
-  ) => {
-    if (score.score === 0) return "invalid";
-
-    return index === 0 || score.score > scores[index - 1].score
-      ? "uptrend"
-      : "downtrend";
-  };
-
-  // Get the lifetime score of the character
-  const getLifetimeScore = () => {
-    const sum = characterData.scores.reduce((accumulator, score) => {
-      return accumulator + score.score;
-    }, 0);
-
-    return sum.toLocaleString();
-  };
+  const loading = status === "loading";
+  const scores = byWeek(character?.scores ?? []);
+  const week = getCulvertWednesday();
+  const current = scoreForWeek(scores, week);
+  const best = personalBest(scores);
+  const rate = participation(scores);
+  const rankingLine =
+    ranking && ranking.level !== null
+      ? `Level ${ranking.level}${ranking.characterClassName ? ` ${ranking.characterClassName}` : ""}`
+      : null;
 
   return (
-    <section className="flex justify-center items-center gap-x-6 p-12 h-full">
-      {/* Live Chat & Feed */}
-      <div className="bg-panel rounded-xl w-full h-full max-w-[375px]">
-        <div className="flex flex-col justify-between items-center bg-panel rounded-xl p-8 h-full">
-          <h1 className="text-xl">Saku - Live Chat & Feed</h1>
-
-          <div className="bg-tertiary/20 rounded-full w-full h-px" />
-
-          <div className="flex flex-col gap-3 overflow-y-auto w-full h-full max-h-[420px]">
-            <ChatMessage
-              characterImgURL={characterData.characterImgURL as string}
-              characterName={characterData.name}
-              message="yo i'm actually so raw. bro im so raw. omg i'm raw af. someone tell me why i'm so raw"
-            />
+    <Page busy={loading}>
+      <div className="flex flex-col gap-6 w-full lg:max-w-[545px]">
+        {/* Character */}
+        <div className={cn(PANEL, "flex items-center gap-4 sm:gap-8 px-4 sm:px-8 py-4 h-[105px]")}>
+          {ranking?.characterImgURL ? (
+            <img src={ranking.characterImgURL} alt="" className="w-[72px] h-[72px] object-contain flex-shrink-0" />
+          ) : (
+            <div aria-hidden className={cn("w-[72px] h-[72px] rounded-lg bg-tertiary/10 flex-shrink-0", rankingStatus === "loading" && "motion-safe:animate-pulse")} />
+          )}
+          <div className="flex flex-col justify-center gap-1 min-w-0 flex-1">
+            {names.length > 1 ? (
+              <Select
+                label="Character"
+                compact
+                className="w-full max-w-[220px]"
+                value={selected}
+                onChange={onSelect}
+                options={names.map((name) => ({ label: name, value: name }))}
+              />
+            ) : (
+              <h1 className="text-xl text-accent truncate">{character?.name ?? selected}</h1>
+            )}
+            {rankingStatus === "loading" ? (
+              <Bar className="h-4 w-32" />
+            ) : (
+              <p className={cn("text-sm truncate", !rankingLine && "text-tertiary/60")}>
+                {rankingLine ?? "Level and class not on the rankings"}
+              </p>
+            )}
+            {loading ? (
+              <Bar className="h-4 w-40" />
+            ) : (
+              <p className="text-sm text-tertiary truncate">
+                Member since <span className="text-accent">{character?.memberSince}</span>
+              </p>
+            )}
           </div>
+        </div>
 
-          <div className="bg-tertiary/20 rounded-full w-full h-px" />
+        {/* Current / best score */}
+        <div className="flex gap-4 md:gap-6">
+          <Stat label="Current Score" value={current === null ? null : current.toLocaleString()} loading={loading} />
+          <Stat label="Personal Best" value={best === null ? null : best.toLocaleString()} loading={loading} />
+        </div>
 
-          <h1 className="text-lg">
+        {/* Culvert graph */}
+        <div className={cn(PANEL, "flex flex-col items-center gap-6 p-6 md:p-8 h-[360px]")}>
+          <h2 className="text-xl">Culvert Graph</h2>
+          {DIVIDER}
+          <div className="flex flex-1 min-h-0 w-full">
+            {loading ? (
+              <Bar className="w-full h-full" />
+            ) : scores.length ? (
+              <Graph scores={scores} />
+            ) : (
+              <div className="w-full h-full">
+                <EmptyState icon={<FaChartLine size={24} />} message="No scores yet" />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-6 w-full lg:max-w-[375px]">
+        {/* Previous scores */}
+        <div className={cn(PANEL, "flex flex-col items-center gap-4 p-6 md:p-8 h-[489px]")}>
+          <h2 className="text-xl">Previous Scores</h2>
+          {DIVIDER}
+          <div className="flex flex-col gap-3 overflow-y-auto w-full flex-1 min-h-0">
+            {loading ? (
+              Array.from({ length: 6 }, (_, i) => <Bar key={i} className="h-9 w-full flex-shrink-0" />)
+            ) : scores.length ? (
+              scores
+                .map((score, index) => (
+                  <PreviousScore key={score.date} state={trend(scores, index)} date={formatWeek(score.date)} score={score.score} />
+                ))
+                .reverse()
+            ) : (
+              <EmptyState icon={<FaListUl size={24} />} message="No scores yet" />
+            )}
+          </div>
+          {DIVIDER}
+          <p className="text-lg">
             Lifetime Score:{" "}
-            <span className="text-accent">{getLifetimeScore()}</span>
-          </h1>
+            {loading ? <Bar className="inline-block align-middle h-4 w-16" /> : <span className="text-accent">{lifetimeScore(scores).toLocaleString()}</span>}
+          </p>
         </div>
+
+        {/* Participation */}
+        <Stat
+          label="Participation Rate"
+          value={rate ? `${rate.played}/${rate.total} (${rate.percent}%)` : null}
+          loading={loading}
+        />
       </div>
-
-      <div className="flex flex-col gap-6 w-full h-full max-w-[545px]">
-        {/* Character Info */}
-        <div className="flex items-center justify-center bg-panel rounded-xl gap-16 px-8 py-4 h-[105px]">
-          <img src={characterData.characterImgURL} />
-          <div>
-            <h1 className="text-xl text-accent text-center">
-              {characterData.name}
-            </h1>
-            <div className="flex justify-center">
-              <h2>
-                Level {characterData.level} {characterData.characterClassName}
-              </h2>
-            </div>
-            <h2 className="flex justify-between gap-2">
-              <h2>Member Since:</h2>
-              <h2 className="text-accent">
-                {dayjs(characterData.memberSince).format("MMM D YYYY")}
-              </h2>
-            </h2>
-          </div>
-        </div>
-
-        {/* Current / Best Score */}
-        <div className="flex text-center gap-6 h-[80px]">
-          <div className="flex flex-col justify-center bg-panel rounded-xl px-8 py-4 w-full">
-            <h1 className="text-xl">Current Score</h1>
-            <h2 className="text-xl text-accent">{getCurrentScore()}</h2>
-          </div>
-          <div className="flex flex-col justify-center bg-panel rounded-xl px-8 py-4 w-full">
-            <h1 className="text-xl">Personal Best</h1>
-            <h2 className="text-xl text-accent">{getPersonalBest()}</h2>
-          </div>
-        </div>
-
-        {/* Culvert Graph */}
-        <div className="flex flex-col justify-between items-center bg-panel rounded-xl p-8 h-full">
-          <h1 className="text-xl">Culvert Graph</h1>
-          <div className="bg-tertiary/20 rounded-full w-full h-px m-6" />
-          <Graph />
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-6 w-full h-full max-w-[375px]">
-        {/* Previous Scores */}
-        <div className="flex flex-col justify-between items-center bg-panel rounded-xl p-8 h-full">
-          <h1 className="text-xl">Previous Scores</h1>
-
-          <div className="bg-tertiary/20 rounded-full w-full h-px" />
-
-          <div className="flex flex-col gap-3 overflow-y-auto w-full h-full max-h-[420px]">
-            {characterData.scores
-              .map((score, index, scores) => (
-                <PreviousScore
-                  key={score.date}
-                  state={getScoreState(score, index, scores)}
-                  date={score.date}
-                  score={score.score}
-                />
-              ))
-              .reverse()}
-          </div>
-
-          <div className="bg-tertiary/20 rounded-full w-full h-px" />
-
-          <h1 className="text-lg">
-            Lifetime Score:{" "}
-            <span className="text-accent">{getLifetimeScore()}</span>
-          </h1>
-        </div>
-
-        {/* Participation Rate */}
-        <div className="flex flex-col justify-center items-center bg-panel rounded-xl px-8 py-4 h-[80px]">
-          <h1 className="text-xl">Participation Rate</h1>
-          <h2 className="text-accent">{getParticipationRate()}</h2>
-        </div>
-      </div>
-    </section>
+    </Page>
   );
+};
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+const Dashboard = () => {
+  const { user } = useAuth();
+  const { status, names, retry } = useMemberCharacters(user?.id);
+  const [picked, setPicked] = useState("");
+
+  if (status === "error") {
+    return (
+      <Notice
+        icon={<FaExclamationTriangle size={24} />}
+        action={<Button size="sm" onClick={retry}>Retry</Button>}
+      >
+        <p role="alert">Couldn't load your characters.</p>
+      </Notice>
+    );
+  }
+
+  if (status === "ready" && names.length === 0) {
+    return (
+      <Notice icon={<FaUserAlt size={24} />}>
+        <p className="text-white/90">No character is linked to your Discord account yet.</p>
+        <p className="mt-1">
+          {user?.isBee ? "Link one from the admin panel to see its scores here." : "Ask a bee to link yours, then its scores show up here."}
+        </p>
+      </Notice>
+    );
+  }
+
+  // Until the names arrive, the character view shows its placeholder for an empty name
+  const selected = names.includes(picked) ? picked : names[0] ?? "";
+  return <CharacterView names={names} selected={selected} onSelect={setPicked} />;
 };
 
 export default Dashboard;

@@ -29,7 +29,7 @@ const AppLayout = ({ children, noFooter = false }: { children: React.ReactNode; 
 );
 
 // Redirect to /login if unauthenticated; send a member who is not a bee to /bees-only when the
-// page needs a bee (never back to "/", which would bounce them to /admin again).
+// page needs a bee, so an admin URL says why instead of quietly landing somewhere else.
 const ProtectedRoute = ({
   children,
   requireBee = false,
@@ -53,10 +53,10 @@ const ProtectedRoute = ({
   return <>{children}</>;
 };
 
-// "/" is where login lands: bees (and the owner) go to the admin, everyone else to /bees-only
+// "/" is where login lands: bees (and the owner) go to the admin, every other member to their dashboard
 const RootRedirect = () => {
   const { user } = useAuth();
-  return <Navigate to={user?.isBee ? "/admin" : "/bees-only"} replace />;
+  return <Navigate to={user?.isBee ? "/admin" : "/dashboard"} replace />;
 };
 
 // All /admin/* routes render the same component — extract once to avoid repeating
@@ -107,7 +107,7 @@ function App() {
             }
           />
 
-          {/* Dashboard still accessible directly */}
+          {/* Every signed-in member's own characters and scores; bees open it from the header */}
           <Route
             path="/dashboard"
             element={

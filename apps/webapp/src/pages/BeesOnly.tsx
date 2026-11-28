@@ -1,4 +1,5 @@
-import { FaSignOutAlt } from "react-icons/fa";
+import { FaChartBar, FaSignOutAlt } from "react-icons/fa";
+import { useNavigate } from "react-router";
 import { useAuth } from "../context/auth";
 import logo from "../assets/logo.webp";
 import { Button } from "../components/Button";
@@ -13,6 +14,7 @@ const logOut = () => {
 
 const BeesOnly = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   return (
     <div className="flex flex-col justify-center items-center bg-background h-dvh py-12 px-6">
@@ -25,12 +27,17 @@ const BeesOnly = () => {
         <div className="bg-tertiary/20 rounded-full w-full h-px" />
 
         <p className="text-tertiary text-sm leading-relaxed text-center">
-          Hi <span className="text-accent">{user?.username}</span>, this dashboard is for bees only.
+          Hi <span className="text-accent">{user?.username}</span>, the admin panel is for bees only.
         </p>
 
-        <Button variant="danger" size="full" icon={<FaSignOutAlt size={12} />} onClick={logOut}>
-          Log out
-        </Button>
+        <div className="flex flex-col gap-3 w-full">
+          <Button variant="primary" size="full" icon={<FaChartBar size={12} />} onClick={() => navigate("/dashboard")}>
+            Go to my dashboard
+          </Button>
+          <Button variant="danger" size="full" icon={<FaSignOutAlt size={12} />} onClick={logOut}>
+            Log out
+          </Button>
+        </div>
       </div>
     </div>
   );
