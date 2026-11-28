@@ -233,7 +233,8 @@ export const ActionLogTab = () => {
       if (categoryFilter && entry.category !== categoryFilter) return false;
       if (dateFrom || dateTo) {
         const ts = new Date(entry.timestamp).valueOf();
-        if (dateFrom && ts < new Date(dateFrom).valueOf()) return false;
+        // Both ends in local time, like the timestamps shown (a bare "YYYY-MM-DD" would parse as UTC)
+        if (dateFrom && ts < new Date(dateFrom + "T00:00:00").valueOf()) return false;
         if (dateTo && ts > new Date(dateTo + "T23:59:59.999").valueOf()) return false;
       }
       if (search) {
