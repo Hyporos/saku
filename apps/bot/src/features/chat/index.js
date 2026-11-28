@@ -1504,28 +1504,45 @@ async function summarize(previous, dropped, sink = null) {
   return folded?.value ?? previous; // couldn't summarise, so keep what we had rather than losing it
 }
 
-// The document is re-read here rather than reusing what loadHistory returned at the top of the turn,
-// and that is deliberate: this runs un-awaited after the reply is sent, so reading at write time is
-// what keeps a fast follow-up from overwriting the turn before it with a stale array.
+// Hard ceiling on stored messages, past the fold point, so a fold that keeps losing its race (below)
+// cannot let the document grow without bound.
+const MAX_STORED = MAX_HISTORY + 2 * SUMMARY_BATCH;
+
+// Runs un-awaited after the reply, so two turns from one person can be saving at once, and a fold
+// awaits a model request for seconds. The turn itself is appended atomically, so neither can drop the
+// other. The fold and the facts dedupe are then written only if nothing moved since this read; if a
+// newer turn got in first, its own save does the fold instead.
 async function saveTurn(userId, userText, modelText, turnFacts = [], sink = null) {
-  const doc = await chatSchema.findById(userId).lean();
-  let messages = doc?.messages ?? [];
-  messages.push({ role: "user", text: userText }, { role: "assistant", text: modelText });
+  const doc = await chatSchema.findByIdAndUpdate(
+    userId,
+    {
+      $push: {
+        messages: { $each: [{ role: "user", text: userText }, { role: "assistant", text: modelText }], $slice: -MAX_STORED },
+        facts: { $each: turnFacts },
+      },
+      $set: { updatedAt: new Date() },
+    },
+    { upsert: true, new: true, lean: true }
+  );
+  const messages = doc.messages ?? [];
+  const stored = doc.facts ?? [];
 
   // Only fold once a batch has built up. The overflow sits in the document meanwhile, so nothing is
   // lost while it waits, and loadHistory only ever hands the model the last MAX_HISTORY of it.
   const overflow = messages.length - MAX_HISTORY;
-  let summary = doc?.summary ?? "";
-  if (overflow >= SUMMARY_BATCH) {
-    summary = await summarize(summary, messages.slice(0, overflow), sink);
-    messages = messages.slice(overflow);
+  const fold = overflow >= SUMMARY_BATCH;
+
+  // Deduped, so a number that keeps coming up survives the trim instead of ageing out while the
+  // conversation is still about it.
+  const facts = [...new Set(stored)].slice(-MAX_FACTS);
+  if (!fold && facts.length === stored.length) return;
+
+  const update = { $set: { facts } };
+  if (fold) {
+    update.$set.summary = await summarize(doc.summary ?? "", messages.slice(0, overflow), sink);
+    update.$push = { messages: { $each: [], $slice: -MAX_HISTORY } };
   }
-
-  // Newest last, deduped, so a number that keeps coming up survives the trim instead of ageing out
-  // while the conversation is still about it.
-  const facts = [...new Set([...(doc?.facts ?? []), ...turnFacts])].slice(-MAX_FACTS);
-
-  await chatSchema.findByIdAndUpdate(userId, { $set: { messages: messages.slice(-(MAX_HISTORY + SUMMARY_BATCH)), summary, facts, updatedAt: new Date() } }, { upsert: true });
+  await chatSchema.updateOne({ _id: userId, summary: doc.summary ?? null, messages: { $size: messages.length }, facts: { $size: stored.length } }, update);
 }
 
 // ⎯⎯ Channel context ⎯⎯ //
@@ -2397,4 +2414,4 @@ async function refreshRosterMeta() {
 // them through live chat proves nothing and they need deterministic cases. unsupportedNames matters
 // most: with the corrective round gone it is the only guard that still ACTS on a reply, and a false
 // positive there costs a sentence, or the whole answer if nothing else is left standing.
-module.exports = { askSaku, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };
+module.exports = { askSaku, saveTurn, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };
