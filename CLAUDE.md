@@ -28,6 +28,7 @@ Last updated: 2026-11-28
 
 - Waiting on a long job: wait for its notice or schedule a check-in (`send_later`); never poll in a loop.
 - Ask before anything that costs money (AGENTS.md, When to stop and ask).
+- Pushing: the session branch, then fast-forward `main` once `pnpm check` passes (AGENTS.md, Git).
 - Git-ignored files made in a cloud session (research, pick pages, notes) vanish with the container. Before the session ends, publish each to a private artifact (never secrets or `.env` values), add its Master Index row, and add it to the cloud-files line in the [Reminders](docs/reminders.md#cloud-files).
 
 ## Subagents and models

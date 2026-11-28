@@ -2,8 +2,6 @@
 import assert from "node:assert/strict";
 import { check } from "./guard.mjs";
 
-const onBranch = (name) => () => name;
-
 const blocked = [
   "git add -A",
   "git add .",
@@ -21,14 +19,23 @@ const blocked = [
   "git push -f origin fix/x",
   "git push --force-with-lease origin x",
   "git push origin +fix/x",
-  "git push origin main",
-  "git push origin HEAD:main",
-  "git push origin fix/x:refs/heads/main",
-  "git push --all origin",
+  "git push --force origin HEAD:main",
+  "git push -f origin main",
+  "git push -uf origin HEAD:main",
+  "git push --force-with-lease origin HEAD:main",
+  "git push --force-with-lease=main:abc123 origin HEAD:main",
+  "git push --force-if-includes origin HEAD:main",
+  "git push origin +HEAD:main",
+  "git push origin +main",
   "git push --mirror",
+  "git push --mirror origin",
+  "git push origin :main",
+  "git push origin :refs/heads/main",
+  "git push origin --delete main",
+  "git push -d origin main",
+  "git push --all origin",
   "& git.exe add -A",
 ];
-const blockedOnMain = ["git push", "git push origin", "git push origin HEAD", "git push -u origin HEAD"];
 const allowed = [
   "git add -- docs/README.md apps/bot/src/index.js",
   "git add docs/decisions.md",
@@ -38,15 +45,19 @@ const allowed = [
   "git push -u origin fix/docs",
   "git push origin HEAD:fix/docs",
   "git push origin maintenance",
+  "git push origin HEAD:main",
+  "git push origin main",
+  "git push origin fix/x:refs/heads/main",
+  "git fetch origin main && git rebase origin/main && pnpm check && git push origin HEAD:main",
+  "git push",
+  "git push origin HEAD",
   "git status --short",
   "grep -n 'git add -A' AGENTS.md",
   "pnpm check",
 ];
 
-for (const c of blocked) assert.ok(check(c, onBranch("fix/docs")), `should block: ${c}`);
-for (const c of blockedOnMain) assert.ok(check(c, onBranch("main")), `should block on main: ${c}`);
-for (const c of blockedOnMain) assert.equal(check(c, onBranch("fix/docs")), null, `should allow off main: ${c}`);
-for (const c of allowed) assert.equal(check(c, onBranch("fix/docs")), null, `should allow: ${c}`);
-assert.ok(check("git push", onBranch(null)), "an unknown branch is blocked");
+for (const c of blocked) assert.ok(check(c), `should block: ${c}`);
+for (const c of allowed) assert.equal(check(c), null, `should allow: ${c}`);
+assert.match(check("git push --force origin HEAD:main"), /fast-forward only/, "the force message says the rule");
 
-console.log(`guard: ${blocked.length + blockedOnMain.length * 2 + allowed.length + 1} cases pass`);
+console.log(`guard: ${blocked.length + allowed.length + 1} cases pass`);
