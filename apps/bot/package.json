@@ -23,7 +23,8 @@
     "test-guard": "node --disable-warning=DEP0040 tests/guardUnit.js",
     "test-event": "node --disable-warning=DEP0040 tests/event.js",
     "test-starboard-race": "node --disable-warning=DEP0040 tests/starboardRace.js",
-    "test-birthdays": "node --disable-warning=DEP0040 tests/birthdays.js"
+    "test-birthdays": "node --disable-warning=DEP0040 tests/birthdays.js",
+    "test-anniversary": "node --disable-warning=DEP0040 tests/anniversary.js"
   },
   "keywords": [],
   "author": "",

@@ -9,6 +9,7 @@ const path = require("node:path");
 // Run: pnpm test (or node tests/run.js)
 
 const TESTS = [
+  "anniversary.js",
   "api.js",
   "birthdayTiming.js",
   "canvas.js",
