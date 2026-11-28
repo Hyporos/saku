@@ -6,6 +6,7 @@ import Divider from "../../../components/Divider";
 import DialogPanel from "../../../components/DialogPanel";
 import { Button } from "../../../components/Button";
 import type { ScannerState } from "./useScanner";
+import { cn, FIELD_EDGE } from "../../../lib/utils";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -50,7 +51,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
               type="text"
               value={exceptionModal.exception}
               readOnly
-              className="w-full bg-background border border-tertiary/20 rounded-lg px-3 py-2 text-sm text-white/60 focus:outline-none cursor-default"
+              className="w-full bg-background border border-tertiary-edge rounded-lg px-3 py-2 text-sm text-white/60 focus:outline-none cursor-default"
             />
           </div>
           <div>
@@ -62,7 +63,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
               onKeyDown={(e) => e.key === "Enter" && handleCreateException()}
               autoFocus
               placeholder="e.g. Dánnis"
-              inputClassName="w-full bg-background border border-tertiary/20 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent/40"
+              inputClassName={cn("w-full bg-background rounded-lg px-3 py-2 text-sm text-white", FIELD_EDGE)}
             />
           </div>
           <div className="flex gap-2">
@@ -110,7 +111,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
               type="text"
               value={correctModal.name}
               readOnly
-              className="w-full bg-background border border-tertiary/20 rounded-lg px-3 py-2 text-sm text-white/60 focus:outline-none cursor-default"
+              className="w-full bg-background border border-tertiary-edge rounded-lg px-3 py-2 text-sm text-white/60 focus:outline-none cursor-default"
             />
           </div>
           <div>
@@ -122,7 +123,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
               onChange={(e) => setCorrectInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleCorrect()}
               autoFocus
-              className="w-full bg-background border border-tertiary/20 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent/40 appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className={cn("w-full bg-background rounded-lg px-3 py-2 text-sm text-white appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none", FIELD_EDGE)}
             />
           </div>
           <div className="flex gap-2">
@@ -169,10 +170,10 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
           <div className="flex-1 overflow-y-auto px-5 py-3">
             {finalizeWarnModal.notFound.length > 0 && (
               <div className="py-1">
-                <p className="text-[10px] text-danger-light uppercase tracking-wider font-medium mb-1.5">Not Found ({finalizeWarnModal.notFound.length})</p>
+                <p className="text-[10px] text-danger-text uppercase tracking-wider font-medium mb-1.5">Not Found ({finalizeWarnModal.notFound.length})</p>
                 <div className="flex flex-wrap gap-1.5">
                   {finalizeWarnModal.notFound.map((name, i) => (
-                    <span key={i} className="bg-red-900/20 text-danger-light border border-red-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
+                    <span key={i} className="bg-red-900/20 text-danger-text border border-red-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
                   ))}
                 </div>
               </div>

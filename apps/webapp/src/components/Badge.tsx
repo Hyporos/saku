@@ -12,7 +12,7 @@ export interface BadgeProps {
 
 const variantClasses: Record<BadgeVariant, string> = {
   green:   "bg-success/15 text-success border-success/30",
-  red:     "bg-danger/15 text-danger-light/80 border-danger/30",
+  red:     "bg-danger/15 text-danger-text border-danger/30",
   primary: "bg-accent/10 text-accent/70 border-accent/25",
 };
 

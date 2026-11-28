@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FaUnlink } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import WarningModal from "../../../components/WarningModal";
+import { ARCHIVE_DAYS } from "../constants";
 import { useAdminContext } from "../context";
 import type { CharDetail } from "../types";
 
@@ -55,11 +56,11 @@ export const UnlinkModal = ({ mode }: UnlinkModalProps) => {
       isOpen={isOpen}
       colorVariant="red"
       icon={<FaUnlink size={13} className="text-danger" />}
-      title={subject ? <span>Unlink <span className="text-danger">{subject}</span>?</span> : "Unlink?"}
+      title={subject ? <span>Unlink <span className="text-danger-text">{subject}</span>?</span> : "Unlink?"}
       description={
         batch
-          ? "This will permanently remove the selected characters and all of their scores."
-          : "This will permanently remove the character and all of their scores."
+          ? `This unlinks the selected characters. Each one, scores included, is kept under Archived and can be restored there for ${ARCHIVE_DAYS} days.`
+          : `This unlinks the character. It is kept under Archived, scores included, and can be restored there for ${ARCHIVE_DAYS} days.`
       }
       variant="sensitive"
       confirmWord="unlink"

@@ -54,7 +54,7 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
       isOpen ? "translate-x-0" : "-translate-x-full"
     )}>
 
-      <p className="text-xs text-tertiary/50 uppercase tracking-widest px-4 pt-3 pb-2 font-medium">
+      <p className="text-xs text-tertiary-heading uppercase tracking-widest px-4 pt-3 pb-2 font-medium">
         Database
       </p>
       {navItems.map(({ id, label, icon: Icon }) => (
@@ -76,7 +76,7 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
 
       <div className="bg-tertiary/20 rounded-full h-px mx-2 my-2" />
 
-      <p className="text-xs text-tertiary/50 uppercase tracking-widest px-4 pt-1 pb-2 font-medium">
+      <p className="text-xs text-tertiary-heading uppercase tracking-widest px-4 pt-1 pb-2 font-medium">
         Tools
       </p>
       {toolItems.map(({ id, label, icon: Icon }) => (
@@ -98,7 +98,7 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
 
       <div className="bg-tertiary/20 rounded-full h-px mx-2 my-2" />
 
-      <p className="text-xs text-tertiary/50 uppercase tracking-widest px-4 pt-1 pb-2 font-medium">
+      <p className="text-xs text-tertiary-heading uppercase tracking-widest px-4 pt-1 pb-2 font-medium">
         Monitoring
       </p>
       {monitoringItems.map(({ id, label, icon: Icon }) => (

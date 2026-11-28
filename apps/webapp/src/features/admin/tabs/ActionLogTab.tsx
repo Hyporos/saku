@@ -425,35 +425,35 @@ export const ActionLogTab = () => {
           <table className="w-full table-auto min-w-[700px]">
             <thead className="sticky top-0 bg-panel z-10">
               <tr className="border-y border-tertiary/[6%]">
-                <th onClick={() => toggleSort("actor")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary/50 font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
+                <th onClick={() => toggleSort("actor")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
                   <span className="inline-flex items-center gap-1.5">User
                     <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "actor" ? "opacity-100" : "opacity-0")}>
                       {sort?.field === "actor" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
                     </span>
                   </span>
                 </th>
-                <th onClick={() => toggleSort("category")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary/50 font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
+                <th onClick={() => toggleSort("category")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
                   <span className="inline-flex items-center gap-1.5">Category
                     <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "category" ? "opacity-100" : "opacity-0")}>
                       {sort?.field === "category" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
                     </span>
                   </span>
                 </th>
-                <th onClick={() => toggleSort("action")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary/50 font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
+                <th onClick={() => toggleSort("action")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
                   <span className="inline-flex items-center gap-1.5">Action
                     <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "action" ? "opacity-100" : "opacity-0")}>
                       {sort?.field === "action" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
                     </span>
                   </span>
                 </th>
-                <th onClick={() => toggleSort("target")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary/50 font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
+                <th onClick={() => toggleSort("target")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
                   <span className="inline-flex items-center gap-1.5">Target
                     <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "target" ? "opacity-100" : "opacity-0")}>
                       {sort?.field === "target" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
                     </span>
                   </span>
                 </th>
-                <th onClick={() => toggleSort("timestamp")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary/50 font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
+                <th onClick={() => toggleSort("timestamp")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
                   <span className="inline-flex items-center gap-1.5">Date &amp; Time (EST)
                     <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "timestamp" ? "opacity-100" : "opacity-0")}>
                       {sort?.field === "timestamp" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
@@ -595,7 +595,7 @@ export const ActionLogTab = () => {
                               ) : row.status === "Zero" ? (
                                 <span className="text-tertiary/50">Zero</span>
                               ) : row.status === "Not Found" ? (
-                                <span className="text-danger-light">Not Found</span>
+                                <span className="text-danger-text">Not Found</span>
                               ) : (
                                 <span className="text-tertiary/50">{row.status}</span>
                               )}
@@ -623,7 +623,7 @@ export const ActionLogTab = () => {
                       ) : (
                         <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-[1fr_1fr_1fr] gap-3 items-start">
                           <p className="text-sm text-tertiary">{row.label}</p>
-                          <p className="text-sm text-danger-light break-words">{row.oldValue}</p>
+                          <p className="text-sm text-danger-text break-words">{row.oldValue}</p>
                           <p className="text-sm text-success break-words">{row.newValue}</p>
                         </div>
                       )

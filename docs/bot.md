@@ -83,9 +83,11 @@ What each collection holds about people and how long: [privacy.md](privacy.md).
   Repeating times for one job come from a helper (`culvertReminder`), not written out per firing.
 - `createScheduledJob(client, channelId, cronExpression, messageFn, timeZone)` in `scheduling/health.js` wraps
   `CronJob`; cron expressions have five fields.
-- Every job in the registry runs in `SCHEDULE_TZ` (America/Toronto), so `baseHour` and `baseMinute` are the
-  Toronto wall-clock time it fires at, summer and winter alike, whatever zone the host is in. cron handles
-  daylight saving; there is no switch. The panel's next run comes from cron itself (`computeNextRun`). The birthday and anniversary jobs in
+- Every job in the registry runs in its own zone: `SCHEDULE_TZ` (America/Toronto) unless the definition sets `timeZone`.
+  `baseHour`, `baseMinute` and `days` are the wall-clock time and days in that zone, summer and winter alike, whatever zone
+  the host is in. Monster Park and the weekly checklist are set to `RESET_TZ` (UTC) so they land on the game's reset all
+  year (Brian, 2026-11-28). cron handles daylight saving; there is no switch. The panel's next run comes from cron itself
+  (`computeNextRun`), and `GET /admin/scheduled-tasks` gives each task its own `timeZone` beside the top-level one. The birthday and anniversary jobs in
   `scheduling/jobs.js` keep their own zones (Pacific and UTC), since the dates they check are worked out there.
 
 ## Writing culvert scores
@@ -94,6 +96,8 @@ Every path that sets, edits, moves or deletes a character's score for a week (`/
 the scores API) goes through `domain/culvert/scores.js`; finalizing goes through `domain/culvert/finalize.js` and linking, renaming, unlinking or restoring through
 `domain/culvert/roster.js` (the panel's unlinks and Archived restore included, so each unlink leaves the snapshot a restore reads, written before anything is removed and kept for its 90 days whatever the log trim does). Don't write `characters.scores` from a new place: add to those files so a week keeps one score per character.
 The week-score dedupe script (`apps/bot/scripts/dedupeWeekScores.js`) cleans what older writes left.
+Deleting a user from the panel's Users tab unlinks each of their characters through the same `unlinkCharacter` first, so every one is
+restorable from Archived; a snapshot that cannot be written stops the delete. Only the roster entry goes, not levels or birthdays.
 
 A finalized week's saved copy (its scores, total and submitted, which `/weekly`, the rankings' week views and the guild median read)
 is kept true by those same writers (decision 18): each write also changes that character's entry in the copy, taking the score the roster holds at that moment, so two writers at once can't leave the copy on the older value, and an open week has no
@@ -121,6 +125,6 @@ reused for a few hours and a miss for a few minutes; a failed request is never k
 ## Chat, the starboard and `/say`
 
 - **Chat limits** (`features/chat/limits.js`, numbers in `config/chat.js`, decision 10): a daily turn cap per member, a daily spend ceiling that pauses chat until the usage day turns over and tells the owner once, and one turn at a time per member. The owner is exempt from the cap and the pause. `/chat` defers its private reply before these checks, which can wait on the database, and the owner's pause DM is never waited on. Both reactions (the question mark, the card) answer only members, once per message and kind, and stay silent when there is nothing to show.
-- **Private turns** (decision 9): turns from private `/chat`, and any a bee-only tool answered, are stored marked private and never feed a public reply or the facts kept for public use. The channel log travels inside the member's own turn, fenced, never in the system prompt, and so does the message they replied to, in its own fence (decision 17).
+- **Private turns** (decision 9): turns from private `/chat`, and any a bee-only tool answered, are stored marked private and never feed a public reply or the facts kept for public use. Memory stored before the mark existed is cleared once with `apps/bot/scripts/clearOldChatMemory.js` (a dry run unless `--apply`; `--before` is when the mark went live): only a member's memory not written to since then can be shown to be older, so only that is cleared. The channel log travels inside the member's own turn, fenced, never in the system prompt, and so does the message they replied to, in its own fence (decision 17).
 - **The starboard** (`domain/starboard.js`, decision 15) copies only from channels `@everyone` can view; a thread takes its parent's answer and a private thread never counts. Editing the original refreshes the board post and the stored copy `/starboard random` reads.
 - **`/say`** (decision 16) posts only where the bee could post themselves (they must see the channel and be allowed to send there, in threads too). Users ping; a role pings only when it is mentionable; `@everyone` and `@here` never do.

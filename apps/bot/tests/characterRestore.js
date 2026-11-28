@@ -3,6 +3,8 @@ const exceptionSchema = require("../src/schemas/exceptionSchema.js");
 const actionLogSchema = require("../src/schemas/actionLogSchema.js");
 const { unlinkCharacter } = require("../src/domain/culvert/roster.js");
 const router = require("../src/api/characters.js");
+const usersRouter = require("../src/api/users.js");
+const userSchema = require("../src/schemas/userSchema.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Unlink and restore, from /character and from the panel, are one pair of functions: an unlink from
@@ -91,7 +93,8 @@ actionLogSchema.deleteMany = async () => {};
 
 const ACTOR = "99999";
 const handler = (method, routePath) =>
-  router.stack.find((layer) => layer.route?.path === routePath && layer.route.methods[method]).route.stack[0].handle;
+  [...router.stack, ...usersRouter.stack].find((layer) => layer.route?.path === routePath && layer.route.methods[method]).route
+    .stack[0].handle;
 
 const call = async (method, routePath, { params = {}, body = {}, query = {} } = {}) => {
   const res = { code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
@@ -174,6 +177,50 @@ const seed = () => {
     "each restores onto the owner, recreated",
     katie.code === 200 && alt.code === 200 && character("Katie")?.owner === "11111" && character("Alt")?.scores.length === 1
   );
+
+  // Deleting the user from the Users tab: the same unlink for every character first, so all of them
+  // are archived and restorable, then the user goes and the delete is logged. Their other records
+  // (levels, birthdays) are not touched.
+  seed();
+  let userRecordTouched = false;
+  for (const method of ["deleteOne", "deleteMany", "findByIdAndDelete", "updateOne", "findByIdAndUpdate"]) {
+    userSchema[method] = async () => {
+      userRecordTouched = true;
+    };
+  }
+  const deleted = await call("delete", "/admin/users/:id", { params: { id: "11111" }, query: { username: "kt" } });
+  check("the Users tab delete succeeds and removes the member", deleted.code === 200 && members.length === 0, JSON.stringify(deleted.body));
+  const fromUsers = (await archived()).map((r) => r.name).sort();
+  check("every character of theirs is archived", fromUsers.join() === "Alt,Katie", fromUsers.join());
+  check("each with its snapshot, scores and exceptions", log.filter((e) => e.action === "Unlink Character" && e.snapshot?.ownerId === "11111").length === 2 &&
+    log.find((e) => e.target === "Katie" && e.snapshot)?.snapshot.exceptions.length === 1);
+  check("and the delete is logged as Delete User", log.some((e) => e.action === "Delete User" && e.target === "kt" && e.actorId === ACTOR));
+  check("and the member's other records are left alone", !userRecordTouched);
+  const backKatie = await restore("Katie");
+  const backAlt = await restore("Alt");
+  check(
+    "both restore onto the recreated owner, scores and exceptions included",
+    backKatie.code === 200 && backAlt.code === 200 && character("Katie")?.owner === "11111" && character("Katie").scores.length === 2 &&
+      character("Alt")?.scores.length === 1 && exceptions.some((e) => e.name === "Katie")
+  );
+
+  // A snapshot that cannot be written stops the delete: nothing more is removed, and the call fails.
+  seed();
+  const createOnce = actionLogSchema.create;
+  let writes = 0;
+  actionLogSchema.create = async (entry) => {
+    if (++writes === 2) throw new Error("log write failed");
+    return createOnce(entry);
+  };
+  const stopped = await call("delete", "/admin/users/:id", { params: { id: "11111" }, query: { username: "kt" } });
+  actionLogSchema.create = createOnce;
+  check("a failed snapshot write answers with an error", stopped.code === 500 && /not deleted/.test(stopped.body?.error), JSON.stringify(stopped.body));
+  check(
+    "and removes nothing more: the second character and the member stay",
+    members.length === 1 && !character("Katie") && character("Alt")?.scores.length === 1 && !log.some((e) => e.action === "Delete User"),
+    JSON.stringify(members)
+  );
+  check("the character already unlinked is still restorable", (await archived()).some((r) => r.name === "Katie"));
 
   // Unlinked with scores, linked fresh to someone else, unlinked again empty: the row the Archived list
   // shows must be the one a restore puts back, owner and score count included.

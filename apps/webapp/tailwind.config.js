@@ -9,9 +9,17 @@ export default {
       colors: {
         background: "#292A30",
         panel: "#222328",
-        tertiary: "#C2C2C2",
+        // Contrast picks (decision 24): ratios are against `panel`; edges also against `background`.
+        tertiary: {
+          DEFAULT: "#C2C2C2",
+          heading: "rgb(194 194 194 / 0.65)", // table headers, side menu section names, "Loading..."
+          icon: "rgb(194 194 194 / 0.5)", // resting edit icon
+          edge: "rgb(194 194 194 / 0.35)", // text field and date button edge (Brian's pick, under 3 to 1)
+          "edge-off": "rgb(194 194 194 / 0.1)", // disabled field edge
+        },
         accent: {
           DEFAULT: "#FFC3C6",
+          edge: "rgb(255 195 198 / 0.7)", // focused field edge
         },
         lavender: {
           DEFAULT: "#E4C6FF",
@@ -19,6 +27,8 @@ export default {
         danger: {
           DEFAULT: "#A46666",
           light: "#C87070",
+          icon: "rgb(164 102 102 / 0.9)", // resting delete icon
+          text: "#CA7272", // all red text; also an invalid field's edge
         },
         success: "#669A68",
         warn: {

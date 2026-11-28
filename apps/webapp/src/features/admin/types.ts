@@ -335,4 +335,6 @@ export type ScheduledTask = {
   effectiveHour: number;
   effectiveMinute: number;
   nextRun: string | null;
+  /** The zone the task runs in ("America/Toronto" or "UTC"); unset means the response's timeZone. */
+  timeZone?: string;
 };

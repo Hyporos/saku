@@ -271,7 +271,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
                     <p className="px-3 py-4 text-sm text-tertiary/50 text-center">Loading members...</p>
                   ) : membersError ? (
                     <div className="px-3 py-4 text-center">
-                      <p className="text-sm text-danger-light mb-2">Failed to load members</p>
+                      <p className="text-sm text-danger-text mb-2">Failed to load members</p>
                       <Button
                         variant="primary"
                         size="sm"
@@ -315,6 +315,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
             <input
               className={cn(inputCls)}
               placeholder="Character name..."
+              aria-invalid={verifyState === "error" || undefined}
               value={charInput}
               onChange={(e) => setCharInput(e.target.value)}
               onKeyDown={(e) => {
@@ -325,7 +326,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
               }}
             />
             {verifyState === "error" && (
-              <p className="text-xs text-red-400">{errorMsg}</p>
+              <p className="text-xs text-danger-text">{errorMsg}</p>
             )}
             {verifyState === "found" && (
               <p className="text-xs text-green-400">Character found ({verifiedName}) — click Create to confirm.</p>

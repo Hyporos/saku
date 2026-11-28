@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-28
 
-Half-built features and known larger jobs, so they aren't lost. Nothing here is decided: what members or bees would see is Brian's call ([Open decisions](decisions.md#open-decisions)). The 2026-11-28 calls are decisions 9 to 33 and are no longer listed here.
+Half-built features and known larger jobs, so they aren't lost. Nothing here is decided: what members or bees would see is Brian's call ([Open decisions](decisions.md#open-decisions)). The 2026-11-28 calls are decisions 9 to 33 and 36 to 42 and are no longer listed here (members reading any character's scores is decision 40; a deleted user's characters are restorable, decision 39).
 
 ## Half built
 
@@ -30,12 +30,11 @@ None is exploitable or loses data unless said; each is a choice or a small job.
 12. **Overlapping deletes in the panel** can make a row flicker back until the second refresh lands. A write is never wrong.
 13. **Co-hosted, someone who reaches the webapp's port directly** (not through the HTTPS front) can fake the forwarding headers: that dodges the per-address limit on `/auth`, nothing more. Settle it once the HTTPS front is chosen: with a tunnel the webapp can listen on localhost only; with a proxy, `trust proxy` takes the proxy's addresses.
 14. **The session cookie** could take the `__Host-` prefix in production, so a cookie planted from a sibling subdomain cannot win. Needs control of a host under the site's domain.
-15. **Any signed-in member can read any character's scores** through the proxy (`/api/character/<name>`, `/api/rankings/<name>`), the same as `/profile` shows in Discord; only `/api/user/<id>` is limited to their own. Brian's call whether to narrow it.
-16. **Toasts** carry a second copy for screen readers. Check once with a screen reader that each is read only once.
-17. **Log out is still a link (GET).** Making it a POST needs the two links turned into forms.
-18. **Alliance and Legacy roles** are still matched by name in the leave log: their ids are not in `config/ids.js`.
-19. **`apps/bot/ARCHITECTURE.md` is over 20 KB.** Its scan-matching section is long and still true; a split would break anchors the code links to.
-20. **Not built from the hosting pass:** starting `cloudflared` from the bot's launcher, and a CI step that uploads `apps/webapp/dist` for download. Worth building only if the panel cannot run two programs or cannot build the frontend.
+15. **Toasts** carry a second copy for screen readers. Check once with a screen reader that each is read only once.
+16. **Log out is still a link (GET).** Making it a POST needs the two links turned into forms.
+17. **Alliance and Legacy roles** are still matched by name in the leave log: their ids are not in `config/ids.js`.
+18. **`apps/bot/ARCHITECTURE.md` is over 20 KB.** Its scan-matching section is long and still true; a split would break anchors the code links to.
+19. **Not built from the hosting pass:** starting `cloudflared` from the bot's launcher, and a CI step that uploads `apps/webapp/dist` for download. Worth building only if the panel cannot run two programs or cannot build the frontend.
 
 ## Major upgrades (decision 30)
 

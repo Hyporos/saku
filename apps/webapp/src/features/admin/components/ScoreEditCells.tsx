@@ -1,5 +1,5 @@
 import { FaCheck, FaEdit, FaTimes, FaTrash } from "react-icons/fa";
-import { cn } from "../../../lib/utils";
+import { cn, FIELD_EDGE } from "../../../lib/utils";
 import DatePicker from "../../../components/DatePicker";
 import { Button } from "../../../components/Button";
 import type { LiveScore } from "../types";
@@ -63,11 +63,12 @@ export const ScoreEditCells = ({
           <div className="flex flex-col gap-1">
             <DatePicker
               subtle compact wednesdayOnly
+              invalid={dateTaken}
               value={draft.dateValue}
               onChange={(v) => onDraftChange({ dateValue: v })}
             />
             {dateTaken && (
-              <p className="text-danger text-xs">Warning — score exists for selected date</p>
+              <p className="text-danger-text text-xs">Warning — score exists for selected date</p>
             )}
           </div>
         ) : (
@@ -85,11 +86,11 @@ export const ScoreEditCells = ({
               if (e.key === "Enter") onSave();
               if (e.key === "Escape") onCancel();
             }}
-            className="w-[74px] bg-background border border-tertiary/20 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-accent/40 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            className={cn("w-[74px] bg-background rounded-lg px-2 py-1 text-sm text-white transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none", FIELD_EDGE)}
             autoFocus
           />
         ) : (
-          <span className={cn(score === 0 && "text-danger")}>
+          <span className={cn(score === 0 && "text-danger-text")}>
             {score.toLocaleString()}
           </span>
         )}
@@ -127,7 +128,7 @@ export const ScoreEditCells = ({
                 onClick={(e) => { e.stopPropagation(); onEdit(); }}
                 title="Edit"
                 aria-label="Edit"
-                className="text-tertiary/40 hover:text-accent"
+                className="text-tertiary-icon hover:text-accent"
               >
                 <FaEdit size={14} style={{ marginBottom: "2px" }} />
               </Button>
@@ -136,7 +137,7 @@ export const ScoreEditCells = ({
                 onClick={(e) => { e.stopPropagation(); onDelete(); }}
                 title="Delete"
                 aria-label="Delete"
-                className="text-danger/40 hover:text-danger"
+                className="text-danger-icon hover:text-danger"
               >
                 <FaTrash size={14} style={{ marginBottom: "2px" }} />
               </Button>

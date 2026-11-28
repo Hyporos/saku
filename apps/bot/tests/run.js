@@ -24,6 +24,7 @@ const TESTS = [
   "chatReactions.js",
   "chatRequest.js",
   "chatUsage.js",
+  "clearOldChatMemory.js",
   "culvertWrites.js",
   "emoteRepair.js",
   "event.js",

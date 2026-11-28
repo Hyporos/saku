@@ -95,7 +95,12 @@ const DrawerFields = () => {
         </>
       );
 
-    case "scores":
+    case "scores": {
+      const dateTaken =
+        isCreate &&
+        !!data.character &&
+        !!data.date &&
+        liveScores.some((s) => s.character === data.character && s.date === data.date);
       return (
         <>
           <Field label="Character">
@@ -134,15 +139,11 @@ const DrawerFields = () => {
               placeholder="Select Date"
               align="right"
               subtle
+              invalid={dateTaken}
             />
           </Field>
-          {isCreate &&
-            data.character &&
-            data.date &&
-            liveScores.some(
-              (s) => s.character === data.character && s.date === data.date
-            ) && (
-              <p className="text-danger text-xs px-0.5 -mt-1">
+          {dateTaken && (
+              <p className="text-danger-text text-xs px-0.5 -mt-1">
                 A score for this character on this date already exists.
               </p>
             )}
@@ -158,6 +159,7 @@ const DrawerFields = () => {
           </Field>
         </>
       );
+    }
 
     case "exceptions":
       return (

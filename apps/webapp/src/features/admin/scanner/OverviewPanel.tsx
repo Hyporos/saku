@@ -36,7 +36,7 @@ export const SummaryBar = ({ results }: { results: ScanAggregate }) => {
       <div className="h-3.5 w-px bg-tertiary/15" />
       <StatChip label="Scanned" value={results.totalScanned} color="text-white/70" />
       <StatChip label="Matched" value={results.totalSuccess} color="text-success" />
-      <StatChip label="Not Found" value={results.totalFailure} color="text-danger-light" />
+      <StatChip label="Not Found" value={results.totalFailure} color="text-danger-text" />
       <StatChip label="Zero Scores" value={results.zeroScores.length} color="text-warn-yellow" />
     </div>
   );
@@ -78,7 +78,7 @@ export const OverviewPanel = ({ scanner, results }: OverviewPanelProps) => {
         <div className="flex gap-2.5">
           <SummaryCard label="Total Scanned" value={results.totalScanned} color="text-white" className="flex-1" />
           <SummaryCard label="Matched" value={results.totalSuccess} color="text-success" className="flex-1" />
-          <SummaryCard label="Not Found" value={results.totalFailure} color="text-danger-light" className="flex-1" />
+          <SummaryCard label="Not Found" value={results.totalFailure} color="text-danger-text" className="flex-1" />
           <SummaryCard label="Zero Scores" value={results.zeroScores.length} color="text-warn-yellow" className="flex-1" />
         </div>
       </div>
@@ -95,7 +95,7 @@ export const OverviewPanel = ({ scanner, results }: OverviewPanelProps) => {
         ) : (
           <span className={cn(
             "text-xs",
-            submittedCount >= eligibleChars.length ? "text-success" : "text-danger-light"
+            submittedCount >= eligibleChars.length ? "text-success" : "text-danger-text"
           )}>
             {submittedCount}
             <span className="opacity-50"> / </span>

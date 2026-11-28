@@ -8,6 +8,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { useAdminContext } from "../context";
 import { zoneLabel } from "../utils";
+import { displaySchedule, zoneNote } from "../scheduleZone";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -16,7 +17,7 @@ const PAGE_SIZE = 7;
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-/** A readable schedule, in the bot's own zone's wall-clock time (as the bot sends it). */
+/** A readable schedule, in the tab's zone's wall-clock time (displaySchedule moves a task in another zone). */
 const formatSchedule = (effectiveHour: number, effectiveMinute: number, days: number[]): string => {
   const h = effectiveHour % 12 || 12;
   const m = effectiveMinute > 0 ? `:${String(effectiveMinute).padStart(2, "0")}` : ":00";
@@ -81,7 +82,11 @@ export const ScheduledTasksTab = () => {
         let cmp = 0;
         if (sort.field === "name") cmp = a.name.localeCompare(b.name);
         else if (sort.field === "channelName") cmp = a.channelName.localeCompare(b.channelName);
-        else if (sort.field === "effectiveHour") cmp = a.effectiveHour - b.effectiveHour;
+        else if (sort.field === "effectiveHour") {
+          const sa = displaySchedule(a, timeZone);
+          const sb = displaySchedule(b, timeZone);
+          cmp = sa.hour * 60 + sa.minute - (sb.hour * 60 + sb.minute);
+        }
         else if (sort.field === "nextRun") {
           const ta = a.nextRun ? new Date(a.nextRun).getTime() : Infinity;
           const tb = b.nextRun ? new Date(b.nextRun).getTime() : Infinity;
@@ -150,12 +155,12 @@ export const ScheduledTasksTab = () => {
               <tr className="border-y border-tertiary/[6%]">
                 <th
                   onClick={() => handleSort("name")}
-                  className="text-left text-xs text-tertiary/50 font-medium uppercase tracking-wider px-6 py-3.5 select-none cursor-pointer hover:text-white transition-colors duration-150 group"
+                  className="text-left text-xs text-tertiary-heading font-medium uppercase tracking-wider px-6 py-3.5 select-none cursor-pointer hover:text-white transition-colors duration-150 group"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     Job
                     <span className={cn(
-                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary/50 group-hover:text-white",
+                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary-heading group-hover:text-white",
                       sort?.field === "name" ? "opacity-100" : "opacity-0"
                     )}>
                       {sort?.field === "name" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
@@ -164,12 +169,12 @@ export const ScheduledTasksTab = () => {
                 </th>
                 <th
                   onClick={() => handleSort("channelName")}
-                  className="text-left text-xs text-tertiary/50 font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[190px] cursor-pointer hover:text-white transition-colors duration-150 group"
+                  className="text-left text-xs text-tertiary-heading font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[190px] cursor-pointer hover:text-white transition-colors duration-150 group"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     Channel
                     <span className={cn(
-                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary/50 group-hover:text-white",
+                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary-heading group-hover:text-white",
                       sort?.field === "channelName" ? "opacity-100" : "opacity-0"
                     )}>
                       {sort?.field === "channelName" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
@@ -178,12 +183,12 @@ export const ScheduledTasksTab = () => {
                 </th>
                 <th
                   onClick={() => handleSort("effectiveHour")}
-                  className="text-left text-xs text-tertiary/50 font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[225px] cursor-pointer hover:text-white transition-colors duration-150 group"
+                  className="text-left text-xs text-tertiary-heading font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[225px] cursor-pointer hover:text-white transition-colors duration-150 group"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     Schedule
                     <span className={cn(
-                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary/50 group-hover:text-white",
+                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary-heading group-hover:text-white",
                       sort?.field === "effectiveHour" ? "opacity-100" : "opacity-0"
                     )}>
                       {sort?.field === "effectiveHour" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
@@ -192,12 +197,12 @@ export const ScheduledTasksTab = () => {
                 </th>
                 <th
                   onClick={() => handleSort("nextRun")}
-                  className="text-left text-xs text-tertiary/50 font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[225px] cursor-pointer hover:text-white transition-colors duration-150 group"
+                  className="text-left text-xs text-tertiary-heading font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[225px] cursor-pointer hover:text-white transition-colors duration-150 group"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     Next Run
                     <span className={cn(
-                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary/50 group-hover:text-white",
+                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary-heading group-hover:text-white",
                       sort?.field === "nextRun" ? "opacity-100" : "opacity-0"
                     )}>
                       {sort?.field === "nextRun" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
@@ -207,7 +212,10 @@ export const ScheduledTasksTab = () => {
               </tr>
             </thead>
             <tbody>
-              {pagedTasks.map((task) => (
+              {pagedTasks.map((task) => {
+                const shown = displaySchedule(task, timeZone);
+                const note = zoneNote(task, timeZone);
+                return (
                   <tr
                     key={task.id}
                     className="border-t border-tertiary/[6%] hover:bg-background/40 transition-colors"
@@ -226,15 +234,17 @@ export const ScheduledTasksTab = () => {
                     </td>
                     <td className="px-6 py-3.5 align-top">
                       <span className="text-xs text-tertiary/70">
-                        {formatSchedule(task.effectiveHour, task.effectiveMinute ?? 0, task.days)}
+                        {formatSchedule(shown.hour, shown.minute, shown.days)}
                       </span>
+                      {note && <p className="text-xs text-tertiary/70 mt-1 max-w-[200px] leading-relaxed">{note}</p>}
                     </td>
                     <td className="px-6 py-3.5 align-top">
                       <p className="text-xs text-tertiary/70">{formatNextRun(task.nextRun, timeZone)}</p>
                       <p className="text-xs text-tertiary/35 mt-0.5">{timeUntil(task.nextRun)}</p>
                     </td>
                   </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
     </ListPanel>

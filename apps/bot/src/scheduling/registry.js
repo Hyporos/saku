@@ -7,11 +7,16 @@ const { CHANNELS, ROLES } = require("../config/ids.js");
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Time zone
 //
-// Every job runs on Toronto wall-clock time, whatever zone the host is in (decision 21). cron works
-// out daylight saving itself, so a job set for 8:00 fires at 8:00 in Toronto all year. This replaced a
+// Jobs run on Toronto wall-clock time, whatever zone the host is in (decision 21). cron works out
+// daylight saving itself, so a job set for 8:00 fires at 8:00 in Toronto all year. This replaced a
 // daylight saving offset the owner flipped by hand from the panel, kept in a file a deploy reset.
+// Monster Park and the weekly checklist follow the game's reset instead, 00:00 UTC all year
+// (decision 38): a definition with its own timeZone runs in that zone.
 
 const SCHEDULE_TZ = "America/Toronto";
+const RESET_TZ = "UTC";
+
+const timeZoneOf = (def) => def.timeZone ?? SCHEDULE_TZ;
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Job definitions
@@ -20,8 +25,9 @@ const remindersScanChannel = CHANNELS.REMINDERS_SCAN;
 const sakuChannel = CHANNELS.SAKU;
 const announcementsChannel = CHANNELS.ANNOUNCEMENTS;
 
-// Structured job registry. baseHour (and baseMinute) is the Toronto wall-clock time the job fires at;
-// days is an array of day-of-week integers (0 = Sun … 6 = Sat), empty = every day.
+// Structured job registry. baseHour (and baseMinute) is the wall-clock time the job fires at in its
+// zone (timeZone, Toronto when unset); days is an array of day-of-week integers (0 = Sun … 6 = Sat) in
+// that zone, empty = every day.
 // The culvert reminders ran to a full definition per firing time, blocks that differed only in an hour
 // and a day. Built from a table instead, so a change to the wording is one edit, and adding a time is
 // one line.
@@ -54,8 +60,10 @@ const JOB_DEFINITIONS = [
     name: "Monster Park Reminder",
     channelId: announcementsChannel,
     channelName: "announcements",
-    baseHour: 19,
-    days: [6],
+    // The Sunday reset, Saturday 19:00 in a Toronto winter.
+    timeZone: RESET_TZ,
+    baseHour: 0,
+    days: [0],
     category: "mp",
     description: "Reminds members to collect Sunday boxes from Monster Park.",
     getMessage: () => ({
@@ -85,8 +93,10 @@ const JOB_DEFINITIONS = [
     name: "Weekly Checklist",
     channelId: remindersScanChannel,
     channelName: "reminders-scan",
-    baseHour: 19,
-    days: [3],
+    // The weekly Thursday reset, Wednesday 19:00 in a Toronto winter.
+    timeZone: RESET_TZ,
+    baseHour: 0,
+    days: [4],
     category: "reminder",
     type: "checklist",
     description: "Sends the weekly guild management checklist (gskills, scan, etc).",
@@ -96,7 +106,7 @@ const JOB_DEFINITIONS = [
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Scheduling helpers
 
-// The five-field cron expression for a job, read in SCHEDULE_TZ.
+// The five-field cron expression for a job, read in the job's own zone (timeZoneOf).
 const cronExpressionOf = (def) => {
   const daysPart = def.days.length > 0 ? def.days.join(",") : "*";
   return `${def.baseMinute ?? 0} ${def.baseHour} * * ${daysPart}`;
@@ -107,20 +117,21 @@ const cronExpressionOf = (def) => {
  * expression and zone the job runs on, so the panel can never show a different time from the one the
  * job actually fires at.
  */
-const computeNextRun = (def) => new CronTime(cronExpressionOf(def), SCHEDULE_TZ).sendAt().toUTC().toISO();
+const computeNextRun = (def) => new CronTime(cronExpressionOf(def), timeZoneOf(def)).sendAt().toUTC().toISO();
 
 /**
- * Stops any jobs already in activeJobs, then creates and starts every job from JOB_DEFINITIONS in
- * SCHEDULE_TZ. Mutates the activeJobs map in place so callers always hold a live reference.
+ * Stops any jobs already in activeJobs, then creates and starts every job from JOB_DEFINITIONS, each
+ * in its own zone. Mutates the activeJobs map in place so callers always hold a live reference.
  */
 const startAllJobs = (client, activeJobs) => {
   Object.values(activeJobs).forEach((j) => { try { j.stop(); } catch { /* ignore */ } });
   for (const def of JOB_DEFINITIONS) {
     const schedule = cronExpressionOf(def);
+    const zone = timeZoneOf(def);
     const job =
       def.type === "checklist"
-        ? new CronJob(schedule, safeTick(def.name, () => sendWeeklyChecklist(client)), null, false, SCHEDULE_TZ)
-        : createScheduledJob(client, def.channelId, schedule, def.getMessage(), SCHEDULE_TZ);
+        ? new CronJob(schedule, safeTick(def.name, () => sendWeeklyChecklist(client)), null, false, zone)
+        : createScheduledJob(client, def.channelId, schedule, def.getMessage(), zone);
 
     job.start();
     activeJobs[def.id] = job;
@@ -129,4 +140,4 @@ const startAllJobs = (client, activeJobs) => {
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-module.exports = { SCHEDULE_TZ, JOB_DEFINITIONS, cronExpressionOf, computeNextRun, startAllJobs };
+module.exports = { SCHEDULE_TZ, RESET_TZ, JOB_DEFINITIONS, timeZoneOf, cronExpressionOf, computeNextRun, startAllJobs };

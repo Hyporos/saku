@@ -41,7 +41,7 @@ const ProtectedRoute = ({
 
   if (isLoading) {
     return (
-      <div role="status" className="flex flex-1 items-center justify-center text-tertiary/50 text-sm">
+      <div role="status" className="flex flex-1 items-center justify-center text-tertiary-heading text-sm">
         Loading...
       </div>
     );

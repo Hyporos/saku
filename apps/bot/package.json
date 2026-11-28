@@ -12,6 +12,7 @@
     "test-graph": "node --disable-warning=DEP0040 tests/graphWeeks.js",
     "test-starboard": "node --disable-warning=DEP0040 tests/starboard.js",
     "dedupe-week-scores": "node --disable-warning=DEP0040 scripts/dedupeWeekScores.js",
+    "clear-old-chat-memory": "node --disable-warning=DEP0040 scripts/clearOldChatMemory.js",
     "starboard-backfill": "node --disable-warning=DEP0040 scripts/starboardBackfill.js",
     "test-birthday": "node --disable-warning=DEP0040 tests/birthdayTiming.js",
     "test-canvas": "node --disable-warning=DEP0040 tests/canvas.js",

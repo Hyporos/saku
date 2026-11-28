@@ -1,4 +1,4 @@
-import { cn } from "../../../lib/utils";
+import { cn, FIELD_EDGE } from "../../../lib/utils";
 import { FaEdit, FaCheck, FaTimes, FaTrash, FaExclamationCircle } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import AutocompleteInput from "../../../components/AutocompleteInput";
@@ -114,7 +114,7 @@ export const ExceptionsTab = () => {
                           }}
                           suggestions={liveCharacters.map((c) => c.name)}
                           className="w-[175px]"
-                          inputClassName="w-full bg-background border border-tertiary/20 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-accent/40 transition-colors"
+                          inputClassName={cn("w-full bg-background rounded-lg px-2 py-1 text-sm text-white transition-colors", FIELD_EDGE)}
                           requireSelection
                         />
                       ) : (
@@ -133,7 +133,7 @@ export const ExceptionsTab = () => {
                     <td className="px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
                       {isEditing ? (
                         <input
-                          className="w-[175px] bg-background border border-tertiary/20 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-accent/40 transition-colors"
+                          className={cn("w-[175px] bg-background rounded-lg px-2 py-1 text-sm text-white transition-colors", FIELD_EDGE)}
                           value={excInlineEdit!.exception}
                           onChange={(e) => setExcInlineEdit((s) => s && { ...s, exception: e.target.value })}
                           onKeyDown={(e) => {
@@ -178,7 +178,7 @@ export const ExceptionsTab = () => {
                                 setExcInlineEdit({ id: exc._id, name: exc.name, exception: exc.exception });
                               }}
                               title="Edit"
-                              className="text-tertiary/40 hover:text-accent"
+                              className="text-tertiary-icon hover:text-accent"
                             >
                               <FaEdit size={14} style={{ marginBottom: "2px" }} />
                             </Button>
@@ -186,7 +186,7 @@ export const ExceptionsTab = () => {
                               variant="inline"
                               onClick={(e) => { e.stopPropagation(); deleteException(exc._id, exc.name); }}
                               title="Delete"
-                              className="text-danger/40 hover:text-danger"
+                              className="text-danger-icon hover:text-danger"
                             >
                               <FaTrash size={14} style={{ marginBottom: "2px" }} />
                             </Button>

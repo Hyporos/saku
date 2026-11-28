@@ -16,7 +16,7 @@ export const RowActions = ({ onEdit, onDelete }: RowActionsProps) => (
           onClick={(e) => { e.stopPropagation(); onEdit(); }}
           title="Edit"
           aria-label="Edit"
-          className="text-tertiary/40 hover:text-accent"
+          className="text-tertiary-icon hover:text-accent"
         >
           <FaEdit size={14} style={{ marginBottom: "2px" }} />
         </Button>
@@ -26,7 +26,7 @@ export const RowActions = ({ onEdit, onDelete }: RowActionsProps) => (
         onClick={(e) => { e.stopPropagation(); onDelete(); }}
         title="Delete"
         aria-label="Delete"
-        className="text-danger/40 hover:text-danger"
+        className="text-danger-icon hover:text-danger"
       >
         <FaTrash size={14} style={{ marginBottom: "2px" }} />
       </Button>

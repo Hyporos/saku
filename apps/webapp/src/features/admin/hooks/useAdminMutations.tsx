@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useNavigate } from "react-router";
-import { BOT_API } from "../constants";
+import { ARCHIVE_DAYS, BOT_API } from "../constants";
 import { toStoredDate } from "../utils";
 import { useNotifications } from "../../../context/notifications";
 import { useNotifyError } from "./useNotifyError";
@@ -345,8 +345,8 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
     confirm({
       variant: "sensitive",
       confirmWord: label,
-      title: <span>{label === "delete" ? "Delete" : "Unlink"} <span className="text-danger">{name}</span>?</span>,
-      description: "This will permanently remove the character and all of their scores.",
+      title: <span>{label === "delete" ? "Delete" : "Unlink"} <span className="text-danger-text">{name}</span>?</span>,
+      description: `This removes the character from its owner. It is kept under Characters, Archived, scores included, and can be restored there for ${ARCHIVE_DAYS} days.`,
       onConfirm: async () => {
         try {
           await axios.delete(`${BOT_API}/bot/api/admin/characters/${userId}/${name}`);
@@ -364,8 +364,9 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   const deleteUser = (userId: string, username?: string | null) =>
     confirm({
       variant: "sensitive",
-      title: <span>Delete <span className="text-danger">{username ?? userId}</span>?</span>,
-      description: "This will permanently remove the user and all of their linked characters and scores.",
+      title: <span>Delete <span className="text-danger-text">{username ?? userId}</span>?</span>,
+      // The bot keeps a copy of each character first (Characters, Archived), so only the user record is gone for good
+      description: `This removes the user for good. Each of their characters, scores included, is kept under Characters, Archived, and can be restored there for ${ARCHIVE_DAYS} days.`,
       onConfirm: async () => {
         try {
           await axios.delete(`${BOT_API}/bot/api/admin/users/${userId}`, {
@@ -375,7 +376,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
           setUserDetail(null);
           setCharDetail(null);
           navigate("/admin/users");
-          notify("success", `${username ?? "User"} deleted`);
+          notify("success", `${username ?? "User"} deleted. Their characters can be restored from Archived for ${ARCHIVE_DAYS} days.`);
         } catch (e) { notifyError(e, "Delete failed"); }
         closeModal();
       },
@@ -425,7 +426,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
     confirm({
       variant: "sensitive",
       title: `Delete ${selUsers.size} user${selUsers.size > 1 ? "s" : ""}`,
-      description: "This will permanently remove the selected users and all of their linked characters and scores.",
+      description: `This removes the selected users for good. Each of their characters, scores included, is kept under Characters, Archived, and can be restored there for ${ARCHIVE_DAYS} days.`,
       onConfirm: async () => {
         try {
           await Promise.all(
@@ -438,7 +439,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
           );
           setSelUsers(new Set());
           await Promise.all([refreshUsers(), refreshArchived()]);
-          notify("success", `${selUsers.size} user${selUsers.size !== 1 ? "s" : ""} deleted`);
+          notify("success", `${selUsers.size} user${selUsers.size !== 1 ? "s" : ""} deleted. Their characters can be restored from Archived for ${ARCHIVE_DAYS} days.`);
         } catch (e) { notifyError(e, "Batch delete failed"); }
         closeModal();
       },

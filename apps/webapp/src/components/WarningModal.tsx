@@ -1,6 +1,6 @@
 import { useState, useEffect, useId, type ReactNode } from "react";
 import { FaExclamationTriangle } from "react-icons/fa";
-import { cn } from "../lib/utils";
+import { cn, FIELD_EDGE } from "../lib/utils";
 import { Button } from "./Button";
 import DialogPanel from "./DialogPanel";
 
@@ -155,7 +155,7 @@ const WarningModal = ({
                 value={confirmInput}
                 onChange={(e) => setConfirmInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && canConfirm && onConfirm()}
-                className="bg-background border border-tertiary/20 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-accent/40 transition-colors w-full"
+                className={cn("bg-background rounded-lg px-4 py-2.5 text-sm text-white transition-colors w-full", FIELD_EDGE)}
                 placeholder={word}
                 autoComplete="off"
                 spellCheck={false}

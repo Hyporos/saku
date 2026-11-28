@@ -55,7 +55,7 @@ export const SortableHead = ({
             className={cn(
               "inline-flex items-center leading-none transition-all duration-150",
               active ? "opacity-100" : "opacity-0",
-              "group-hover:text-white text-tertiary/50",
+              "group-hover:text-white text-tertiary-heading",
               chevronClassName
             )}
           >
@@ -69,7 +69,7 @@ export const SortableHead = ({
             key={field ?? idx}
             aria-sort={active ? (sort?.dir === "asc" ? "ascending" : "descending") : undefined}
             className={cn(
-              "text-left text-xs text-tertiary/50 font-medium uppercase tracking-wide px-6 py-3 select-none",
+              "text-left text-xs text-tertiary-heading font-medium uppercase tracking-wide px-6 py-3 select-none",
               colClass,
               field && "relative hover:text-white transition-colors group"
             )}

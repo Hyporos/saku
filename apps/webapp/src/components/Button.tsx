@@ -21,7 +21,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const variantClasses: Record<ButtonVariant, string> = {
   secondary: "bg-transparent border-tertiary/20 hover:border-tertiary/40 text-tertiary hover:text-white active:bg-tertiary/[8%] focus-visible:ring-1 focus-visible:ring-tertiary/40",
   primary:   "bg-accent/10 hover:bg-accent/15 border-accent/40 text-accent active:bg-accent/25 focus-visible:ring-1 focus-visible:ring-accent/50",
-  danger:    "bg-danger/15 hover:bg-danger/30 border-danger/30 hover:border-danger/50 text-danger-light active:bg-danger/40 focus-visible:ring-1 focus-visible:ring-danger/50",
+  danger:    "bg-danger/15 hover:bg-danger/30 border-danger/30 hover:border-danger/50 text-danger-text active:bg-danger/40 focus-visible:ring-1 focus-visible:ring-danger/50",
   owner:     "bg-lavender/10 hover:bg-lavender/15 border-lavender/40 text-lavender active:bg-lavender/25 focus-visible:ring-1 focus-visible:ring-lavender/50",
   tertiary:  "bg-transparent border-transparent text-tertiary hover:text-white active:text-white/80 focus-visible:ring-1 focus-visible:ring-tertiary/40",
   success:   "bg-success/10 hover:bg-success/15 border-success/40 text-success active:bg-success/25 focus-visible:ring-1 focus-visible:ring-success/50",

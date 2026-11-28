@@ -117,13 +117,13 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
       <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
         <div className="flex items-center gap-2 mb-2">
           <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-danger-light uppercase tracking-wider">
+          <span className="text-xs font-medium text-danger-text uppercase tracking-wider">
             Same Person Twice, Not Saved ({extras.conflicts.length})
           </span>
         </div>
         <div className="space-y-1">
           {extras.conflicts.map((c, i) => (
-            <p key={i} className="text-xs text-danger-light/80">
+            <p key={i} className="text-xs text-danger-text">
               <span className="text-white/80">{c.characters.join(" / ")}</span>
               {": "}
               {c.rows.map((r) => `${r.raw} (${r.score.toLocaleString()})`).join(" and ")}
@@ -173,14 +173,14 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
       <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
         <div className="flex items-center gap-2 mb-2">
           <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-danger-light uppercase tracking-wider">
+          <span className="text-xs font-medium text-danger-text uppercase tracking-wider">
             No Row Found ({extras.missing.length})
           </span>
         </div>
         <div className="space-y-1.5 max-h-60 overflow-y-auto">
           {extras.missing.map((m) => (
             <div key={m.discordId} className="flex items-center justify-between gap-3">
-              <p className="text-xs text-danger-light/80 flex-1 min-w-0">
+              <p className="text-xs text-danger-text flex-1 min-w-0">
                 <span className="text-white/80">{m.characters.join(" / ")}</span>
                 {m.suggestion && (
                   <span className="text-tertiary/50">
@@ -208,7 +208,7 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
       <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
         <div className="flex items-center gap-2 mb-2">
           <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-danger-light uppercase tracking-wider">
+          <span className="text-xs font-medium text-danger-text uppercase tracking-wider">
             Not Found ({results.notFound.length})
           </span>
         </div>

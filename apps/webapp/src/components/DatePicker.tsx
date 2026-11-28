@@ -28,6 +28,8 @@ interface DatePickerSingleProps {
   dropUp?: boolean;
   // show clear X inside trigger (intended for filter usage)
   clearable?: boolean;
+  // red edge and aria-invalid, for a date the form refuses (e.g. a score already exists)
+  invalid?: boolean;
 }
 
 // Range mode — supply from/to and an onRangeChange handler
@@ -60,6 +62,7 @@ const MONTHS = [
 
 const DatePicker = (props: DatePickerProps) => {
   const isRange = props.mode === "range";
+  const invalid = !isRange && !!(props as DatePickerSingleProps).invalid;
 
   // Derive active value for viewing month initialisation
   const activeValue = isRange
@@ -290,11 +293,12 @@ const DatePicker = (props: DatePickerProps) => {
       <div
         ref={triggerRef}
         className={cn(
-          "group inline-flex items-center bg-transparent border border-tertiary/20 rounded-lg text-sm",
-          "text-tertiary hover:text-white hover:border-tertiary/40 active:bg-tertiary/[8%]",
-          "transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-tertiary/40",
-          // When open: active/pressed effect (matches Select open state)
-          open && "bg-tertiary/[8%] border-tertiary/40 text-white",
+          "group inline-flex items-center bg-transparent border border-tertiary-edge rounded-lg text-sm",
+          "text-tertiary hover:text-white hover:border-tertiary/60 active:bg-tertiary/[8%]",
+          "transition-colors has-[:focus-visible]:border-accent-edge has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-accent-edge",
+          // When open: active/pressed effect
+          open && "bg-tertiary/[8%] border-tertiary/60 text-white",
+          invalid && "border-danger-text hover:border-danger-text has-[:focus-visible]:border-danger-text has-[:focus-visible]:ring-danger-text",
           // When a value is already set: white text to signal an active filter
           !open && hasValue && "text-white",
         )}
@@ -305,6 +309,7 @@ const DatePicker = (props: DatePickerProps) => {
           onClick={() => setOpen((o) => !o)}
           aria-haspopup="dialog"
           aria-expanded={open}
+          aria-invalid={invalid || undefined}
           className={cn(
             "inline-flex items-center gap-2 px-3 cursor-pointer focus:outline-none",
             props.compact ? "py-1" : "py-2",

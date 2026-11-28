@@ -101,6 +101,7 @@ export const RenameModal = () => {
         <input
           className={cn(inputCls)}
           placeholder="New character name..."
+          aria-invalid={verifyState === "error" || undefined}
           value={renameInput}
           onChange={(e) => setRenameInput(e.target.value)}
           onKeyDown={(e) => {
@@ -112,7 +113,7 @@ export const RenameModal = () => {
           autoFocus
         />
         {verifyState === "error" && (
-          <p className="text-xs text-danger-light">{errorMsg}</p>
+          <p className="text-xs text-danger-text">{errorMsg}</p>
         )}
         {verifyState === "found" && (
           <p className="text-xs text-success">Character found — click Rename to confirm.</p>

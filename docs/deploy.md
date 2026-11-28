@@ -100,6 +100,18 @@ The Cloudflare DNS steps (from Cloudflare's [Origin Rules](https://developers.cl
 2. Rules, Origin Rules: when the hostname equals that subdomain, override the destination port to the primary port.
 3. SSL/TLS: Flexible, because the host speaks plain HTTP. Cloudflare advises against Flexible for logins: the session cookie crosses the Cloudflare-to-host leg unencrypted, and someone who calls the IP and port directly skips Cloudflare.
 
+### Putting the domain on Cloudflare
+
+sakubot.com is Brian's but not on Cloudflare (decision 41), so either front that needs Cloudflare starts here. It is free; the Free plan has the full setup. Steps from Cloudflare's [add a site](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) and [update your nameservers](https://developers.cloudflare.com/dns/nameservers/update-nameservers/) pages, read 2026-11-28:
+
+1. Cloudflare dashboard, Domains, Onboard a domain, type the root domain, Continue, pick the Free plan.
+2. Cloudflare scans for existing records, and can miss some. On the DNS Records page check the apex and subdomain records, and **any mail records (MX, and the TXT records for SPF, DKIM and DMARC)**; copy over by hand what the scan missed. Wrong records break the site or mail once the nameservers change.
+3. Turn DNSSEC off at the registrar if it is on.
+4. Cloudflare shows two nameservers (the zone's Overview page). At the registrar, remove the existing nameservers and add those two exactly. The registrar's own help page says where; Cloudflare lists guides for common ones. If the domain was bought through a reseller, change it there.
+5. Wait; Cloudflare's page says up to 24 hours. The domain is active when its status shows Active on the Domains page and Cloudflare sends an email.
+
+Then use the [proxied DNS front](#https-in-front-of-the-webapp) above, or the [tunnel](#cloudflare-tunnel-in-front-of-the-bots-api). The alternative that avoids all this is Sparked Host's own reverse proxy, if the panel has one on the bot plan.
+
 **What I would use:** Sparked Host's reverse proxy, if the panel offers it on the bot and it gives an https address. Otherwise the Cloudflare Tunnel (every leg encrypted, decision 13's reason), if the panel can run it beside the bot. The Origin Rule is the fallback that needs nothing on the host.
 
 The webapp trusts one proxy (`trust proxy` 1 in `apps/webapp/src/server.js`), so its per-address limit on `/auth` reads the visitor from the last `X-Forwarded-For` entry. Each front above is one hop, and Cloudflare adds the visitor's address last. A front that sends no `X-Forwarded-For` puts every visitor under one shared limit. Someone who reaches the port directly, without the front, can fake that header and so dodge the `/auth` limit; login itself still needs HTTPS. Once the front is chosen this is closed for good ([backlog](backlog.md)).

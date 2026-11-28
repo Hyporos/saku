@@ -35,7 +35,7 @@ export const CoveragePanel = ({ liveCharacters, liveScores, selectedWeek, lastSc
           {missingCount > 0 && (
             <div className="flex items-center justify-between">
               <span className="text-xs text-tertiary/60">Missing</span>
-              <span className="text-sm font-medium text-danger-light tabular-nums">{missingCount}</span>
+              <span className="text-sm font-medium text-danger-text tabular-nums">{missingCount}</span>
             </div>
           )}
           <div className="h-2.5 rounded-full bg-tertiary/10 overflow-hidden">
@@ -62,7 +62,7 @@ export const CoveragePanel = ({ liveCharacters, liveScores, selectedWeek, lastSc
             {lastScan.result.totalFailure > 0 && (
               <div className="flex items-center justify-between">
                 <span className="text-xs text-tertiary/60">Not Found</span>
-                <span className="text-xs text-danger-light tabular-nums">{lastScan.result.totalFailure}</span>
+                <span className="text-xs text-danger-text tabular-nums">{lastScan.result.totalFailure}</span>
               </div>
             )}
             {lastScan.duration !== null && (
@@ -132,7 +132,7 @@ export const DbWeekCoverage = ({ liveCharacters, liveScores, week }: DbWeekCover
         </div>
         {missingFromDb.length > 0 && (
           <div className="w-52 border-l border-tertiary/[8%] overflow-y-auto flex-shrink-0 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-panel [&::-webkit-scrollbar-thumb]:bg-tertiary/20 [&::-webkit-scrollbar-thumb]:rounded-full">
-            <p className="px-3 pt-2 pb-1 text-[10px] text-danger-light uppercase tracking-wider font-medium">Missing ({missingFromDb.length})</p>
+            <p className="px-3 pt-2 pb-1 text-[10px] text-danger-text uppercase tracking-wider font-medium">Missing ({missingFromDb.length})</p>
             {missingFromDb.map((c, i) => (
               <p key={i} className="px-3 py-1 text-xs text-white/50">{c.name}</p>
             ))}

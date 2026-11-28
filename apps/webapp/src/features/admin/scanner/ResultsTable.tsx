@@ -63,7 +63,7 @@ export const ResultsTable = ({ scanner }: ResultsTableProps) => {
                     {entry.name}
                   </button>
                 </td>
-                <td className={cn("px-4 py-3 text-center text-sm tabular-nums", entry.score === 0 && !entry.isNaN ? "text-danger-light" : "text-white")}>
+                <td className={cn("px-4 py-3 text-center text-sm tabular-nums", entry.score === 0 && !entry.isNaN ? "text-danger-text" : "text-white")}>
                   {isNaN(entry.score) ? "—" : entry.score.toLocaleString()}
                 </td>
                 <td className="px-4 pr-6 py-3 text-center">
@@ -74,7 +74,7 @@ export const ResultsTable = ({ scanner }: ResultsTableProps) => {
                   ) : entry.sandbag ? (
                     <span className="text-xs text-warn-yellow">Sandbag</span>
                   ) : entry.absent ? (
-                    <span className="text-xs text-danger-light">Absent</span>
+                    <span className="text-xs text-danger-text">Absent</span>
                   ) : entry.score === 0 ? (
                     <span className="text-xs text-tertiary/50">Zero</span>
                   ) : (

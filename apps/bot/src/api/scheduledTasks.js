@@ -1,7 +1,8 @@
 const express = require("express");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-// Cron job status. Times are Toronto wall-clock times (timeZone), daylight saving included.
+// Cron job status. Each task's hour is the wall-clock time in its own timeZone (an IANA name), daylight
+// saving included; the top-level timeZone is the zone every task without its own uses (Toronto).
 
 const router = express.Router({ caseSensitive: true });
 
@@ -22,6 +23,7 @@ router.get("/admin/scheduled-tasks", (req, res) => {
     days:         def.days,
     effectiveHour: def.baseHour,
     effectiveMinute: def.baseMinute ?? 0,
+    timeZone:     def.timeZone ?? registry.timeZone,
     nextRun:      registry.computeNextRun(def),
   }));
 
