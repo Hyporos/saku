@@ -4,6 +4,7 @@ import {
   aggregateScans,
   deriveExtras,
   detectAnomalies,
+  duplicateToast,
   mergeRescan,
   scanWeekLabel,
   settleWithLimit,
@@ -220,5 +221,12 @@ describe("sorting and concurrency", () => {
     });
     expect(peak).toBe(3);
     expect(results.map((r) => (r.status === "fulfilled" ? r.value : "failed"))).toEqual([10, 20, 30, "failed", 50, 60, 70]);
+  });
+});
+
+describe("duplicateToast", () => {
+  test("counts the skipped images in one line", () => {
+    expect(duplicateToast(1)).toBe("Skipped 1 duplicate image");
+    expect(duplicateToast(3)).toBe("Skipped 3 duplicate images");
   });
 });

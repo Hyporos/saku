@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { FaCalendarAlt, FaChevronUp, FaChevronDown } from "react-icons/fa";
-import { cn } from "../../../lib/utils";
+import { FaCalendarAlt } from "react-icons/fa";
 import { Pagination } from "../components/Pagination";
 import { SectionHeader } from "../components/SectionHeader";
+import { SortableHead } from "../components/SortableHead";
+import { rowClass } from "../components/rows";
 import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
@@ -97,7 +98,6 @@ export const ScheduledTasksTab = () => {
     : filteredTasks;
   const pageCount = Math.ceil(filteredTasks.length / PAGE_SIZE);
   const pagedTasks = sortedTasks.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const isFullPage = pagedTasks.length >= PAGE_SIZE;
 
   const handleSort = (field: string) => {
     setSort((prev) => {
@@ -136,7 +136,7 @@ export const ScheduledTasksTab = () => {
       isEmpty={filteredTasks.length === 0}
       empty={
         <EmptyState
-          icon={<FaCalendarAlt size={26} />}
+          icon={<FaCalendarAlt size={24} />}
           message={search ? `No tasks matching "${search}"` : "No scheduled tasks found"}
         />
       }
@@ -150,97 +150,45 @@ export const ScheduledTasksTab = () => {
         />
       }
     >
-          <table className={cn("w-full text-sm min-w-[600px]", isFullPage && "md:h-full")}>
-            <thead className="sticky top-0 bg-panel z-10">
-              <tr className="border-y border-tertiary/[6%]">
-                <th
-                  onClick={() => handleSort("name")}
-                  className="text-left text-xs text-tertiary-heading font-medium uppercase tracking-wider px-6 py-3.5 select-none cursor-pointer hover:text-white transition-colors duration-150 group"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    Job
-                    <span className={cn(
-                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary-heading group-hover:text-white",
-                      sort?.field === "name" ? "opacity-100" : "opacity-0"
-                    )}>
-                      {sort?.field === "name" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort("channelName")}
-                  className="text-left text-xs text-tertiary-heading font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[190px] cursor-pointer hover:text-white transition-colors duration-150 group"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    Channel
-                    <span className={cn(
-                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary-heading group-hover:text-white",
-                      sort?.field === "channelName" ? "opacity-100" : "opacity-0"
-                    )}>
-                      {sort?.field === "channelName" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort("effectiveHour")}
-                  className="text-left text-xs text-tertiary-heading font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[225px] cursor-pointer hover:text-white transition-colors duration-150 group"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    Schedule
-                    <span className={cn(
-                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary-heading group-hover:text-white",
-                      sort?.field === "effectiveHour" ? "opacity-100" : "opacity-0"
-                    )}>
-                      {sort?.field === "effectiveHour" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort("nextRun")}
-                  className="text-left text-xs text-tertiary-heading font-medium uppercase tracking-wider px-6 py-3.5 select-none w-[225px] cursor-pointer hover:text-white transition-colors duration-150 group"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    Next Run
-                    <span className={cn(
-                      "inline-flex items-center leading-none transition-all duration-150 text-tertiary-heading group-hover:text-white",
-                      sort?.field === "nextRun" ? "opacity-100" : "opacity-0"
-                    )}>
-                      {sort?.field === "nextRun" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-              </tr>
-            </thead>
+          <table className="w-full text-sm min-w-[600px]">
+            <SortableHead
+              theadClassName="sticky top-0 bg-panel z-sticky"
+              actionsColumn={false}
+              cols={[
+                { label: "Job",      field: "name"          },
+                { label: "Channel",  field: "channelName",   className: "w-[190px]" },
+                { label: "Schedule", field: "effectiveHour", className: "w-[225px]" },
+                { label: "Next Run", field: "nextRun",       className: "w-[225px]" },
+              ]}
+              sort={sort}
+              onSort={handleSort}
+            />
             <tbody>
               {pagedTasks.map((task) => {
                 const shown = displaySchedule(task, timeZone);
                 const note = zoneNote(task, timeZone);
                 return (
-                  <tr
-                    key={task.id}
-                    className="border-t border-tertiary/[6%] hover:bg-background/40 transition-colors"
-                    style={isFullPage ? { height: `calc(100% / ${pagedTasks.length})` } : undefined}
-                  >
-                    <td className="px-6 py-3.5 align-top">
+                  <tr key={task.id} className={rowClass()}>
+                    <td className="px-4 md:px-6 py-4 align-top">
                       <p className="text-white/90 font-medium leading-snug">{task.name}</p>
-                      <p className="hidden md:block text-xs text-tertiary/55 mt-1 max-w-sm leading-relaxed">
+                      <p className="hidden md:block text-xs text-tertiary-heading mt-1 max-w-sm leading-relaxed">
                         {task.description}
                       </p>
                     </td>
-                    <td className="px-6 py-3.5 align-top">
-                      <span className="text-xs text-tertiary/70 font-mono">
+                    <td className="px-4 md:px-6 py-4 align-top">
+                      <span className="text-sm text-tertiary font-mono">
                         #{task.channelName}
                       </span>
                     </td>
-                    <td className="px-6 py-3.5 align-top">
-                      <span className="text-xs text-tertiary/70">
+                    <td className="px-4 md:px-6 py-4 align-top">
+                      <span className="text-sm text-tertiary">
                         {formatSchedule(shown.hour, shown.minute, shown.days)}
                       </span>
                       {note && <p className="text-xs text-tertiary/70 mt-1 max-w-[200px] leading-relaxed">{note}</p>}
                     </td>
-                    <td className="px-6 py-3.5 align-top">
-                      <p className="text-xs text-tertiary/70">{formatNextRun(task.nextRun, timeZone)}</p>
-                      <p className="text-xs text-tertiary/35 mt-0.5">{timeUntil(task.nextRun)}</p>
+                    <td className="px-4 md:px-6 py-4 align-top">
+                      <p className="text-sm text-tertiary">{formatNextRun(task.nextRun, timeZone)}</p>
+                      <p className="text-xs text-tertiary-heading mt-0.5">{timeUntil(task.nextRun)}</p>
                     </td>
                   </tr>
                 );

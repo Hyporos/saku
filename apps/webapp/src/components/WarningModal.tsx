@@ -1,4 +1,5 @@
 import { useState, useEffect, useId, type ReactNode } from "react";
+import { usePresence } from "../hooks/usePresence";
 import { FaExclamationTriangle } from "react-icons/fa";
 import { cn, FIELD_EDGE } from "../lib/utils";
 import { Button } from "./Button";
@@ -9,21 +10,24 @@ import DialogPanel from "./DialogPanel";
 // "red"     — destructive actions (delete, remove)
 // "primary" — miscellaneous confirmations
 // "owner"   — owner-only actions (clear log, etc.)
-type DialogColorVariant = "red" | "primary" | "owner";
+// "success" — actions that finish a job (finalize a scan)
+type DialogColorVariant = "red" | "primary" | "owner" | "success";
 
 const colorVariantStyles: Record<
   DialogColorVariant,
-  { iconBg: string; btnVariant: "danger" | "primary" | "owner" }
+  { iconBg: string; btnVariant: "danger" | "primary" | "owner" | "success" }
 > = {
   red:     { iconBg: "bg-danger/10", btnVariant: "danger"  },
   primary: { iconBg: "bg-accent/10",    btnVariant: "primary" },
   owner:   { iconBg: "bg-lavender/10",  btnVariant: "owner"   },
+  success: { iconBg: "bg-success/10",   btnVariant: "success" },
 };
 
 const defaultIconColor: Record<DialogColorVariant, string> = {
   red:     "text-danger",
   primary: "text-accent",
   owner:   "text-lavender",
+  success: "text-success",
 };
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -73,23 +77,12 @@ const WarningModal = ({
   onCancel,
 }: WarningModalProps) => {
   const [confirmInput, setConfirmInput] = useState("");
-  const [visible, setVisible] = useState(false);
-  const [animating, setAnimating] = useState(false);
+  const { mounted: visible, shown: animating } = usePresence(isOpen, "dialog");
   const descId = useId();
   const inputId = useId();
 
   useEffect(() => {
-    if (isOpen) {
-      setConfirmInput("");
-      setVisible(true);
-      // Tiny delay so that CSS transition runs from the initial state
-      requestAnimationFrame(() => requestAnimationFrame(() => setAnimating(true)));
-    } else {
-      setAnimating(false);
-      // Keep DOM mounted until exit animation finishes
-      const t = setTimeout(() => setVisible(false), 220);
-      return () => clearTimeout(t);
-    }
+    if (isOpen) setConfirmInput("");
   }, [isOpen]);
 
   if (!visible) return null;
@@ -104,7 +97,7 @@ const WarningModal = ({
     colorVariant ?? ((confirmDanger || variant === "sensitive") ? "red" : "primary");
   const styles = colorVariantStyles[effectiveVariant];
   const resolvedIcon = icon ?? (
-    <FaExclamationTriangle size={15} className={defaultIconColor[effectiveVariant]} />
+    <FaExclamationTriangle size={16} className={defaultIconColor[effectiveVariant]} />
   );
 
   return (
@@ -112,20 +105,20 @@ const WarningModal = ({
       {/* Backdrop */}
       <div
         className={cn(
-          "fixed inset-0 bg-black/40 backdrop-blur-[2px] z-[60] transition-opacity duration-200",
+          "fixed inset-0 bg-black/40 backdrop-blur-[2px] z-dialog-scrim transition-opacity duration-dialog",
           animating ? "opacity-100" : "opacity-0"
         )}
         onClick={onCancel}
       />
 
       {/* Modal */}
-      <div className="fixed inset-0 flex items-center justify-center z-[70] pointer-events-none">
+      <div className="fixed inset-0 flex items-center justify-center z-dialog pointer-events-none">
         <DialogPanel
           open={isOpen}
           onClose={onCancel}
           aria-describedby={descId}
           className={cn(
-            "bg-panel border border-tertiary/[8%] rounded-2xl p-6 md:p-8 w-full md:w-[440px] mx-4 pointer-events-auto drop-shadow-[0_4px_20px_rgba(0,0,0,0.3)] flex flex-col gap-4 transition-all duration-200",
+            "bg-panel border border-tertiary/[8%] rounded-dialog p-6 md:p-8 w-full md:w-[440px] mx-4 pointer-events-auto shadow-dialog flex flex-col gap-4 transition-all duration-dialog",
             animating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-2"
           )}
         >
@@ -155,7 +148,7 @@ const WarningModal = ({
                 value={confirmInput}
                 onChange={(e) => setConfirmInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && canConfirm && onConfirm()}
-                className={cn("bg-background rounded-lg px-4 py-2.5 text-sm text-white transition-colors w-full", FIELD_EDGE)}
+                className={cn("bg-background rounded-control px-4 py-2.5 text-sm text-white transition-colors w-full", FIELD_EDGE)}
                 placeholder={word}
                 autoComplete="off"
                 spellCheck={false}
@@ -173,7 +166,8 @@ const WarningModal = ({
               onClick={onConfirm}
               disabled={!canConfirm}
               loading={confirmLoading}
-              className="flex-1 h-auto py-2.5 [transition:opacity_200ms_ease,color_150ms,background-color_150ms,border-color_150ms]"
+              size="lg"
+              className="flex-1 transition-[opacity,color,background-color,border-color] duration-fast"
             >
               {confirmLabel}
             </Button>
@@ -181,7 +175,8 @@ const WarningModal = ({
               variant="secondary"
               onClick={onCancel}
               data-autofocus={variant === "confirm" || undefined}
-              className="flex-1 h-auto py-2.5"
+              size="lg"
+              className="flex-1"
             >
               Cancel
             </Button>

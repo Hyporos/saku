@@ -3,13 +3,14 @@ import { cn } from "../../../lib/utils";
 import { useAdminData } from "../dataContext";
 import { Button } from "../../../components/Button";
 import { IssueCards } from "./IssueCards";
+import { SCANNER_PANEL } from "./layout";
 import type { ScanAggregate } from "../types";
 import type { ScannerState } from "./useScanner";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const SummaryCard = ({ label, value, color, className }: { label: string; value: number; color: string; className?: string }) => (
-  <div className={cn("bg-panel rounded-lg border border-tertiary/[6%] p-4 text-center", className)}>
+  <div className={cn("bg-panel rounded-control border border-tertiary/[6%] p-4 text-center", className)}>
     <p className={cn("text-2xl font-semibold tabular-nums", color)}>{value}</p>
     <p className="text-xs text-tertiary/50 mt-1">{label}</p>
   </div>
@@ -18,7 +19,7 @@ const SummaryCard = ({ label, value, color, className }: { label: string; value:
 const StatChip = ({ label, value, color }: { label: string; value: number; color: string }) => (
   <div className="flex items-center gap-1.5">
     <span className={cn("text-sm font-medium tabular-nums", color)}>{value}</span>
-    <span className="text-xs text-tertiary/40">{label}</span>
+    <span className="text-xs text-tertiary/50">{label}</span>
   </div>
 );
 
@@ -28,9 +29,9 @@ export const SummaryBar = ({ results }: { results: ScanAggregate }) => {
   const weekEnd = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000);
   const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   return (
-    <div className="bg-panel border border-tertiary/[8%] rounded-xl px-5 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+    <div className="bg-panel rounded-panel px-5 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
       <div className="flex items-center gap-2">
-        <span className="text-xs text-tertiary/50 uppercase tracking-wide">Week</span>
+        <span className="text-xs text-tertiary uppercase tracking-wide font-medium">Week</span>
         <span className="text-sm text-white/80 tabular-nums">{fmt(weekStart)} – {fmt(weekEnd)}</span>
       </div>
       <div className="h-3.5 w-px bg-tertiary/15" />
@@ -60,17 +61,17 @@ export const OverviewPanel = ({ scanner, results }: OverviewPanelProps) => {
   const eligibleChars = liveCharacters.filter(c => !c.memberSince || new Date(c.memberSince) < weekEnd);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-panel rounded-xl border border-tertiary/[8%] overflow-hidden" style={{ height: "calc(525px + 3rem + 38px + 56px)" }}>
+    <div className={cn("flex-1 flex flex-col min-w-0 bg-panel rounded-panel overflow-hidden", SCANNER_PANEL)}>
 
       {/* Fixed top: Scan Overview summary cards */}
       <div className="flex flex-col gap-3 p-4 pb-3 flex-shrink-0">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-medium text-tertiary/60 uppercase tracking-wider">
+          <h3 className="text-xs font-medium text-tertiary-heading uppercase tracking-wide">
             Scan Overview
           </h3>
           {scanDuration !== null && (
-            <span className="flex items-center gap-1.5 text-xs text-tertiary/40">
-              <FaClock size={9} />
+            <span className="flex items-center gap-1.5 text-xs text-tertiary/50">
+              <FaClock size={10} />
               {scanDuration.toFixed(2)}s
             </span>
           )}
@@ -89,9 +90,9 @@ export const OverviewPanel = ({ scanner, results }: OverviewPanelProps) => {
       </div>
 
       {/* Fixed bottom: actions bar */}
-      <div className="border-t border-tertiary/[8%] px-4 py-3 flex items-center justify-between gap-3 flex-shrink-0">
+      <div className="border-t border-tertiary/[6%] px-4 py-3 flex items-center justify-between gap-3 flex-shrink-0">
         {viewingLastScan ? (
-          <span className="text-xs text-tertiary/40">Saved scan — read only</span>
+          <span className="text-xs text-tertiary/50">Saved scan, read only</span>
         ) : (
           <span className={cn(
             "text-xs",
@@ -107,7 +108,7 @@ export const OverviewPanel = ({ scanner, results }: OverviewPanelProps) => {
           <Button
             variant="success"
             size="sm"
-            icon={<FaDownload size={10} />}
+            icon={<FaDownload size={12} />}
             loading={finalizing}
             disabled={finalizing || rescanningSingle.size > 0}
             onClick={() => {

@@ -1,6 +1,6 @@
 # Bot conventions
 
-Last updated: 2026-11-28
+Last updated: 2026-12-01
 
 How a Saku command, its `/help` entry, a schema and a scheduled job are written. Paths are under `apps/bot/src/`. The layout and why it is that way: [ARCHITECTURE.md](../apps/bot/ARCHITECTURE.md).
 
@@ -61,6 +61,16 @@ part of the change, not after it.
 - Bee and owner commands also start their `setDescription()` text with `[BEE]` / `[OWNER]`, on every
   subcommand too (Discord doesn't show the parent's). Discord caps a description at 100 characters,
   prefix included.
+
+## How a reply is written
+
+Saku's replies read the same everywhere ([decision 43](decisions/34-on.md#43-small-inconsistent-details-are-fixed-to-match-missing-states-are-built-to-match-and-only-what-changes-the-whole-look-is-asked-2026-12-01)). The colour and footer icon of every embed are `ACCENT` and `SAKU_ICON` in `config/brand.js`; the paging row of every board is `createPaginationRow` and `nextPage` in `lib/pagination.js` (first and last grey, previous and next blurple, an optional `N/M` button in the middle; a board whose panel has expired greys its buttons out in place, never removes them).
+
+- **An error line** starts `Error - `, a capital letter, says what failed or what to do, and has no full stop. It is ephemeral when only the caller needs it. A panel that cannot be edited back into plain text shows the same words inside the panel. `Error - Enter a page number between 1 and ${maxPage}` (`commands/user/user.js`); `Error - Couldn't draw the graph. Try again in a moment` (`domain/culvert/chart.js`).
+- **A success line** says what is now true, with the changed values in bold, and has no exclamation mark. `Removed your birthday` (`commands/utility/birthday.js`); `Sent the message in ${channel}` (`commands/utility/say.js`); `Submitted every score for the week of **date**` or `Submitted **a/b** scores for the week of **date**` (`commands/culvert/finalize.js`). A line followed by another sentence keeps its full stop ("Set your birthday to **May**. ...").
+- **A loading line** is the action and one `…` character, with a percentage only where progress is known: `Preparing to analyze image…` and `Submitting scores…` (`commands/culvert/scan.js`).
+- **An empty line** is small text (`-# `), says what is missing in plain words, has no `Error - `, and replaces the empty list or picture: `-# Nobody has earned EXP yet.` (`commands/user/user.js`); `-# Nobody is under the rate.` (`commands/culvert/wos.js`); `-# Nothing has made the starboard yet.` (`commands/fun/starboard.js`). A board with an empty list drops the list section when its podium line already says so.
+- **A ranked list** has one row shape: the top three with medals and a bold name, then `` `#N` `` in code font, the name (the server nickname, not `user#tag`), the count in bold, and the caller's own row marked with the custom star after the name: `` `#${e.rank}` `` then the name and `fmtScore(e)` (`commands/culvert/rankings.js`). `/wos` uses `#N` and bold counts without medals, since a medal beside the lowest participation would read as a prize.
 
 ## Schemas (`src/schemas/`)
 

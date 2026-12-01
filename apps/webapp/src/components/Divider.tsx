@@ -7,10 +7,10 @@ interface DividerProps {
 }
 
 /**
- * A simple full-width horizontal rule that matches the panel divider style used throughout the admin UI.
+ * A simple full-width horizontal rule that the rule under a panel header, used by every panel.
  */
 const Divider = ({ className }: DividerProps) => (
-  <div className={cn("bg-tertiary/[8%] h-px w-full", className)} />
+  <div className={cn("bg-tertiary/20 h-px w-full", className)} />
 );
 
 export default Divider;

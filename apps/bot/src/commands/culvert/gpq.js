@@ -61,7 +61,7 @@ module.exports = {
     // is the character linked, does it belong to you, fetch it, and does it already have a score.
     const user = await culvertSchema.findById(interaction.user.id, "characters").lean();
     if (!user?.characters?.length) {
-      return interaction.reply("Error - You have no characters linked yet.");
+      return interaction.reply("Error - You have no characters linked yet");
     }
 
     let character;
@@ -109,8 +109,8 @@ module.exports = {
 
     await interaction.reply(
       created
-        ? `${character.name} has scored **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week! (${reset})`
-        : `${character.name}'s score has been updated to **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week! (${reset})`
+        ? `**${character.name}** has scored **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week (${reset})`
+        : `**${character.name}**'s score has been updated to **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week (${reset})`
     );
 
     // React to the message. A missing or renamed emote must not fail the command after the score has

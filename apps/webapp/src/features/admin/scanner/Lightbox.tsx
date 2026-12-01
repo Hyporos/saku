@@ -18,11 +18,11 @@ interface LightboxProps {
 export const Lightbox = ({ images, index, visible, onClose, onPrev, onNext }: LightboxProps) => {
   if (index === null || !images[index]) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-dialog flex items-center justify-center">
       {/* Backdrop — fades independently */}
       <div
         className={cn(
-          "absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity duration-200",
+          "absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity duration-dialog",
           visible ? "opacity-100" : "opacity-0"
         )}
         onClick={onClose}
@@ -33,7 +33,7 @@ export const Lightbox = ({ images, index, visible, onClose, onPrev, onNext }: Li
         onClose={onClose}
         aria-label="Screenshot preview"
         className={cn(
-          "flex items-center gap-8 transition-all duration-200 ease-out",
+          "flex items-center gap-8 transition-all duration-dialog",
           visible
             ? "opacity-100 scale-100"
             : "opacity-0 scale-95"
@@ -45,7 +45,7 @@ export const Lightbox = ({ images, index, visible, onClose, onPrev, onNext }: Li
             size="mobile"
             onClick={(e) => { e.stopPropagation(); onPrev(); }}
             aria-label="Previous image"
-            className="flex-shrink-0 w-10 h-10 rounded-full shadow-lg"
+            className="flex-shrink-0 w-10 h-10 rounded-full shadow-dialog"
           >
             <FaChevronLeft size={16} className="mr-0.5"/>
           </Button>
@@ -55,7 +55,7 @@ export const Lightbox = ({ images, index, visible, onClose, onPrev, onNext }: Li
           <img
             src={images[index].preview}
             alt="Screenshot preview"
-            className="max-w-[80vw] max-h-[85vh] rounded-lg shadow-2xl block"
+            className="max-w-[80vw] max-h-[85vh] rounded-control shadow-dialog block"
             onClick={(e) => e.stopPropagation()}
           />
           {images.length > 1 && (
@@ -71,7 +71,7 @@ export const Lightbox = ({ images, index, visible, onClose, onPrev, onNext }: Li
             size="mobile"
             onClick={(e) => { e.stopPropagation(); onNext(); }}
             aria-label="Next image"
-            className="flex-shrink-0 w-10 h-10 rounded-full shadow-lg"
+            className="flex-shrink-0 w-10 h-10 rounded-full shadow-dialog"
           >
             <FaChevronRight size={16} className="ml-0.5"/>
           </Button>

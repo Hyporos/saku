@@ -3,6 +3,7 @@ const net = require("net");
 const fs = require("fs");
 const path = require("path");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
+const { ACCENT, SAKU_ICON } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -268,7 +269,7 @@ function calculateStatsForMessage(channelPings, frequencyHistory) {
 function buildEmbed(failedChannels, highLatencyChannels, lowLatencyChannels, formattedTime) {
   const embed = new EmbedBuilder()
     .setTitle("Channel Latency Analysis")
-    .setColor(0xffc3c5)
+    .setColor(ACCENT)
     .setDescription(
       "Every 10 seconds, all 40 channels are pinged 5 times. Frequency is calculated using the top 5 channels by avg ping and std deviation.\n\n**Results vary by location.** This bot is hosted in Ashburn, Virginia. Your optimal channels may differ based on your geographic location and ISP routing.\n\u200b"
     );
@@ -316,8 +317,7 @@ function buildEmbed(failedChannels, highLatencyChannels, lowLatencyChannels, for
 
   embed.setFooter({
     text: `Last updated at ${formattedTime}`,
-    iconURL:
-      "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
+    iconURL: SAKU_ICON,
   });
 
   return embed;
@@ -327,7 +327,7 @@ function buildEmbed(failedChannels, highLatencyChannels, lowLatencyChannels, for
 // to report, and the useful information is which file to fix.
 function buildUnreachableEmbed(formattedTime) {
   return new EmbedBuilder()
-    .setTitle("Channel Latency Analysis — unavailable")
+    .setTitle("Channel Latency Analysis: unavailable")
     .setColor(0xed4245)
     .setDescription(
       `None of the ${ipAddresses.length} channel servers answered on port ${port}, so there is nothing to measure.\n\n` +
@@ -335,7 +335,7 @@ function buildUnreachableEmbed(formattedTime) {
     )
     .setFooter({
       text: `Last checked at ${formattedTime}`,
-      iconURL: "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
+      iconURL: SAKU_ICON,
     });
 }
 

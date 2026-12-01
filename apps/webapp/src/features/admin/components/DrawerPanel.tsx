@@ -7,6 +7,7 @@ import { rgbCss } from "../utils";
 import { GRAPH_COLORS, inputCls } from "../constants";
 import { Button } from "../../../components/Button";
 import Drawer from "../../../components/Drawer";
+import { useBusy } from "../../../hooks/useBusy";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -115,7 +116,7 @@ const DrawerFields = () => {
               />
             ) : (
               <input
-                className={cn(inputCls, "text-tertiary/60")}
+                className={cn(inputCls, "text-tertiary-heading")}
                 value={data.character ?? ""}
                 disabled
                 readOnly
@@ -141,12 +142,12 @@ const DrawerFields = () => {
               subtle
               invalid={dateTaken}
             />
-          </Field>
-          {dateTaken && (
-              <p className="text-danger-text text-xs px-0.5 -mt-1">
+            {dateTaken && (
+              <p className="text-danger-text text-xs">
                 A score for this character on this date already exists.
               </p>
             )}
+          </Field>
           <Field label="Score">
             <input
               type="number"
@@ -194,17 +195,27 @@ const DrawerFields = () => {
 
 export const DrawerPanel = () => {
   const { drawer, closeDrawer, handleSave, liveScores } = useAdminContext();
+  const [saving, runSave] = useBusy();
 
   const { section, mode, data } = drawer;
 
+  const isBlank = (v: unknown) => v === "" || v === undefined || v === null;
+  // The first field a new record still needs, named as its label reads
+  const missingField =
+    mode !== "create"
+      ? null
+      : section === "scores"
+        ? isBlank(data.character) ? "Character" : isBlank(data.date) ? "Date" : isBlank(data.score) ? "Score" : null
+        : section === "exceptions"
+          ? isBlank(data.name) ? "Character Name" : isBlank(data.exception) ? "Exception" : null
+          : null;
+
   const submitDisabled =
     mode === "create" && (
-      section === "scores"
-        ? !data.character || !data.date || data.score === "" || data.score === undefined || data.score === null || liveScores.some((s) => s.character === data.character && s.date === data.date)
-        : section === "exceptions"
-        ? !data.name || !data.exception
-        : false
+      missingField !== null ||
+      (section === "scores" && liveScores.some((s) => s.character === data.character && s.date === data.date))
     );
+
 
   const drawerTitle = `${mode === "create" ? "New" : "Edit"} ${section.slice(0, -1)}`;
   const drawerSubtitle = mode === "create"
@@ -222,23 +233,29 @@ export const DrawerPanel = () => {
       title={<span className="capitalize">{drawerTitle}</span>}
       subtitle={drawerSubtitle}
       footer={
-        <>
-          <Button
-            variant="primary"
-            disabled={submitDisabled}
-            onClick={handleSave}
-            className="flex-1 h-auto py-2.5"
-          >
-            {mode === "create" ? "Create" : "Save Changes"}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={closeDrawer}
-            className="flex-1 h-auto py-2.5"
-          >
-            Cancel
-          </Button>
-        </>
+        <div className="flex flex-col gap-3 w-full">
+          {missingField && <p className="text-xs text-tertiary/50">Fill in {missingField} first.</p>}
+          <div className="flex gap-3">
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={submitDisabled}
+              loading={saving}
+              onClick={() => runSave(handleSave)}
+              className="flex-1"
+            >
+              {mode === "create" ? "Create" : "Save Changes"}
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={closeDrawer}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
       }
     >
       <DrawerFields />

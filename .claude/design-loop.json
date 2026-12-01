@@ -5,10 +5,11 @@
   "docs": {
     "decisions": "docs/decisions.md",
     "openDecisions": "Open decisions",
-    "designSystem": "docs/webapp.md#tailwind-theme",
+    "designSystem": "docs/webapp-theme.md",
     "mistakes": "docs/mistakes.md",
     "handoff": "docs/handoff.md",
-    "reminders": "docs/reminders.md#reminders"
+    "reminders": "docs/reminders.md#reminders",
+    "taste": "docs/taste.md"
   },
   "hub": {
     "url": "https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS",

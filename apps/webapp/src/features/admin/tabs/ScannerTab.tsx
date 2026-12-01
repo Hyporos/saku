@@ -2,6 +2,7 @@ import { memo } from "react";
 import { FaCamera, FaChevronLeft } from "react-icons/fa";
 import { useAdminData } from "../dataContext";
 import { Button } from "../../../components/Button";
+import Divider from "../../../components/Divider";
 import { useScanner } from "../scanner/useScanner";
 import { UploadPanel } from "../scanner/UploadPanel";
 import { CoveragePanel, DbWeekCoverage } from "../scanner/CoveragePanel";
@@ -14,7 +15,7 @@ import { Lightbox } from "../scanner/Lightbox";
 
 // memo: the scanner stays mounted behind every other tab, so it must not re-render with them
 const ScannerTabView = () => {
-  const { liveCharacters, liveScores } = useAdminData();
+  const { liveCharacters, liveScores, usersLoading, usersError, refreshUsers } = useAdminData();
   const scanner = useScanner();
   const { images, week, phase, results, lastScan, viewingLastScan, rescanningSingle, resetAll, viewLastScan, lightbox } = scanner;
 
@@ -32,8 +33,8 @@ const ScannerTabView = () => {
       </div>
       <div className="hidden md:contents">
         <div className="flex flex-col h-full">
-          <div className="flex items-center justify-between px-6 py-5">
-            <h2 className="text-2xl font-medium">Culvert Scanner</h2>
+          <div className="flex items-center justify-between px-6 h-18 flex-shrink-0">
+            <h2 className="text-xl font-medium">Culvert Scanner</h2>
             {phase === "done" && (
               <Button
                 variant="secondary"
@@ -46,8 +47,9 @@ const ScannerTabView = () => {
               </Button>
             )}
           </div>
+          <Divider className="flex-shrink-0" />
 
-          <div className="flex-1 px-6 pb-6">
+          <div className="flex-1 px-6 py-6">
             {phase !== "done" && (
               <div className="flex gap-5 items-stretch">
                 <UploadPanel scanner={scanner} />
@@ -57,6 +59,9 @@ const ScannerTabView = () => {
                   selectedWeek={week}
                   lastScan={lastScan}
                   onViewLastScan={viewLastScan}
+                  loading={usersLoading}
+                  error={usersError}
+                  onRetry={() => refreshUsers()}
                 />
               </div>
             )}
@@ -65,7 +70,7 @@ const ScannerTabView = () => {
               <div className="space-y-5">
                 <SummaryBar results={results} />
                 <div className="flex gap-5 items-stretch">
-                  {results.success.length > 0 && <ResultsTable scanner={scanner} />}
+                  <ResultsTable scanner={scanner} />
                   <OverviewPanel scanner={scanner} results={results} />
                 </div>
                 <DbWeekCoverage liveCharacters={liveCharacters} liveScores={liveScores} week={results.week} />

@@ -14,6 +14,8 @@ const MAX_ENTRIES = 500;
 export const useActionLog = () => {
   const [actionLog, setActionLog] = useState<ActionLogEntry[]>([]);
   const [actionLogError, setActionLogError] = useState(false);
+  // Only the first fetch shows the loading look; later refreshes keep the rows on screen
+  const [actionLogLoading, setActionLogLoading] = useState(true);
   const { notify } = useNotifications();
 
   const refreshActionLog = useCallback(async () => {
@@ -27,6 +29,8 @@ export const useActionLog = () => {
       console.error("Failed to fetch action log:", error);
       setActionLogError(true);
       if (!isSessionExpired(error)) notify("error", "Couldn't load the action log");
+    } finally {
+      setActionLogLoading(false);
     }
   }, [notify]);
 
@@ -40,5 +44,5 @@ export const useActionLog = () => {
       .then(() => setActionLog([]));
   }, []);
 
-  return { actionLog, actionLogError, clearActionLog, refreshActionLog };
+  return { actionLog, actionLogLoading, actionLogError, clearActionLog, refreshActionLog };
 };

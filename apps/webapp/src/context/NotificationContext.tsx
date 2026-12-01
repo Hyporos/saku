@@ -6,6 +6,8 @@ import {
   type NotificationOptions,
   type NotificationType,
 } from "./notifications";
+import { createCountdown, type Countdown } from "./countdown";
+import { exitDelay } from "../hooks/usePresence";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -14,28 +16,33 @@ const ERROR_MIN_MS = 8000;
 
 export const NotificationProvider = ({ children }: { children: ReactNode }) => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const timers = useRef<Map<string, Countdown>>(new Map());
 
   // Runs fn after ms and forgets the timer once it has fired
   const schedule = useCallback((key: string, ms: number, fn: () => void) => {
     timers.current.set(
       key,
-      setTimeout(() => {
+      createCountdown(ms, () => {
         timers.current.delete(key);
         fn();
-      }, ms)
+      })
     );
   }, []);
 
   const dismiss = useCallback((id: string) => {
+    timers.current.get(id)?.cancel();
+    timers.current.delete(id);
     // Mark as exiting first to play out-animation, then remove
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, exiting: true } : n))
     );
-    schedule(`${id}-remove`, 300, () => {
+    schedule(`${id}-remove`, exitDelay("panel"), () => {
       setNotifications((prev) => prev.filter((n) => n.id !== id));
     });
   }, [schedule]);
+
+  const pause = useCallback((id: string) => timers.current.get(id)?.pause(), []);
+  const resume = useCallback((id: string) => timers.current.get(id)?.resume(), []);
 
   const notify = useCallback(
     (type: NotificationType, message: string, requested = 4000, options: NotificationOptions = {}) => {
@@ -54,7 +61,7 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
     [dismiss, schedule]
   );
 
-  const actions = useMemo(() => ({ notify, dismiss }), [notify, dismiss]);
+  const actions = useMemo(() => ({ notify, dismiss, pause, resume }), [notify, dismiss, pause, resume]);
 
   return (
     <NotificationActionsContext.Provider value={actions}>

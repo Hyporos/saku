@@ -1,14 +1,8 @@
-const {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ActionRowBuilder,
-  ComponentType,
-  MessageFlags,
-} = require("discord.js");
+const { SlashCommandBuilder, EmbedBuilder, ComponentType, MessageFlags } = require("discord.js");
 const eventSchema = require("../../schemas/eventSchema.js");
 const { CHANNELS, EMOJIS, isBee } = require("../../config/ids.js");
+const { ACCENT, SAKU_ICON } = require("../../config/brand.js");
+const { createPaginationRow, nextPage } = require("../../lib/pagination.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // All four subcommands live here. They used to be sibling files, which the command loader reads as
@@ -19,7 +13,8 @@ const { CHANNELS, EMOJIS, isBee } = require("../../config/ids.js");
 const ALLOWED_CHANNELS = [CHANNELS.EVENT, CHANNELS.REMINDERS_SCAN];
 
 const PAGE_SIZE = 10;
-const NAME_WIDTH = 17;
+const PODIUM = 3;
+const MEDALS = ["🥇", "🥈", "🥉"];
 
 // ⎯⎯ /event add ⎯⎯ //
 
@@ -32,7 +27,7 @@ async function add(interaction) {
   // owner was refused unless they happened to hold it too.
   if (!isSelf && !isBee(interaction.member, interaction.user.id)) {
     return interaction.reply({
-      content: "Error - You do not have permission to add mob count for other users.",
+      content: "Error - You do not have permission to add mob count for other users",
       flags: MessageFlags.Ephemeral,
     });
   }
@@ -43,8 +38,8 @@ async function add(interaction) {
   const total = user.mobcount.toLocaleString();
   await interaction.reply(
     isSelf
-      ? `You've added ${count.toLocaleString()} mobs to your total count! You now have ${total} mobs.`
-      : `Added ${count.toLocaleString()} mobs to <@${targetUser.id}>'s total count.\nThey now have ${total} mobs.`
+      ? `Added ${count.toLocaleString()} mobs. You now have ${total}`
+      : `Added ${count.toLocaleString()} mobs to <@${targetUser.id}>. They now have ${total}`
   );
 }
 
@@ -55,7 +50,7 @@ async function subtract(interaction) {
   const count = interaction.options.getInteger("count");
 
   if (!targetUser) {
-    return interaction.reply("Error - Please specify a valid user.");
+    return interaction.reply("Error - Please specify a valid user");
   }
 
   // Floored at zero: subtracting more than someone has should empty their count, not owe them mobs.
@@ -66,11 +61,11 @@ async function subtract(interaction) {
     { new: true }
   );
   if (!user) {
-    return interaction.reply("Error - User not found in the event database.");
+    return interaction.reply("Error - User not found in the event database");
   }
 
   await interaction.reply(
-    `Subtracted ${count.toLocaleString()} mobs from <@${targetUser.id}>'s total count.\nThey now have ${user.mobcount.toLocaleString()} mobs.`
+    `Subtracted ${count.toLocaleString()} mobs from <@${targetUser.id}>. They now have ${user.mobcount.toLocaleString()}`
   );
 }
 
@@ -108,7 +103,7 @@ async function leaderboard(interaction) {
   users = users.filter((u) => (u.mobcount || 0) > 0);
 
   if (!users.length) {
-    return interaction.editReply("Error - No mob counts have been submitted");
+    return interaction.editReply("-# No mob counts submitted yet.");
   }
 
   users.sort((a, b) => (b.mobcount || 0) - (a.mobcount || 0));
@@ -120,22 +115,22 @@ async function leaderboard(interaction) {
   async function resolveNames(list) {
     for (const entry of list) {
       const member = await interaction.guild.members.fetch(entry._id).catch(() => null);
-      entry.display = member ? member.user.tag : entry._id;
+      entry.display = member ? member.displayName : entry._id;
     }
   }
 
+  // The same rows as /rankings: medals for the top three, then `#N`, a bold count and the star after
+  // your own name.
   function format(list) {
-    const maxRankDigits = String(users.length).length;
-    let out = "```";
-    for (const e of list) {
-      const rankStr = String(e.rank).padStart(maxRankDigits);
-      const name =
-        e.display.length > NAME_WIDTH
-          ? e.display.slice(0, NAME_WIDTH - 1) + "…"
-          : e.display.padEnd(NAME_WIDTH, " ");
-      out += `${rankStr}. ${name} ${(e.mobcount || 0).toLocaleString()}\n`;
-    }
-    return `${out}\`\`\``;
+    return list
+      .map((e) => {
+        const count = `**${(e.mobcount || 0).toLocaleString()}**`;
+        const you = e._id === interaction.user.id ? ` ${EMOJIS.STAR}` : "";
+        return e.rank <= PODIUM
+          ? `${MEDALS[e.rank - 1]} **${e.display}** · ${count}${you}`
+          : `\`#${e.rank}\` ${e.display} · ${count}${you}`;
+      })
+      .join("\n");
   }
 
   async function buildEmbed(p) {
@@ -143,31 +138,13 @@ async function leaderboard(interaction) {
     const pageData = users.slice(start, start + PAGE_SIZE);
     await resolveNames(pageData);
     return new EmbedBuilder()
-      .setColor(0xffc3c5)
+      .setColor(ACCENT)
       .setAuthor({ name: "Event Leaderboard (Mob Count)" })
       .setDescription(format(pageData))
-      .setFooter({ text: `Participants: ${users.length}` });
+      .setFooter({ text: `Participants: ${users.length}`, iconURL: SAKU_ICON });
   }
 
-  function makeRow() {
-    return new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId("prev")
-        .setEmoji(EMOJIS.NAV.prev)
-        .setStyle(ButtonStyle.Primary)
-        .setDisabled(page === 1),
-      new ButtonBuilder()
-        .setCustomId("page")
-        .setLabel(`${page}/${maxPage}`)
-        .setStyle(ButtonStyle.Secondary)
-        .setDisabled(true),
-      new ButtonBuilder()
-        .setCustomId("next")
-        .setEmoji(EMOJIS.NAV.next)
-        .setStyle(ButtonStyle.Primary)
-        .setDisabled(page === maxPage)
-    );
-  }
+  const makeRow = (disabled = false) => createPaginationRow(page, maxPage, { pageButton: "label", disabled });
 
   const message = await interaction.editReply({
     embeds: [await buildEmbed(page)],
@@ -183,8 +160,7 @@ async function leaderboard(interaction) {
   });
 
   collector.on("collect", async (i) => {
-    if (i.customId === "prev" && page > 1) page--;
-    else if (i.customId === "next" && page < maxPage) page++;
+    page = nextPage(i.customId, page, maxPage);
 
     // Deferred first: resolving ten members can outlast the three seconds `update` allows.
     try {
@@ -196,7 +172,7 @@ async function leaderboard(interaction) {
   });
 
   collector.on("end", async () => {
-    await interaction.editReply({ components: [] }).catch(() => {});
+    await interaction.editReply({ components: [makeRow(true)] }).catch(() => {});
   });
 }
 
@@ -220,7 +196,7 @@ module.exports = {
         .addUserOption((option) =>
           option
             .setName("user")
-            .setDescription("[ADMIN] The user you wish to add mob count to")
+            .setDescription("[BEE] The user you wish to add mob count to")
             .setRequired(false)
         )
     )

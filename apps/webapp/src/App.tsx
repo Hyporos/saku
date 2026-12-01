@@ -7,6 +7,7 @@ import { useAuth } from "./context/auth";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
 import BeesOnly from "./pages/BeesOnly";
+import { CrashBoundary, NotFound } from "./components/StatusCard";
 
 // Each page is its own chunk: the admin never downloads the dashboard's chart library
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -79,6 +80,7 @@ function App() {
       <Notifications />
       <AuthProvider>
         <BrowserRouter>
+        <CrashBoundary>
         <Routes>
           <Route
             path="/login"
@@ -132,9 +134,10 @@ function App() {
           <Route path="/admin/scanner"            element={<AdminRoute />} />
           <Route path="/admin/scheduled-tasks"   element={<AdminRoute />} />
 
-          {/* Catch-all redirect */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {/* An address the panel does not have */}
+          <Route path="*" element={<NotFound />} />
         </Routes>
+        </CrashBoundary>
         </BrowserRouter>
       </AuthProvider>
     </NotificationProvider>

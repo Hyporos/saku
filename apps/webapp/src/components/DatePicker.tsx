@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from "react";
 import dayjs from "dayjs";
 import { cn } from "../lib/utils";
+import { usePresence } from "../hooks/usePresence";
+import { DURATION } from "../lib/tokens";
 import { FaChevronLeft, FaChevronRight, FaRegCalendarAlt, FaArrowRight, FaTimes } from "react-icons/fa";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -70,8 +72,7 @@ const DatePicker = (props: DatePickerProps) => {
     : (props as DatePickerSingleProps).value;
 
   const [open, setOpen] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [animating, setAnimating] = useState(false);
+  const { mounted: visible, shown: animating } = usePresence(open, "popover");
   const [viewing, setViewing] = useState(activeValue ? dayjs(activeValue) : dayjs());
   // In range mode, track which end is being picked next
   const [picking, setPicking] = useState<"from" | "to">("from");
@@ -85,7 +86,7 @@ const DatePicker = (props: DatePickerProps) => {
   }, []);
 
   const handleHoverLeave = useCallback(() => {
-    hoverClearTimer.current = setTimeout(() => setHoverDate(""), 180);
+    hoverClearTimer.current = setTimeout(() => setHoverDate(""), DURATION.popover);
   }, []);
   const [popupSideX, setPopupSideX] = useState<"left" | "right">(props.align ?? "left");
   const [popupSideY, setPopupSideY] = useState<"down" | "up">(props.dropUp ? "up" : "down");
@@ -171,17 +172,9 @@ const DatePicker = (props: DatePickerProps) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRange ? (props as DatePickerRangeProps).from : (props as DatePickerSingleProps).value]);
 
-  // Open/close animation lifecycle — same pattern as WarningModal
+  // Place the calendar as it opens; usePresence runs its open and close transition
   useEffect(() => {
-    if (open) {
-      setVisible(true);
-      adjustPopupPlacement();
-      requestAnimationFrame(() => requestAnimationFrame(() => setAnimating(true)));
-    } else {
-      setAnimating(false);
-      const t = setTimeout(() => setVisible(false), 180);
-      return () => clearTimeout(t);
-    }
+    if (open) adjustPopupPlacement();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -293,7 +286,7 @@ const DatePicker = (props: DatePickerProps) => {
       <div
         ref={triggerRef}
         className={cn(
-          "group inline-flex items-center bg-transparent border border-tertiary-edge rounded-lg text-sm",
+          "group inline-flex items-center bg-transparent border border-tertiary-edge rounded-control text-sm",
           "text-tertiary hover:text-white hover:border-tertiary/60 active:bg-tertiary/[8%]",
           "transition-colors has-[:focus-visible]:border-accent-edge has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-accent-edge",
           // When open: active/pressed effect
@@ -335,7 +328,7 @@ const DatePicker = (props: DatePickerProps) => {
               }
               mainButtonRef.current?.focus();
             }}
-            className="hit-area relative self-stretch inline-flex items-center justify-center pl-2.5 pr-3 text-danger hover:text-white transition-colors focus:outline-none"
+            className="hit-area relative self-stretch inline-flex items-center justify-center pl-2.5 pr-3 text-tertiary/50 hover:text-white transition-colors focus:outline-none focus-visible:text-white"
             aria-label="Clear date"
           >
             <FaTimes size={12} className="text-current transition-colors" />
@@ -349,7 +342,7 @@ const DatePicker = (props: DatePickerProps) => {
           role="dialog"
           aria-label={isRange ? "Choose a date range" : "Choose a date"}
           className={cn(
-            "fixed z-[300] bg-panel border border-tertiary/[8%] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] p-4 transition-all duration-[180ms]",
+            "fixed z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover p-4 transition-all duration-popover",
             popupSideY === "up"
               ? popupSideX === "right" ? "origin-bottom-right" : "origin-bottom-left"
               : popupSideX === "right" ? "origin-top-right" : "origin-top-left",
@@ -370,7 +363,7 @@ const DatePicker = (props: DatePickerProps) => {
                   ? dayjs((props as DatePickerRangeProps).from).format("MMM DD")
                   : "Start"}
               </span>
-              <FaArrowRight size={11} className="text-tertiary/40 flex-shrink-0 self-center" />
+              <FaArrowRight size={12} className="text-tertiary/50 flex-shrink-0 self-center" />
               <span className={cn(
                 "flex-1 text-center text-xs rounded-md py-1 border transition-colors",
                 picking === "to"
@@ -390,9 +383,9 @@ const DatePicker = (props: DatePickerProps) => {
               type="button"
               onClick={() => setViewing((v) => v.subtract(1, "month"))}
               aria-label="Previous month"
-              className="p-1.5 rounded-lg text-tertiary hover:text-white hover:bg-background/60 transition-colors"
+              className="p-1.5 rounded-control text-tertiary hover:text-white hover:bg-background/60 transition-colors"
             >
-              <FaChevronLeft size={9} />
+              <FaChevronLeft size={10} />
             </button>
             <span className="text-sm font-medium select-none" aria-live="polite">
               {MONTHS[viewing.month()]} {viewing.year()}
@@ -401,16 +394,16 @@ const DatePicker = (props: DatePickerProps) => {
               type="button"
               onClick={() => setViewing((v) => v.add(1, "month"))}
               aria-label="Next month"
-              className="p-1.5 rounded-lg text-tertiary hover:text-white hover:bg-background/60 transition-colors"
+              className="p-1.5 rounded-control text-tertiary hover:text-white hover:bg-background/60 transition-colors"
             >
-              <FaChevronRight size={9} />
+              <FaChevronRight size={10} />
             </button>
           </div>
 
           {/* Weekday headers */}
           <div className="grid grid-cols-7 mb-1">
             {DOW.map((d) => (
-              <span key={d} className="text-center text-[10px] text-tertiary/40 py-0.5 select-none">
+              <span key={d} className="text-center text-xs text-tertiary/50 py-0.5 select-none">
                 {d}
               </span>
             ))}
@@ -440,7 +433,7 @@ const DatePicker = (props: DatePickerProps) => {
                   className={cn(
                     "aspect-square text-xs flex items-center justify-center border border-transparent transition-colors",
                     disabled && "opacity-20 cursor-default",
-                    isRangeStart || isRangeEnd ? "rounded-lg" : isInRange ? "rounded-none" : "rounded-lg",
+                    isRangeStart || isRangeEnd ? "rounded-control" : isInRange ? "rounded-none" : "rounded-control",
                     !disabled && (
                       isSelected
                         ? "bg-accent/20 text-accent border border-accent/40"

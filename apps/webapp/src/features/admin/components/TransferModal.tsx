@@ -34,7 +34,7 @@ export const TransferModal = () => {
     <WarningModal
       isOpen={transferModal.isOpen}
       colorVariant="primary"
-      icon={<FaExchangeAlt size={14} className="text-accent" />}
+      icon={<FaExchangeAlt size={16} className="text-accent" />}
       title={char ? <span>Transfer <span className="text-accent">{char.name}</span>?</span> : "Transfer?"}
       description="Select a Discord user to transfer this character to."
       confirmLabel="Transfer"
@@ -56,7 +56,7 @@ export const TransferModal = () => {
         inputClassName={cn(inputCls)}
       />
       {isSelf && (
-        <p className="text-xs text-danger-text -mt-2">Cannot transfer to the same user.</p>
+        <p className="text-xs text-danger-text">Cannot transfer to the same user.</p>
       )}
       <label className="flex items-center gap-3 cursor-pointer select-none">
         <Checkbox

@@ -1,7 +1,7 @@
-import { FaCheck, FaEdit, FaTimes, FaTrash } from "react-icons/fa";
 import { cn, FIELD_EDGE } from "../../../lib/utils";
 import DatePicker from "../../../components/DatePicker";
-import { Button } from "../../../components/Button";
+import { RowActions } from "./RowActions";
+import { useBusy } from "../../../hooks/useBusy";
 import type { LiveScore } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -20,7 +20,7 @@ interface ScoreEditCellsProps {
   draft: ScoreDraft | null;
   onDraftChange: (patch: Partial<Pick<ScoreDraft, "dateValue" | "scoreValue">>) => void;
   onEdit: () => void;
-  onSave: () => void;
+  onSave: () => unknown;
   onCancel: () => void;
   onDelete: () => void;
   liveScores: LiveScore[];
@@ -46,19 +46,23 @@ export const ScoreEditCells = ({
   cellPadding,
   dateClassName,
 }: ScoreEditCellsProps) => {
-  const canConfirm =
-    !!draft &&
-    !!draft.dateValue.trim() &&
-    !!draft.scoreValue.trim() &&
-    (Number(draft.scoreValue) !== score || draft.dateValue !== date);
+  const [saving, runSave] = useBusy();
+  const save = () => runSave(onSave);
   const dateTaken =
     !!draft?.dateValue &&
     draft.dateValue !== draft.origDate &&
     liveScores.some((s) => s.character === character && s.date === draft.dateValue);
+  // A week that already has this character's score is refused, as in the drawer
+  const canConfirm =
+    !!draft &&
+    !dateTaken &&
+    !!draft.dateValue.trim() &&
+    !!draft.scoreValue.trim() &&
+    (Number(draft.scoreValue) !== score || draft.dateValue !== date);
 
   return (
     <>
-      <td className={cn("px-6 text-sm", cellPadding)} onClick={(e) => e.stopPropagation()}>
+      <td className={cn("px-4 md:px-6 text-sm", cellPadding)} onClick={(e) => e.stopPropagation()}>
         {draft ? (
           <div className="flex flex-col gap-1">
             <DatePicker
@@ -68,14 +72,14 @@ export const ScoreEditCells = ({
               onChange={(v) => onDraftChange({ dateValue: v })}
             />
             {dateTaken && (
-              <p className="text-danger-text text-xs">Warning — score exists for selected date</p>
+              <p className="text-danger-text text-xs">A score for this character on this date already exists.</p>
             )}
           </div>
         ) : (
           <span className={dateClassName}>{date}</span>
         )}
       </td>
-      <td className={cn("px-6 text-sm", cellPadding)} onClick={(e) => e.stopPropagation()}>
+      <td className={cn("px-4 md:px-6 text-sm", cellPadding)} onClick={(e) => e.stopPropagation()}>
         {draft ? (
           <input
             type="number"
@@ -83,10 +87,10 @@ export const ScoreEditCells = ({
             value={draft.scoreValue}
             onChange={(e) => onDraftChange({ scoreValue: e.target.value })}
             onKeyDown={(e) => {
-              if (e.key === "Enter") onSave();
+              if (e.key === "Enter" && canConfirm) save();
               if (e.key === "Escape") onCancel();
             }}
-            className={cn("w-[74px] bg-background rounded-lg px-2 py-1 text-sm text-white transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none", FIELD_EDGE)}
+            className={cn("w-[74px] bg-background rounded-control px-2 py-1 text-sm text-white transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none", FIELD_EDGE)}
             autoFocus
           />
         ) : (
@@ -95,56 +99,12 @@ export const ScoreEditCells = ({
           </span>
         )}
       </td>
-      <td className={cn("px-6", cellPadding)} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-end gap-4 [@media(pointer:coarse)]:gap-[30px]">
-          {draft ? (
-            <>
-              <Button
-                variant="inline"
-                onClick={onSave}
-                disabled={!canConfirm}
-                title="Confirm"
-                aria-label="Save score"
-                className={cn(
-                  canConfirm ? "text-success hover:text-white" : "text-success/35 cursor-default"
-                )}
-              >
-                <FaCheck size={14} style={{ marginBottom: "2px" }} />
-              </Button>
-              <Button
-                variant="inline"
-                onClick={onCancel}
-                title="Cancel"
-                aria-label="Cancel edit"
-                className="text-danger hover:text-white"
-              >
-                <FaTimes size={16} style={{ marginBottom: "2px" }} />
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                variant="inline"
-                onClick={(e) => { e.stopPropagation(); onEdit(); }}
-                title="Edit"
-                aria-label="Edit"
-                className="text-tertiary-icon hover:text-accent"
-              >
-                <FaEdit size={14} style={{ marginBottom: "2px" }} />
-              </Button>
-              <Button
-                variant="inline"
-                onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                title="Delete"
-                aria-label="Delete"
-                className="text-danger-icon hover:text-danger"
-              >
-                <FaTrash size={14} style={{ marginBottom: "2px" }} />
-              </Button>
-            </>
-          )}
-        </div>
-      </td>
+      <RowActions
+        className={cellPadding}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        editing={draft ? { onSave: save, onCancel, canSave: canConfirm, saving, saveLabel: "score" } : undefined}
+      />
     </>
   );
 };

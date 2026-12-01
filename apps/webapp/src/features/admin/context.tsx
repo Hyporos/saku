@@ -285,6 +285,7 @@ interface AdminContextValue {
 
   // Action log
   actionLog: ActionLogEntry[];
+  actionLogLoading: boolean;
   actionLogError: boolean;
   clearActionLog: () => void;
 
@@ -337,7 +338,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const tabs = useTabState({ liveUsers, liveCharacters, liveScores, exceptionsData, archivedCharacters });
   const detail = useDetailState({ userData });
   const modals = useModals();
-  const { actionLog, actionLogError, clearActionLog, refreshActionLog } = useActionLog();
+  const { actionLog, actionLogLoading, actionLogError, clearActionLog, refreshActionLog } = useActionLog();
   const scheduled = useScheduledTasks();
   const { refreshScheduledTasks } = scheduled;
   const route = useRouteSync({ userData, usersLoading, refreshActionLog, tabs, detail, setDrawer: modals.setDrawer });
@@ -382,7 +383,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     refreshActionLog, refreshAllData,
     toggleSel, toggleAll, toggleSort,
     navItems, monitoringItems, toolItems,
-    actionLog, actionLogError, clearActionLog,
+    actionLog, actionLogLoading, actionLogError, clearActionLog,
   };
 
   // openCharDetail is rebuilt every render; the scanner gets a stable wrapper around the latest one
@@ -398,9 +399,10 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const dataValue = useMemo<AdminDataValue>(
     () => ({
       refreshUsers, refreshActionLog, openCharDetail: stableOpenCharDetail,
-      liveCharacters, liveScores, activeToolSection, flushScoreWeeks: mutations.flushScoreWeeks,
+      liveCharacters, liveScores, usersLoading, usersError: fetched.usersError,
+      activeToolSection, flushScoreWeeks: mutations.flushScoreWeeks,
     }),
-    [refreshUsers, refreshActionLog, stableOpenCharDetail, liveCharacters, liveScores, activeToolSection, mutations.flushScoreWeeks]
+    [refreshUsers, refreshActionLog, stableOpenCharDetail, liveCharacters, liveScores, usersLoading, fetched.usersError, activeToolSection, mutations.flushScoreWeeks]
   );
 
   return (

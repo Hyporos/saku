@@ -272,3 +272,9 @@ export function mergeRescan(
     totalScanned: mergedSuccess.length + mergedNotFound.length,
   };
 }
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+/** The one toast for a drop or paste that held images already in the queue. */
+export const duplicateToast = (count: number): string =>
+  `Skipped ${count} duplicate ${count === 1 ? "image" : "images"}`;

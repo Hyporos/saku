@@ -86,7 +86,7 @@ export const Gallery: Story = {
         { label: "Last page (Next disabled)",  page: 10 },
       ].map(({ label, page }) => (
         <div key={label}>
-          <p className="text-xs text-tertiary/40 px-6 pt-3 pb-1">{label}</p>
+          <p className="text-xs text-tertiary/50 px-6 pt-3 pb-1">{label}</p>
           <Pagination
             page={page}
             total={97}
@@ -97,7 +97,7 @@ export const Gallery: Story = {
         </div>
       ))}
       <div>
-        <p className="text-xs text-tertiary/40 px-6 pt-3 pb-1">No results</p>
+        <p className="text-xs text-tertiary/50 px-6 pt-3 pb-1">No results</p>
         <Pagination page={1} total={0} pageCount={0} onPrev={() => {}} onNext={() => {}} />
       </div>
     </div>

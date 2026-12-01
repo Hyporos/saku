@@ -13,7 +13,7 @@ const { generateUserLevelCanvas } = require("../../canvas/userLevelCanvas.js");
 const { generateUserRankingsCanvas } = require("../../canvas/userRankingsCanvas.js");
 const { getDiscordUser, getDiscordUserRank } = require("../../domain/levels.js");
 const { getRequiredExp } = require("../../config/levels.js");
-const { createPaginationRow } = require("../../lib/pagination.js");
+const { createPaginationRow, nextPage } = require("../../lib/pagination.js");
 const userSchema = require("../../schemas/userSchema.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -64,16 +64,20 @@ async function pageOfUser(userId) {
   return rank && Math.ceil(rank / USERS_PER_PAGE);
 }
 
-// The shared pagination row, plus a jump straight to your own page. Disabled for anyone who has never
-// earned EXP, and while you are already looking at yourself.
-function paginationRow(page, maxPage, myPage) {
-  return createPaginationRow(page, maxPage).addComponents(
-    new ButtonBuilder()
-      .setCustomId("jumpToMe")
-      .setLabel("Jump to Me")
-      .setStyle(ButtonStyle.Success)
-      .setDisabled(!myPage || page === myPage)
-  );
+// The shared paging row with Go to Page in the middle, and a jump straight to your own page on a row of
+// its own (a row holds five buttons). Jump to Me is disabled for anyone who has never earned EXP, and
+// while you are already looking at yourself. `disabled` greys both rows out once the panel expires.
+function paginationRows(page, maxPage, myPage, disabled = false) {
+  return [
+    createPaginationRow(page, maxPage, { pageButton: "goTo", disabled }),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("jumpToMe")
+        .setLabel("Jump to Me")
+        .setStyle(ButtonStyle.Success)
+        .setDisabled(disabled || !myPage || page === myPage)
+    ),
+  ];
 }
 
 // A row's rank is its offset in the full sort, so it comes from the page number rather than from
@@ -100,6 +104,7 @@ async function leaderboard(interaction) {
     let page = 1;
 
     const totalUsers = await userSchema.countDocuments({});
+    if (totalUsers === 0) return interaction.editReply("-# Nobody has earned EXP yet.");
     const maxPage = Math.ceil(totalUsers / USERS_PER_PAGE) || 1;
 
     // Worked out once: the board does not move while the panel is open.
@@ -110,7 +115,7 @@ async function leaderboard(interaction) {
 
     const response = await interaction.editReply({
       files: [attachment],
-      components: [paginationRow(page, maxPage, myPage)],
+      components: paginationRows(page, maxPage, myPage),
     });
 
     // Redraws the board for whatever `page` currently is.
@@ -119,7 +124,7 @@ async function leaderboard(interaction) {
       const newAttachment = await generateUserRankingsCanvas(interaction, usersForPage, interaction.user.id);
       await interaction.editReply({
         files: [newAttachment],
-        components: [paginationRow(page, maxPage, myPage)],
+        components: paginationRows(page, maxPage, myPage),
       });
     };
 
@@ -140,7 +145,7 @@ async function leaderboard(interaction) {
             .setMinLength(1)
             .setMaxLength(3)
             .setRequired(true)
-            .setPlaceholder("Enter page number...");
+            .setPlaceholder("Enter page number…");
           modal.addComponents(new ActionRowBuilder().addComponents(pageInput));
 
           await i.showModal(modal);
@@ -160,7 +165,7 @@ async function leaderboard(interaction) {
           const pageNumber = parseInt(submitted.fields.getTextInputValue("page-number"));
           if (isNaN(pageNumber) || pageNumber < 1 || pageNumber > maxPage) {
             await submitted.reply({
-              content: `Please enter a valid page number between 1 and ${maxPage}.`,
+              content: `Error - Enter a page number between 1 and ${maxPage}`,
               flags: MessageFlags.Ephemeral,
             });
             return;
@@ -179,9 +184,8 @@ async function leaderboard(interaction) {
         // didn't respond in time" is. Deferring first removes the deadline.
         await i.deferUpdate();
 
-        if (i.customId === "previous" && page > 1) page--;
-        else if (i.customId === "next" && page < maxPage) page++;
-        else if (i.customId === "jumpToMe" && myPage) page = myPage;
+        if (i.customId === "jumpToMe" && myPage) page = myPage;
+        else page = nextPage(i.customId, page, maxPage);
 
         await showPage();
       } catch (err) {
@@ -194,10 +198,10 @@ async function leaderboard(interaction) {
       }
     });
 
-    // When the collector ends, remove the buttons. Guarded because the message can easily be gone by
-    // the time the two minutes are up.
+    // When the collector ends, grey the buttons out in place. Guarded because the message can easily be
+    // gone by the time the two minutes are up.
     collector.on("end", async () => {
-      await interaction.editReply({ components: [] }).catch(() => {});
+      await interaction.editReply({ components: paginationRows(page, maxPage, myPage, true) }).catch(() => {});
     });
   } catch (error) {
     console.error(error);

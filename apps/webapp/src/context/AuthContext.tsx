@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import axios, { type AxiosError } from "axios";
 import { apiBase } from "../config/apiBase";
 import { clearSessionCache } from "../lib/logout";
-import { AuthContext, markSessionExpired, type AuthUser } from "./auth";
-import { useNotifications } from "./notifications";
+import { AuthContext, markSessionExpired, noteSignedOut, type AuthUser } from "./auth";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -12,7 +11,6 @@ const ME_URL = `${apiBase}/auth/me`;
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { notify } = useNotifications();
   const loggedInRef = useRef(false);
 
   useEffect(() => {
@@ -27,14 +25,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       .finally(() => setIsLoading(false));
   }, []);
 
-  // A session that ends mid-use: one "Session expired" toast, then ProtectedRoute sends them to /login
+  // A session that ends mid-use: ProtectedRoute sends them straight to /login, which says they were signed out
   useEffect(() => {
     const expire = (error: AxiosError) => {
       markSessionExpired(error);
       if (!loggedInRef.current) return;
       loggedInRef.current = false;
       clearSessionCache();
-      notify("error", "Session expired. Log in again.", 8000);
+      noteSignedOut();
       setUser(null);
     };
 
@@ -52,7 +50,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return Promise.reject(error);
     });
     return () => axios.interceptors.response.eject(id);
-  }, [notify]);
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, isLoading }}>

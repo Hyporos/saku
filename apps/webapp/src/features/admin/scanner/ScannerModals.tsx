@@ -1,267 +1,162 @@
-import { useRef } from "react";
-import { FaDownload } from "react-icons/fa";
+import { FaEdit, FaPlus, FaTrash } from "react-icons/fa";
 import { useAdminData } from "../dataContext";
 import AutocompleteInput from "../../../components/AutocompleteInput";
+import Badge, { type BadgeVariant } from "../../../components/Badge";
 import Divider from "../../../components/Divider";
-import DialogPanel from "../../../components/DialogPanel";
-import { Button } from "../../../components/Button";
+import WarningModal from "../../../components/WarningModal";
+import { Field } from "../components/Field";
+import { inputCls } from "../constants";
 import type { ScannerState } from "./useScanner";
-import { cn, FIELD_EDGE } from "../../../lib/utils";
+import { cn } from "../../../lib/utils";
+import { useHeld } from "../../../hooks/usePresence";
 
-// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 interface ScannerModalsProps {
   scanner: ScannerState;
 }
+
+// One group of names in the finalize warning: a coloured label and the names as badges
+const NameGroup = ({ label, names, variant, tone }: { label: string; names: string[]; variant: BadgeVariant; tone: string }) => (
+  <div className="flex flex-col gap-1.5">
+    <p className={cn("text-xs uppercase tracking-wide font-medium", tone)}>{label} ({names.length})</p>
+    <div className="flex flex-wrap gap-1.5">
+      {names.map((name, i) => (
+        <Badge key={i} variant={variant}>{name}</Badge>
+      ))}
+    </div>
+  </div>
+);
 
 /** The scanner's dialogs: add exception, correct score, finalize with open issues, remove image. */
 export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
   const { liveCharacters } = useAdminData();
   const {
     images, removeImage, removeConfirmIdx, setRemoveConfirmIdx,
-    exceptionModal, closeExceptionModal, exceptionCharInput, setExceptionCharInput, exceptionSaving, handleCreateException,
-    correctModal, closeCorrectModal, correctInput, setCorrectInput, correcting, handleCorrect,
+    exceptionModal, closeExceptionModal, exceptionCharInput, setExceptionCharInput, exceptionSaving, handleCreateException, exceptionError,
+    correctModal, closeCorrectModal, correctInput, setCorrectInput, correcting, handleCorrect, correctError,
     finalizeWarnModal, setFinalizeWarnModal, finalizing, handleFinalize,
   } = scanner;
-  // Whether the last mousedown started on the backdrop itself, so a drag that ends outside doesn't close
-  const backdropDownRef = useRef(false);
+
+  const removing = removeConfirmIdx !== null && images[removeConfirmIdx] !== undefined ? removeConfirmIdx : null;
+  // What each dialog showed, kept while it fades out
+  const exception = useHeld(exceptionModal);
+  const correct = useHeld(correctModal);
+  const finalize = useHeld(finalizeWarnModal);
+  const removingName = useHeld(removing !== null ? images[removing]?.file.name || `Image ${removing + 1}` : null);
+  const groups = finalize
+    ? [
+        { label: "Not Found", names: finalize.notFound, variant: "red" as const, tone: "text-danger-text" },
+        { label: "Score Anomalies", names: finalize.anomalies, variant: "warn" as const, tone: "text-warn" },
+        { label: "Missing Scores", names: finalize.missing, variant: "yellow" as const, tone: "text-warn-yellow" },
+      ].filter((g) => g.names.length > 0)
+    : [];
 
   return (
     <>
-    {/* Add Exception modal */}
-    {exceptionModal && (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-        onMouseDown={(e) => { if (e.target === e.currentTarget) backdropDownRef.current = true; }}
-        onClick={(e) => { if (e.target !== e.currentTarget || !backdropDownRef.current) return; backdropDownRef.current = false; closeExceptionModal(); }}
-      >
-        <DialogPanel
-          onClose={closeExceptionModal}
-          className="bg-panel border border-tertiary/[10%] rounded-xl p-6 w-[340px] space-y-4 shadow-2xl"
-          onMouseDown={(e) => { backdropDownRef.current = false; e.stopPropagation(); }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div>
-            <h3 className="text-base font-medium text-white">Add Exception</h3>
-            <p className="text-xs text-tertiary/60 mt-0.5">Create an exception for the misread character name</p>
-          </div>
-          <div>
-            <label className="text-xs text-tertiary/60 mb-1.5 block uppercase tracking-wide">Exception (misread name)</label>
-            <input
-              type="text"
-              value={exceptionModal.exception}
-              readOnly
-              className="w-full bg-background border border-tertiary-edge rounded-lg px-3 py-2 text-sm text-white/60 focus:outline-none cursor-default"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-tertiary/60 mb-1.5 block uppercase tracking-wide">Character (correct name)</label>
-            <AutocompleteInput
-              value={exceptionCharInput}
-              onChange={(v) => setExceptionCharInput(v)}
-              suggestions={liveCharacters.map((c) => c.name)}
-              onKeyDown={(e) => e.key === "Enter" && handleCreateException()}
-              autoFocus
-              placeholder="e.g. Dánnis"
-              inputClassName={cn("w-full bg-background rounded-lg px-3 py-2 text-sm text-white", FIELD_EDGE)}
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="primary"
-              loading={exceptionSaving}
-              disabled={!exceptionCharInput.trim()}
-              onClick={handleCreateException}
-              className="flex-1 h-auto py-2"
-            >
-              {exceptionSaving ? "Saving..." : "Save"}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={closeExceptionModal}
-              className="flex-1 h-auto py-2"
-            >
-              Cancel
-            </Button>
-          </div>
-        </DialogPanel>
-      </div>
-    )}
+    {/* Add Exception */}
+    <WarningModal
+      isOpen={!!exceptionModal}
+      colorVariant="primary"
+      icon={<FaPlus size={16} className="text-accent" />}
+      title="Add Exception"
+      description="Create an exception for the misread character name"
+      confirmLabel="Save"
+      confirmDisabled={!exceptionCharInput.trim()}
+      confirmLoading={exceptionSaving}
+      onConfirm={handleCreateException}
+      onCancel={closeExceptionModal}
+    >
+      <Field label="Exception (misread name)">
+        <input type="text" value={exception?.exception ?? ""} readOnly disabled className={inputCls} />
+      </Field>
+      <Field label="Character (correct name)">
+        <AutocompleteInput
+          value={exceptionCharInput}
+          onChange={(v) => setExceptionCharInput(v)}
+          suggestions={liveCharacters.map((c) => c.name)}
+          onKeyDown={(e) => e.key === "Enter" && handleCreateException()}
+          autoFocus
+          placeholder="e.g. Dánnis"
+          inputClassName={inputCls}
+          invalid={!!exceptionError}
+        />
+        {exceptionError && <p className="text-xs text-danger-text">{exceptionError}</p>}
+      </Field>
+    </WarningModal>
 
-    {/* Correct score modal */}
-    {correctModal && (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-        onMouseDown={(e) => { if (e.target === e.currentTarget) backdropDownRef.current = true; }}
-        onClick={(e) => { if (e.target !== e.currentTarget || !backdropDownRef.current) return; backdropDownRef.current = false; closeCorrectModal(); }}
-      >
-        <DialogPanel
-          onClose={closeCorrectModal}
-          className="bg-panel border border-tertiary/[10%] rounded-xl p-6 w-[340px] space-y-4 shadow-2xl"
-          onMouseDown={(e) => { backdropDownRef.current = false; e.stopPropagation(); }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div>
-            <h3 className="text-base font-medium text-white">Correct Score</h3>
-            <p className="text-xs text-tertiary/60 mt-0.5">Correct misread score for the character</p>
-          </div>
-          <div>
-            <label className="text-xs text-tertiary/60 mb-1.5 block uppercase tracking-wide">Character</label>
-            <input
-              type="text"
-              value={correctModal.name}
-              readOnly
-              className="w-full bg-background border border-tertiary-edge rounded-lg px-3 py-2 text-sm text-white/60 focus:outline-none cursor-default"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-tertiary/60 mb-1.5 block uppercase tracking-wide">New Score</label>
-            <input
-              type="number"
-              min={0}
-              value={correctInput}
-              onChange={(e) => setCorrectInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleCorrect()}
-              autoFocus
-              className={cn("w-full bg-background rounded-lg px-3 py-2 text-sm text-white appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none", FIELD_EDGE)}
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="primary"
-              loading={correcting}
-              disabled={correctInput === ""}
-              onClick={handleCorrect}
-              className="flex-1 h-auto py-2"
-            >
-              {correcting ? "Saving..." : "Save"}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={closeCorrectModal}
-              className="flex-1 h-auto py-2"
-            >
-              Cancel
-            </Button>
-          </div>
-        </DialogPanel>
-      </div>
-    )}
+    {/* Correct score */}
+    <WarningModal
+      isOpen={!!correctModal}
+      colorVariant="primary"
+      icon={<FaEdit size={16} className="text-accent" />}
+      title="Correct Score"
+      description="Correct misread score for the character"
+      confirmLabel="Save"
+      confirmDisabled={correctInput === ""}
+      confirmLoading={correcting}
+      onConfirm={handleCorrect}
+      onCancel={closeCorrectModal}
+    >
+      <Field label="Character">
+        <input type="text" value={correct?.name ?? ""} readOnly disabled className={inputCls} />
+      </Field>
+      <Field label="New Score">
+        <input
+          type="number"
+          min={0}
+          value={correctInput}
+          onChange={(e) => setCorrectInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleCorrect()}
+          data-autofocus
+          aria-invalid={!!correctError || undefined}
+          className={cn(inputCls, "appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none")}
+        />
+        {correctError && <p className="text-xs text-danger-text">{correctError}</p>}
+      </Field>
+    </WarningModal>
 
-    {/* Finalize Warning Modal */}
-    {finalizeWarnModal && (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-        onMouseDown={(e) => { if (e.target === e.currentTarget) backdropDownRef.current = true; }}
-        onClick={(e) => { if (e.target !== e.currentTarget || !backdropDownRef.current) return; backdropDownRef.current = false; setFinalizeWarnModal(null); }}
-      >
-        <DialogPanel
-          onClose={() => setFinalizeWarnModal(null)}
-          className="bg-panel border border-tertiary/[10%] rounded-xl w-[380px] shadow-2xl flex flex-col max-h-[70vh]"
-          onMouseDown={(e) => { backdropDownRef.current = false; e.stopPropagation(); }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="p-5 pb-3 border-b border-tertiary/[8%]">
-            <h3 className="text-base font-medium text-white">Unresolved Issues</h3>
-            <p className="text-xs text-tertiary/60 mt-0.5">Some issues need attention. Finalize anyway?</p>
-          </div>
-          {/* Scrollable sections */}
-          <div className="flex-1 overflow-y-auto px-5 py-3">
-            {finalizeWarnModal.notFound.length > 0 && (
-              <div className="py-1">
-                <p className="text-[10px] text-danger-text uppercase tracking-wider font-medium mb-1.5">Not Found ({finalizeWarnModal.notFound.length})</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {finalizeWarnModal.notFound.map((name, i) => (
-                    <span key={i} className="bg-red-900/20 text-danger-text border border-red-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-            {finalizeWarnModal.notFound.length > 0 && finalizeWarnModal.anomalies.length > 0 && <Divider className="my-4" />}
-            {finalizeWarnModal.anomalies.length > 0 && (
-              <div className="py-1">
-                <p className="text-[10px] text-warn uppercase tracking-wider font-medium mb-1.5">Score Anomalies ({finalizeWarnModal.anomalies.length})</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {finalizeWarnModal.anomalies.map((name, i) => (
-                    <span key={i} className="bg-orange-900/20 text-warn border border-orange-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-            {(finalizeWarnModal.notFound.length > 0 || finalizeWarnModal.anomalies.length > 0) && finalizeWarnModal.missing.length > 0 && <Divider className="my-4" />}
-            {finalizeWarnModal.missing.length > 0 && (
-              <div className="py-1">
-                <p className="text-[10px] text-warn-yellow uppercase tracking-wider font-medium mb-1.5">Missing Scores ({finalizeWarnModal.missing.length})</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {finalizeWarnModal.missing.map((name, i) => (
-                    <span key={i} className="bg-yellow-900/20 text-warn-yellow border border-yellow-800/20 rounded-md px-2 py-0.5 text-xs">{name}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          {/* Buttons */}
-          <div className="flex gap-2 p-5 pt-3 border-t border-tertiary/[8%]">
-            <Button
-              variant="success"
-              loading={finalizing}
-              disabled={finalizing}
-              icon={<FaDownload size={10} />}
-              onClick={() => { setFinalizeWarnModal(null); handleFinalize(); }}
-              className="flex-1 h-auto py-2"
-            >
-              Finalize Anyway
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => setFinalizeWarnModal(null)}
-              className="flex-1 h-auto py-2"
-            >
-              Cancel
-            </Button>
-          </div>
-        </DialogPanel>
-      </div>
-    )}
+    {/* Finalize with open issues */}
+    <WarningModal
+      isOpen={!!finalizeWarnModal}
+      colorVariant="success"
+      title="Unresolved Issues"
+      description="Some issues need attention. Finalize anyway?"
+      confirmLabel="Finalize Anyway"
+      confirmLoading={finalizing}
+      onConfirm={() => { setFinalizeWarnModal(null); handleFinalize(); }}
+      onCancel={() => setFinalizeWarnModal(null)}
+    >
+      {groups.length > 0 && (
+        <div className="max-h-[40vh] overflow-y-auto flex flex-col">
+          {groups.map((g, i) => (
+            <div key={g.label}>
+              {i > 0 && <Divider className="my-4" />}
+              <NameGroup {...g} />
+            </div>
+          ))}
+        </div>
+      )}
+    </WarningModal>
 
-    {/* Remove image confirmation modal */}
-    {removeConfirmIdx !== null && images[removeConfirmIdx] !== undefined && (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-        onClick={() => setRemoveConfirmIdx(null)}
-      >
-        <DialogPanel
-          onClose={() => setRemoveConfirmIdx(null)}
-          className="bg-panel border border-tertiary/[10%] rounded-xl p-6 w-80 space-y-4 shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div>
-            <h3 className="text-base font-medium text-white">Remove Image?</h3>
-            <p className="text-xs text-tertiary/60 mt-1 break-all">
-              {images[removeConfirmIdx]?.file.name || `Image ${removeConfirmIdx + 1}`}
-            </p>
-          </div>
-          <p className="text-sm text-tertiary/70">This image will be removed from the upload queue.</p>
-          <div className="flex gap-2 justify-end">
-            <Button
-              variant="tertiary"
-              size="sm"
-              onClick={() => setRemoveConfirmIdx(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => { removeImage(removeConfirmIdx!); setRemoveConfirmIdx(null); }}
-            >
-              Remove
-            </Button>
-          </div>
-        </DialogPanel>
-      </div>
-    )}
+    {/* Remove image */}
+    <WarningModal
+      isOpen={removing !== null}
+      colorVariant="red"
+      icon={<FaTrash size={16} className="text-danger" />}
+      title={
+        <>
+          Remove Image?
+          <span className="block text-xs text-tertiary-heading mt-1 break-all">
+            {removingName}
+          </span>
+        </>
+      }
+      description="This image will be removed from the upload queue."
+      confirmLabel="Remove"
+      onConfirm={() => { if (removing !== null) removeImage(removing); setRemoveConfirmIdx(null); }}
+      onCancel={() => setRemoveConfirmIdx(null)}
+    />
     </>
   );
 };

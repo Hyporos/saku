@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { exitDelay } from "../../../hooks/usePresence";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -9,12 +10,12 @@ export function useLightbox(imageCount: number) {
   const openLightbox = (idx: number) => {
     setLightboxIdx(idx);
     setLightboxVisible(false);
-    requestAnimationFrame(() => setLightboxVisible(true));
+    requestAnimationFrame(() => requestAnimationFrame(() => setLightboxVisible(true)));
   };
 
   const closeLightbox = useCallback(() => {
     setLightboxVisible(false);
-    setTimeout(() => { setLightboxIdx(null); }, 220);
+    setTimeout(() => { setLightboxIdx(null); }, exitDelay("dialog"));
   }, []);
 
   const resetLightbox = () => {

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { cn } from "../lib/utils";
+import { usePresence } from "../hooks/usePresence";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -17,6 +18,8 @@ interface AutocompleteInputProps {
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   autoFocus?: boolean;
   requireSelection?: boolean;
+  /** Marks the field invalid (aria-invalid), which the field edge shows in red. */
+  invalid?: boolean;
 }
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -31,10 +34,9 @@ const AutocompleteInput = ({
   onKeyDown,
   autoFocus,
   requireSelection = false,
+  invalid,
 }: AutocompleteInputProps) => {
   const [open, setOpen] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [animating, setAnimating] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -49,17 +51,7 @@ const AutocompleteInput = ({
 
   const shouldOpen = open && matches.length > 0;
 
-  // Animation lifecycle
-  useEffect(() => {
-    if (shouldOpen) {
-      setVisible(true);
-      requestAnimationFrame(() => requestAnimationFrame(() => setAnimating(true)));
-    } else {
-      setAnimating(false);
-      const t = setTimeout(() => setVisible(false), 180);
-      return () => clearTimeout(t);
-    }
-  }, [shouldOpen]);
+  const { mounted: visible, shown: animating } = usePresence(shouldOpen, "popover");
 
   // Close on outside click
   useEffect(() => {
@@ -135,12 +127,13 @@ const AutocompleteInput = ({
         placeholder={placeholder}
         autoComplete="off"
         autoFocus={autoFocus}
+        aria-invalid={invalid || undefined}
         className={inputClassName}
       />
       {visible && (
         <div
           className={cn(
-            "absolute left-0 right-0 top-full mt-1.5 z-50 bg-panel border border-tertiary/[8%] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] overflow-hidden transition-all duration-[180ms]",
+            "absolute left-0 right-0 top-full mt-1.5 z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover overflow-hidden origin-top-left transition-all duration-popover",
             animating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-1"
           )}
         >

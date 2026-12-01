@@ -77,7 +77,7 @@ module.exports = {
       }
       // The announced year stays, so clearing and setting it again can't bring a second announcement.
       await userSchema.updateOne({ _id: interaction.user.id }, { $unset: { birthdayMonth: "" } });
-      return interaction.reply({ content: "Your birthday has been removed.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: "Removed your birthday", flags: MessageFlags.Ephemeral });
     }
 
     const month = interaction.options.getInteger("month");
@@ -96,7 +96,7 @@ module.exports = {
     const alreadyWished = existing?.birthdayAnnouncedYear === dayjs().tz(BIRTHDAY_TZ).year();
 
     await interaction.reply({
-      content: `Your birthday is set to **${name}**. ${announcementTiming(month, alreadyWished)}`,
+      content: `Set your birthday to **${name}**. ${announcementTiming(month, alreadyWished)}`,
       flags: MessageFlags.Ephemeral,
     });
   },

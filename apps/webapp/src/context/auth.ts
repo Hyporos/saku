@@ -32,3 +32,16 @@ export const markSessionExpired = (error: object) => expiredErrors.add(error);
 
 export const isSessionExpired = (error: unknown) =>
   typeof error === "object" && error !== null && expiredErrors.has(error);
+
+// Set when a session ends mid-use, read once by the login page so it can say why it is showing
+let signedOutNotice = false;
+
+export const noteSignedOut = () => {
+  signedOutNotice = true;
+};
+
+export const hasSignedOutNotice = () => signedOutNotice;
+
+export const clearSignedOutNotice = () => {
+  signedOutNotice = false;
+};

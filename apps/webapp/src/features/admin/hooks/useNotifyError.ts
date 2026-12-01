@@ -13,7 +13,7 @@ export function useNotifyError() {
     const ax = e as AxiosError<{ error?: string }>;
     const status = ax?.response?.status;
     if (status === 409) notify("error", ax?.response?.data?.error ?? "Name already in use");
-    else if (status === 429) notify("error", "Rate limited — wait a moment and try again");
+    else if (status === 429) notify("error", "Rate limited. Wait a moment and try again");
     else if (status === 400) notify("error", ax?.response?.data?.error ?? "Invalid input");
     else if (status === 403) notify("error", "Not authorized");
     else if (status === 404) notify("error", ax?.response?.data?.error ?? "Not found");

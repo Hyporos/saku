@@ -12,8 +12,9 @@ interface ColDef {
 
 interface SortableHeadProps {
   cols: ColDef[];
-  sort: SortState | null;
-  onSort: (field: string) => void;
+  sort?: SortState | null;
+  /** Leave out for a table whose heads only label the columns. */
+  onSort?: (field: string) => void;
   onSelectAll?: () => void;
   allSelected?: boolean;
   someSelected?: boolean;
@@ -39,7 +40,7 @@ export const SortableHead = ({
   <thead className={theadClassName}>
     <tr className={cn("border-t border-tertiary/[6%]", trClassName)}>
       {onSelectAll !== undefined && (
-        <th className="pl-6 pr-2 py-3 w-10">
+        <th className="pl-4 md:pl-6 pr-2 py-3 w-10">
           <Checkbox
             checked={!!allSelected}
             onChange={onSelectAll}
@@ -48,37 +49,40 @@ export const SortableHead = ({
         </th>
       )}
       {cols.map(({ label, field, className: colClass }, idx) => {
-        const active = !!field && sort?.field === field;
+        const sortable = !!field && !!onSort;
+        const active = sortable && sort?.field === field;
         const chevron = (
           <span
             aria-hidden
             className={cn(
-              "inline-flex items-center leading-none transition-all duration-150",
-              active ? "opacity-100" : "opacity-0",
+              "inline-flex items-center leading-none transition-all duration-fast",
+              // Without hover there is no other hint that a head sorts
+              active ? "opacity-100" : "opacity-0 [@media(hover:none)]:opacity-40",
               "group-hover:text-white text-tertiary-heading",
               chevronClassName
             )}
           >
             {active && sort?.dir === "asc"
-              ? <FaChevronUp size={9} />
-              : <FaChevronDown size={9} />}
+              ? <FaChevronUp size={10} />
+              : <FaChevronDown size={10} />}
           </span>
         );
         return (
           <th
             key={field ?? idx}
+            scope="col"
             aria-sort={active ? (sort?.dir === "asc" ? "ascending" : "descending") : undefined}
             className={cn(
-              "text-left text-xs text-tertiary-heading font-medium uppercase tracking-wide px-6 py-3 select-none",
+              "text-left text-xs text-tertiary-heading font-medium uppercase tracking-wide px-4 md:px-6 py-3 select-none",
               colClass,
-              field && "relative hover:text-white transition-colors group"
+              sortable && "relative hover:text-white transition-colors group"
             )}
           >
             {/* Always render the chevron slot to prevent layout shift when it appears */}
-            {field ? (
+            {sortable ? (
               <button
                 type="button"
-                onClick={() => onSort(field)}
+                onClick={() => onSort!(field!)}
                 className="inline-flex items-center gap-1.5 uppercase tracking-wide before:absolute before:inset-0 before:content-[''] focus:outline-none focus-visible:ring-1 focus-visible:ring-tertiary/40 rounded"
               >
                 {label}
@@ -87,13 +91,12 @@ export const SortableHead = ({
             ) : (
               <span className="inline-flex items-center gap-1.5">
                 {label}
-                {chevron}
               </span>
             )}
           </th>
         );
       })}
-      {actionsColumn && <th className="px-6 py-3" />}
+      {actionsColumn && <th className="px-4 md:px-6 py-3" />}
     </tr>
   </thead>
 );

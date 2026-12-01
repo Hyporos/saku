@@ -31,7 +31,7 @@ function formatTurnUsage(record) {
     .sort((a, b) => b.usd - a.usd)
     .map(
       ({ model, m, usd }) =>
-        ` ${model.replace(/^claude-/, "")} — ${m.requests} req, ${m.prompt.toLocaleString()} in / ${m.output.toLocaleString()} out, **$${usd.toFixed(6)}**`
+        ` ${model.replace(/^claude-/, "")} · ${m.requests} req, ${m.prompt.toLocaleString()} in / ${m.output.toLocaleString()} out, **$${usd.toFixed(6)}**`
     )
     .join("\n");
 

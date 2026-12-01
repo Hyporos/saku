@@ -1,13 +1,20 @@
 import type { ReactNode } from "react";
 import { cn } from "../../../lib/utils";
-import { FaExclamationTriangle } from "react-icons/fa";
 import Spinner from "../../../components/Spinner";
-import { Button } from "../../../components/Button";
+import Divider from "../../../components/Divider";
+import { SEARCH_BAR_RING } from "./SearchInput";
+import { ErrorState } from "./EmptyState";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
+// The standard filter bar under a panel header
+export const FILTER_BAR = cn("flex items-center gap-3 px-4 md:px-6 h-16 border-b border-tertiary/[6%] flex-shrink-0", SEARCH_BAR_RING);
+
+// The fixed height of a list panel on a computer; the scanner's result panels share it
+export const PANEL_HEIGHT = "md:h-[760px]";
+
 const SCROLL_CLASSES =
-  "overflow-y-auto overflow-x-auto md:flex-1 md:min-h-0 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-panel [&::-webkit-scrollbar-thumb]:bg-tertiary/20 [&::-webkit-scrollbar-thumb]:rounded-full";
+  "overflow-y-auto overflow-x-auto md:flex-1 md:min-h-0";
 
 interface ListPanelProps {
   /** Panel header — typically a <SectionHeader>. */
@@ -49,13 +56,13 @@ export const ListPanel = ({
   pagination,
   children,
 }: ListPanelProps) => (
-  <div className="bg-panel rounded-xl overflow-visible flex-shrink-0 flex flex-col md:h-[760px]">
+  <div className={cn("bg-panel rounded-panel overflow-visible flex-shrink-0 flex flex-col", PANEL_HEIGHT)}>
     {header}
-    <div className="bg-tertiary/20 h-px flex-shrink-0" />
+    <Divider className="flex-shrink-0" />
 
     {filterBar ??
       (filter && (
-        <div className="flex items-center gap-3 px-6 h-[63px] border-b border-tertiary/[6%] flex-shrink-0">
+        <div className={FILTER_BAR}>
           {filter}
         </div>
       ))}
@@ -63,11 +70,7 @@ export const ListPanel = ({
     {loading ? (
       <Spinner center />
     ) : error ? (
-      <div role="alert" className="flex-1 flex flex-col items-center justify-center gap-3 py-12 text-tertiary/50">
-        <FaExclamationTriangle size={24} />
-        <p className="text-sm">Couldn't load this list.</p>
-        {onRetry && <Button size="sm" onClick={onRetry}>Retry</Button>}
-      </div>
+      <ErrorState message="Couldn't load this list." onRetry={onRetry} className="flex-1 py-12" />
     ) : (
       <>
         {batchBar}

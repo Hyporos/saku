@@ -129,7 +129,7 @@ export const Gallery: Story = {
           <thead>
             <tr>
               {["", "Normal", "With Icon", "Loading", "Disabled", "Mobile"].map((h) => (
-                <th key={h} className="text-left text-xs text-tertiary/40 font-normal uppercase tracking-wider pb-2 px-1 whitespace-nowrap">{h}</th>
+                <th key={h} className="text-left text-xs text-tertiary/50 font-normal uppercase tracking-wider pb-2 px-1 whitespace-nowrap">{h}</th>
               ))}
             </tr>
           </thead>
@@ -150,7 +150,7 @@ export const Gallery: Story = {
                 <Button variant="inline" className="text-accent text-sm">Inline link</Button>
               </td>
               <td />
-              <td><Button variant="inline" className="text-sm text-tertiary/30" disabled>Disabled</Button></td>
+              <td><Button variant="inline" className="text-sm text-tertiary/50" disabled>Disabled</Button></td>
               <td />
             </tr>
           </tbody>

@@ -12,9 +12,10 @@ const {
 } = require("discord.js");
 const weekSchema = require("../../schemas/weekSchema.js");
 const { getResetDates } = require("../../domain/culvert/utils.js");
+const { ACCENT } = require("../../config/brand.js");
 const {
-  ACCENT,
   GRAPH_COLOR,
+  GRAPH_FAILED,
   computeStats,
   loadScoreIndex,
   weekTotal,
@@ -69,12 +70,12 @@ function buildStatsPanel({ week, stats, prev, submitted, total, index, count, di
         new ButtonBuilder()
           .setCustomId("weekly_stats_prev")
           .setEmoji(CHEVRON.prev)
-          .setStyle(ButtonStyle.Secondary)
+          .setStyle(ButtonStyle.Primary)
           .setDisabled(disabled || index === 0),
         new ButtonBuilder()
           .setCustomId("weekly_stats_next")
           .setEmoji(CHEVRON.next)
-          .setStyle(ButtonStyle.Secondary)
+          .setStyle(ButtonStyle.Primary)
           .setDisabled(disabled || index === count - 1),
         new ButtonBuilder()
           .setCustomId("weekly_stats_latest")
@@ -101,28 +102,27 @@ const METRICS = {
 async function renderWeeklyGraph({ weeks, metric }, weeksAsc, scoreIndex) {
   const selected = weeksAsc.slice(-weeks);
   if (selected.length < 2) {
-    return { error: "Not enough finalized weeks in this range to render a graph (at least 2 are required)." };
+    return { error: "Error - Not enough finalized weeks in this range to render a graph (at least 2 are required)" };
   }
 
   const labels = selected.map((w) => dayjs(w).format("MM/DD"));
   const scoresPerWeek = selected.map((w) => scoreIndex.get(w) ?? []);
 
+  let url;
   if (metric === "spread") {
     const per = scoresPerWeek.map((s) => computeStats(s));
-    return {
-      url: await buildSpreadUrl(
-        labels,
-        per.map((s) => (s ? s.p25 : 0)),
-        per.map((s) => (s ? s.p50 : 0)),
-        per.map((s) => (s ? s.p75 : 0))
-      ),
-    };
-  }
-  return {
-    url: await buildLineChart(labels, [
+    url = await buildSpreadUrl(
+      labels,
+      per.map((s) => (s ? s.p25 : 0)),
+      per.map((s) => (s ? s.p50 : 0)),
+      per.map((s) => (s ? s.p75 : 0))
+    );
+  } else {
+    url = await buildLineChart(labels, [
       { label: "Total", data: scoresPerWeek.map((s) => weekTotal(s)), color: GRAPH_COLOR, fill: true },
-    ]),
-  };
+    ]);
+  }
+  return url ? { url } : { error: GRAPH_FAILED };
 }
 
 // Builds the Components V2 message: the graph image and its controls inside one container.
@@ -176,7 +176,7 @@ module.exports = {
     // Restrict to bees and owner only
     if (!isBee(interaction.member, interaction.user.id)) {
       return interaction.reply({
-        content: "Error - You do not have permission to use this command.",
+        content: "Error - You do not have permission to use this command",
         ephemeral: true,
       });
     }
@@ -198,7 +198,7 @@ module.exports = {
         .lean();
 
       if (records.length === 0) {
-        return interaction.editReply("Error - No finalized weeks found.");
+        return interaction.editReply("Error - No finalized weeks found");
       }
 
       let cursor = records.length - 1;
@@ -225,7 +225,7 @@ module.exports = {
       const first = viewAt(cursor);
       if (!first) {
         return interaction.editReply(
-          `Error - No submitted scores found for the week of **${records[cursor].week}**.`
+          `Error - No submitted scores found for the week of **${records[cursor].week}**`
         );
       }
 
@@ -236,7 +236,7 @@ module.exports = {
         try {
           if (i.user.id !== interaction.user.id) {
             return i
-              .reply({ content: "This isn't your stats panel — run `/weekly stats` for your own.", flags: MessageFlags.Ephemeral })
+              .reply({ content: "This isn't your stats panel. Run `/weekly stats` for your own.", flags: MessageFlags.Ephemeral })
               .catch(() => {});
           }
           await i.deferUpdate();
@@ -247,7 +247,7 @@ module.exports = {
 
           const view = viewAt(cursor);
           if (!view) {
-            return i.followUp({ content: `Error - No scores recorded for **${records[cursor].week}**.`, flags: MessageFlags.Ephemeral }).catch(() => {});
+            return i.followUp({ content: `Error - No scores recorded for **${records[cursor].week}**`, flags: MessageFlags.Ephemeral }).catch(() => {});
           }
           await i.editReply(buildStatsPanel(view));
         } catch (err) {
@@ -280,7 +280,7 @@ module.exports = {
 
       if (maxWeeks < 2) {
         return interaction.editReply(
-          textPanel("Error - Not enough finalized weeks to render a graph (at least 2 are required).")
+          textPanel("Error - Not enough finalized weeks to render a graph (at least 2 are required)")
         );
       }
 
@@ -288,7 +288,7 @@ module.exports = {
 
       const state = { metric: "total", weeks: Math.min(8, maxWeeks), weeksSet: false };
       const first = await renderWeeklyGraph(state, weeksAsc, scoreIndex);
-      if (first.error) return interaction.editReply(textPanel(`Error - ${first.error}`));
+      if (first.error) return interaction.editReply(textPanel(first.error));
 
       let lastUrl = first.url;
       const message = await interaction.editReply(buildGraphPanel({ ...state, imageUrl: lastUrl }));
@@ -299,7 +299,7 @@ module.exports = {
         try {
           if (i.user.id !== interaction.user.id) {
             return i
-              .reply({ content: "This isn't your graph panel — run `/weekly graph` for your own.", flags: MessageFlags.Ephemeral })
+              .reply({ content: "This isn't your graph panel. Run `/weekly graph` for your own.", flags: MessageFlags.Ephemeral })
               .catch(() => {});
           }
 
@@ -317,7 +317,7 @@ module.exports = {
             state.weeksSet = true;
 
             const rendered = await renderWeeklyGraph(state, weeksAsc, scoreIndex);
-            if (rendered.error) return res.submit.followUp({ content: `Error - ${rendered.error}`, flags: MessageFlags.Ephemeral }).catch(() => {});
+            if (rendered.error) return res.submit.followUp({ content: rendered.error, flags: MessageFlags.Ephemeral }).catch(() => {});
             lastUrl = rendered.url;
             return res.submit.editReply(buildGraphPanel({ ...state, imageUrl: lastUrl }));
           }
@@ -327,7 +327,7 @@ module.exports = {
 
           const rendered = await renderWeeklyGraph(state, weeksAsc, scoreIndex);
           if (rendered.error) {
-            return i.followUp({ content: `Error - ${rendered.error}`, flags: MessageFlags.Ephemeral }).catch(() => {});
+            return i.followUp({ content: rendered.error, flags: MessageFlags.Ephemeral }).catch(() => {});
           }
           lastUrl = rendered.url;
           await i.editReply(buildGraphPanel({ ...state, imageUrl: lastUrl }));

@@ -19,6 +19,7 @@ import { ScheduledTasksTab } from "../features/admin/tabs/ScheduledTasksTab";
 import WarningModal from "../components/WarningModal";
 import { Button } from "../components/Button";
 import Spinner from "../components/Spinner";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 // The scanner is the biggest tab and most visits never open it
 const ScannerTab = lazy(() =>
@@ -51,6 +52,7 @@ const AdminPanelLayout = () => {
     : activeSection === "scores" ? "Scores"
     : activeSection === "exceptions" ? "Exceptions"
     : "Admin";
+  usePageTitle(mobileLabel);
 
   const renderMain = () => {
     if (activeToolSection === "action-log") return <ActionLogTab />;
@@ -89,7 +91,7 @@ const AdminPanelLayout = () => {
       {/* Mobile sidebar backdrop */}
       <div
         className={cn(
-          "fixed inset-0 bg-black/60 z-[90] md:hidden transition-opacity duration-200",
+          "fixed inset-0 bg-black/60 z-panel-scrim md:hidden transition-opacity duration-panel",
           sidebarOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         )}
         onClick={() => setSidebarOpen(false)}

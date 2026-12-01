@@ -92,7 +92,7 @@ module.exports = {
         .catch((error) => console.error("Error - Could not record /say:", error?.message ?? error));
 
       await interaction.reply({
-        content: `Message has been successfully sent in ${channel.toString()}`,
+        content: `Sent the message in ${channel.toString()}`,
         flags: MessageFlags.Ephemeral,
       });
     } catch (error) {

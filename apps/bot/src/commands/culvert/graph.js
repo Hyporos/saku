@@ -12,9 +12,10 @@ const {
   MessageFlags,
 } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
+const { ACCENT } = require("../../config/brand.js");
 const {
-  ACCENT,
   GRAPH_COLOR,
+  GRAPH_FAILED,
   computeStats,
   loadScoreIndex,
   loadFinalizedWeeks,
@@ -290,21 +291,21 @@ module.exports = {
         .findOne({ "characters.name": nameMatch(charOption) }, { characters: 1 })
         .lean();
       if (!doc) {
-        return interaction.reply({ content: `Error - No character named **${charOption}** was found.`, ephemeral: true });
+        return interaction.reply({ content: `Error - No character named **${charOption}** was found`, ephemeral: true });
       }
       characters = doc.characters;
       startIndex = Math.max(0, characters.findIndex((c) => c.name.toLowerCase() === charOption.toLowerCase()));
     } else {
       const doc = await culvertSchema.findById(interaction.user.id, "characters").lean();
       if (!doc || !doc.characters || doc.characters.length === 0) {
-        return interaction.reply({ content: "Error - You have no characters linked yet.", ephemeral: true });
+        return interaction.reply({ content: "Error - You have no characters linked yet", ephemeral: true });
       }
       characters = doc.characters;
     }
 
     const startChar = characters[startIndex];
     if ((startChar.scores?.length ?? 0) < 2) {
-      return interaction.reply({ content: `Error - **${startChar.name}** needs at least 2 scores to graph.`, ephemeral: true });
+      return interaction.reply({ content: `Error - **${startChar.name}** needs at least 2 scores to graph`, ephemeral: true });
     }
 
     await interaction.reply(textPanel("Rendering graph…"));
@@ -322,7 +323,10 @@ module.exports = {
     // `cap` is how far back the current view can actually reach — null in Score, which has no limit.
     // Kept on state so the panel can say so without recomputing it.
     const state = { charIndex: startIndex, weeks: 8, weeksSet: false, omit: false, view: "score", uncapped: null, cap: null };
-    const render = () => renderCharGraph(state, characters[state.charIndex], getScoreIndex);
+    const render = async () => {
+      const r = await renderCharGraph(state, characters[state.charIndex], getScoreIndex);
+      return r.error || r.url ? r : { error: GRAPH_FAILED };
+    };
 
     // Rank and Median can't reach further back than the guild has data, so the week count follows the
     // view instead of silently lying: switching into one of them drops the number to that view's
@@ -334,8 +338,10 @@ module.exports = {
     };
 
     let lastUrl = null;
+    let lastNote = null;
     const first = await render();
     lastUrl = first.url ?? null;
+    lastNote = first.error ?? null;
     const message = await interaction.editReply(buildCharPanel(state, characters, { imageUrl: lastUrl, note: first.error }));
 
     const collector = message.createMessageComponentCollector({ idle: 300_000, time: 14 * 60 * 1000 }); // the token, and with it the end handler, dies at 15 minutes
@@ -343,7 +349,7 @@ module.exports = {
     collector.on("collect", async (i) => {
       try {
         if (i.user.id !== interaction.user.id) {
-          return i.reply({ content: "This isn't your graph panel — run `/graph` for your own.", flags: MessageFlags.Ephemeral }).catch(() => {});
+          return i.reply({ content: "This isn't your graph panel. Run `/graph` for your own.", flags: MessageFlags.Ephemeral }).catch(() => {});
         }
 
         // # of Weeks modal — showModal must be the first response, so no deferUpdate here
@@ -365,7 +371,8 @@ module.exports = {
           state.uncapped = null; // typing a number is a fresh choice, so there's nothing left to restore
 
           const r = await render();
-          if (r.url) lastUrl = r.url;
+          lastUrl = r.url ?? null;
+          lastNote = r.error ?? null;
           return res.submit.editReply(buildCharPanel(state, characters, { imageUrl: r.url, note: r.error }));
         }
 
@@ -379,7 +386,8 @@ module.exports = {
         await reconcileWeeks();
 
         const r = await render();
-        if (r.url) lastUrl = r.url;
+        lastUrl = r.url ?? null;
+        lastNote = r.error ?? null;
         await i.editReply(buildCharPanel(state, characters, { imageUrl: r.url, note: r.error }));
       } catch (err) {
         console.error("Error - /graph interaction failed:", err);
@@ -389,7 +397,7 @@ module.exports = {
     collector.on("end", async () => {
       try {
         await interaction.editReply(
-          buildCharPanel(state, characters, { imageUrl: lastUrl, note: lastUrl ? null : "Panel expired.", disabled: true })
+          buildCharPanel(state, characters, { imageUrl: lastUrl, note: lastNote, disabled: true })
         );
       } catch {
         // message may have been deleted

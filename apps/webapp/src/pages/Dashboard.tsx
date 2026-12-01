@@ -10,6 +10,8 @@ import useMemberCharacters from "../hooks/useMemberCharacters";
 import { useAuth } from "../context/auth";
 import { getCulvertWednesday } from "../lib/culvertWeek";
 import { cn } from "../lib/utils";
+import Divider from "../components/Divider";
+import { usePageTitle } from "../hooks/usePageTitle";
 import {
   byWeek,
   formatWeek,
@@ -24,12 +26,12 @@ import {
 // The member page: the signed-in person's own characters and their culvert scores. Every box has a
 // fixed height, so the loading placeholder, the empty states and the real page take the same space.
 
-const PANEL = "bg-panel rounded-xl";
-const DIVIDER = <div className="bg-tertiary/20 rounded-full w-full h-px flex-shrink-0" />;
+const PANEL = "bg-panel rounded-panel";
+const DIVIDER = <Divider className="flex-shrink-0" />;
 
 // A grey bar standing in for text while it loads
 const Bar = ({ className }: { className?: string }) => (
-  <span aria-hidden className={cn("block rounded bg-tertiary/10 motion-safe:animate-pulse", className)} />
+  <span aria-hidden className={cn("block rounded bg-tertiary/10 animate-pulse", className)} />
 );
 
 const Page = ({ children, busy }: { children: ReactNode; busy?: boolean }) => (
@@ -111,7 +113,7 @@ const CharacterView = ({ names, selected, onSelect }: CharacterViewProps) => {
           {ranking?.characterImgURL ? (
             <img src={ranking.characterImgURL} alt="" className="w-[72px] h-[72px] object-contain flex-shrink-0" />
           ) : (
-            <div aria-hidden className={cn("w-[72px] h-[72px] rounded-lg bg-tertiary/10 flex-shrink-0", rankingStatus === "loading" && "motion-safe:animate-pulse")} />
+            <div aria-hidden className={cn("w-[72px] h-[72px] rounded-control bg-tertiary/10 flex-shrink-0", rankingStatus === "loading" && "animate-pulse")} />
           )}
           <div className="flex flex-col justify-center gap-1 min-w-0 flex-1">
             {names.length > 1 ? (
@@ -209,6 +211,7 @@ const Dashboard = () => {
   const { user } = useAuth();
   const { status, names, retry } = useMemberCharacters(user?.id);
   const [picked, setPicked] = useState("");
+  usePageTitle("My dashboard");
 
   if (status === "error") {
     return (

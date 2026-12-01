@@ -12,7 +12,8 @@ const {
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const characterMetaSchema = require("../../schemas/characterMetaSchema.js");
 const { getAllCharacters, getResetDates, normalizeName } = require("../../domain/culvert/utils.js");
-const { ACCENT, textPanel } = require("../../domain/culvert/chart.js");
+const { textPanel } = require("../../domain/culvert/chart.js");
+const { ACCENT } = require("../../config/brand.js");
 const { EMOJIS } = require("../../config/ids.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
@@ -181,16 +182,17 @@ module.exports = {
 
       const podiumStr =
         podium
-          .map((e, i) => `${MEDALS[i]} **${e.c.name}** — ${fmtScore(e)}${e.c.mine ? ` ${EMOJIS.STAR}` : ""}`)
+          .map((e, i) => `${MEDALS[i]} **${e.c.name}** · ${fmtScore(e)}${e.c.mine ? ` ${EMOJIS.STAR}` : ""}`)
           .join("\n") || "-# No scores submitted yet.";
 
+      // With nobody on the board the podium line already says so, so the list section is left out.
       const listStr = pageRows.length
         ? pageRows
-            .map((e) => `\`#${e.rank}\` ${e.c.name} — ${fmtScore(e)}${e.c.mine ? ` ${EMOJIS.STAR}` : ""}`)
+            .map((e) => `\`#${e.rank}\` ${e.c.name} · ${fmtScore(e)}${e.c.mine ? ` ${EMOJIS.STAR}` : ""}`)
             .join("\n")
         : podium.length
         ? "-# That's everyone!"
-        : "-# —";
+        : null;
 
       const context = state.metric === "weekly" ? `Week of ${thisWeek}` : "Last 52 weeks";
       const footer = `Page ${state.page}/${maxPage} · Resets in ${updatesIn(nextReset)}`;
@@ -199,13 +201,17 @@ module.exports = {
         .setAccentColor(ACCENT)
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent(
-            `## Culvert Rankings${className ? ` — ${className}` : ""}\n-# ${meta.label} · ${context}`
+            `## Culvert Rankings${className ? `: ${className}` : ""}\n-# ${meta.label} · ${context}`
           )
         )
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(podiumStr))
-        .addSeparatorComponents(new SeparatorBuilder())
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(listStr))
-        .addSeparatorComponents(new SeparatorBuilder())
+        .addSeparatorComponents(new SeparatorBuilder());
+      if (listStr) {
+        container
+          .addTextDisplayComponents(new TextDisplayBuilder().setContent(listStr))
+          .addSeparatorComponents(new SeparatorBuilder());
+      }
+      container
         .addActionRowComponents(
           new ActionRowBuilder().addComponents(
             new StringSelectMenuBuilder()
@@ -234,7 +240,7 @@ module.exports = {
     collector.on("collect", async (i) => {
       try {
         if (i.user.id !== interaction.user.id) {
-          return i.reply({ content: "This isn't your rankings panel — run `/rankings` for your own.", flags: MessageFlags.Ephemeral }).catch(() => {});
+          return i.reply({ content: "This isn't your rankings panel. Run `/rankings` for your own.", flags: MessageFlags.Ephemeral }).catch(() => {});
         }
 
         // Ack first; a stale panel or gateway latency can expire the interaction (10062) — bail quietly

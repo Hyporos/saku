@@ -4,6 +4,8 @@ import { dialogProps, useDialog } from "../../../hooks/useDialog";
 import { FaSyncAlt } from "react-icons/fa";
 import { useAdminContext } from "../context";
 import { Button } from "../../../components/Button";
+import Divider from "../../../components/Divider";
+import { useBusy } from "../../../hooks/useBusy";
 
 interface AdminSidebarProps {
   panelId: string;
@@ -31,6 +33,7 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
     refreshAllData,
   } = useAdminContext();
   const isMobile = useIsMobile();
+  const [refreshing, runRefresh] = useBusy();
   const isDrawer = isMobile && isOpen;
   const ref = useDialog<HTMLElement>(isDrawer, onClose);
 
@@ -48,13 +51,13 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
       {...(isDrawer ? dialogProps : {})}
       className={cn(
       "bg-panel flex flex-col gap-1 p-4 w-[220px] flex-shrink-0 border-r border-tertiary/[6%]",
-      "fixed top-0 left-0 h-full z-[100] transition-transform duration-300",
+      "fixed top-0 left-0 h-full z-panel transition-transform duration-panel",
       "md:static md:z-auto md:h-auto md:translate-x-0 md:transition-none",
       "focus:outline-none",
       isOpen ? "translate-x-0" : "-translate-x-full"
     )}>
 
-      <p className="text-xs text-tertiary-heading uppercase tracking-widest px-4 pt-3 pb-2 font-medium">
+      <p className="text-xs text-tertiary-heading uppercase tracking-wide px-4 pt-3 pb-2 font-medium">
         Database
       </p>
       {navItems.map(({ id, label, icon: Icon }) => (
@@ -63,20 +66,20 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
           onClick={() => { navigateToSection(id); onClose(); }}
           aria-current={activeSection === id && activeToolSection === null ? "page" : undefined}
           className={cn(
-            "hit-area relative flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm text-left transition-colors",
+            "hit-area relative flex items-center gap-3 rounded-control px-4 py-2.5 text-sm text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-tertiary/50",
             activeSection === id && activeToolSection === null
               ? "bg-background/80 text-accent"
               : "text-tertiary hover:text-white hover:bg-background/40"
           )}
         >
-          <Icon size={16} className="flex-shrink-0" style={{ marginBottom: "2px" }} />
+          <Icon size={16} className="flex-shrink-0 mb-0.5" />
           {label}
         </button>
       ))}
 
-      <div className="bg-tertiary/20 rounded-full h-px mx-2 my-2" />
+      <Divider className="w-auto mx-2 my-2" />
 
-      <p className="text-xs text-tertiary-heading uppercase tracking-widest px-4 pt-1 pb-2 font-medium">
+      <p className="text-xs text-tertiary-heading uppercase tracking-wide px-4 pt-1 pb-2 font-medium">
         Tools
       </p>
       {toolItems.map(({ id, label, icon: Icon }) => (
@@ -85,20 +88,20 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
           onClick={() => { navigateToToolSection(id); onClose(); }}
           aria-current={activeToolSection === id ? "page" : undefined}
           className={cn(
-            "hit-area relative flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm text-left transition-colors",
+            "hit-area relative flex items-center gap-3 rounded-control px-4 py-2.5 text-sm text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-tertiary/50",
             activeToolSection === id
               ? "bg-background/80 text-accent"
               : "text-tertiary hover:text-white hover:bg-background/40"
           )}
         >
-          <Icon size={16} className="flex-shrink-0" style={{ marginBottom: "2px" }} />
+          <Icon size={16} className="flex-shrink-0 mb-0.5" />
           {label}
         </button>
       ))}
 
-      <div className="bg-tertiary/20 rounded-full h-px mx-2 my-2" />
+      <Divider className="w-auto mx-2 my-2" />
 
-      <p className="text-xs text-tertiary-heading uppercase tracking-widest px-4 pt-1 pb-2 font-medium">
+      <p className="text-xs text-tertiary-heading uppercase tracking-wide px-4 pt-1 pb-2 font-medium">
         Monitoring
       </p>
       {monitoringItems.map(({ id, label, icon: Icon }) => (
@@ -107,13 +110,13 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
           onClick={() => { navigateToToolSection(id); onClose(); }}
           aria-current={activeToolSection === id ? "page" : undefined}
           className={cn(
-            "hit-area relative flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm text-left transition-colors",
+            "hit-area relative flex items-center gap-3 rounded-control px-4 py-2.5 text-sm text-left transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-tertiary/50",
             activeToolSection === id
               ? "bg-background/80 text-accent"
               : "text-tertiary hover:text-white hover:bg-background/40"
           )}
         >
-          <Icon size={16} className="flex-shrink-0" style={{ marginBottom: "2px" }} />
+          <Icon size={16} className="flex-shrink-0 mb-0.5" />
           {label}
         </button>
       ))}
@@ -123,7 +126,8 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
           variant="secondary"
           size="full"
           icon={<FaSyncAlt size={12} />}
-          onClick={() => refreshAllData()}
+          loading={refreshing}
+          onClick={() => runRefresh(refreshAllData)}
         >
           Refresh
         </Button>

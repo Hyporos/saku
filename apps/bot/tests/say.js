@@ -69,7 +69,7 @@ const run = async (channel, message = "hello") => {
 
   const open = channelWith([F.ViewChannel, F.SendMessages]);
   const okReply = await run(open, "hi <@&111> and <@&222> and <@&111>");
-  check("a channel the bee can post in gets the message", open.sent.length === 1 && /successfully sent/.test(okReply), okReply);
+  check("a channel the bee can post in gets the message", open.sent.length === 1 && /^Sent the message in /.test(okReply), okReply);
   const mentions = open.sent[0]?.allowedMentions;
   check("...a mentionable role pings", mentions?.roles?.length === 1 && mentions.roles[0] === "111", JSON.stringify(mentions));
   check("...users still ping, everyone and here don't", JSON.stringify(mentions?.parse) === '["users"]');

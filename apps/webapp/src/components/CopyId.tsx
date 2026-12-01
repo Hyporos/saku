@@ -1,59 +1,47 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaCheck, FaCopy } from "react-icons/fa";
 import { cn } from "../lib/utils";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-// Inline copyable Discord ID — clicking copies the id to clipboard.
-// Shows ✓ checkmark with a fade-out on copy, then the copy icon fades back in.
+// How long the tick shows after a copy before the copy icon comes back
+const COPIED_MS = 1150;
+
+// Inline copyable Discord ID: clicking copies the id, and a tick shows for a moment in place of the copy icon
 const CopyId = ({ id, hideText }: { id: string; hideText?: boolean }) => {
   const [copied, setCopied] = useState(false);
-  const [fading, setFading] = useState(false);
-  const [copyFadingIn, setCopyFadingIn] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const copy = (e: React.MouseEvent) => {
     e.stopPropagation();
     navigator.clipboard.writeText(id).then(() => {
       setCopied(true);
-      setFading(false);
-      setTimeout(() => setFading(true), 900);
-      setTimeout(() => {
-        setCopied(false);
-        setFading(false);
-        setCopyFadingIn(true);
-        setTimeout(() => setCopyFadingIn(false), 16);
-      }, 1150);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), COPIED_MS);
     });
   };
 
   return (
-    <span
+    <button
+      type="button"
       onClick={copy}
       title="Copy ID"
+      aria-label={`Copy ID ${id}`}
       className={cn(
-        "group/copy inline-flex items-center gap-1.5 font-mono cursor-pointer transition-colors duration-200",
-        copied && !fading ? "text-white" : "hover:text-white"
+        "group/copy inline-flex items-center gap-1.5 font-mono cursor-pointer transition-colors duration-fast rounded-sm",
+        "focus:outline-none focus-visible:ring-1 focus-visible:ring-tertiary/50",
+        copied ? "text-white" : "hover:text-white"
       )}
     >
       {hideText ? <span className="hidden md:inline">{id}</span> : id}
       {copied ? (
-        <span className={cn(
-          "inline-flex items-center transition-opacity duration-200",
-          fading ? "opacity-0" : "opacity-100"
-        )}>
-          <FaCheck size={10} className="text-accent" />
-        </span>
+        <FaCheck size={10} aria-hidden className="text-accent" />
       ) : (
-        <FaCopy
-          size={10}
-          className={cn(
-            "transition-all duration-200",
-            copyFadingIn ? "opacity-0" : "opacity-100",
-            "text-tertiary/30 group-hover/copy:text-white"
-          )}
-        />
+        <FaCopy size={10} aria-hidden className="text-tertiary/50 group-hover/copy:text-white transition-colors duration-fast" />
       )}
-    </span>
+    </button>
   );
 };
 

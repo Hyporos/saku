@@ -2,7 +2,7 @@ import { cn } from "../lib/utils";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-export type BadgeVariant = "green" | "red" | "primary";
+export type BadgeVariant = "green" | "red" | "primary" | "neutral" | "warn" | "yellow" | "info";
 
 export interface BadgeProps {
   variant: BadgeVariant;
@@ -14,6 +14,10 @@ const variantClasses: Record<BadgeVariant, string> = {
   green:   "bg-success/15 text-success border-success/30",
   red:     "bg-danger/15 text-danger-text border-danger/30",
   primary: "bg-accent/10 text-accent/70 border-accent/25",
+  neutral: "bg-background text-tertiary border-tertiary/20", // counts
+  warn:    "bg-warn/15 text-warn border-warn/30",
+  yellow:  "bg-warn-yellow/15 text-warn-yellow border-warn-yellow/30",
+  info:    "bg-info/15 text-info border-info/30",
 };
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -21,7 +25,7 @@ const variantClasses: Record<BadgeVariant, string> = {
 /**
  * Small pill-shaped badge for labelling categories or statuses.
  *
- * Variants: green | red | primary
+ * Variants: green | red | primary | neutral (counts) | warn | yellow | info
  */
 const Badge = ({ variant, children, className }: BadgeProps) => (
   <span

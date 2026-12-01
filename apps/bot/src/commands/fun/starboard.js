@@ -13,10 +13,10 @@ const {
 const starboardSchema = require("../../schemas/starboardSchema.js");
 const { STAR_EMOJI, THRESHOLD, messageUrl } = require("../../domain/starboard.js");
 const { GUILD_ID, CHANNELS, EMOJIS } = require("../../config/ids.js");
+const { ACCENT, SAKU_ICON } = require("../../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-const ACCENT = 0xffc3c5;
 const PAGE_SIZE = 10;
 const PODIUM = 3;
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -76,7 +76,8 @@ async function top(interaction) {
   };
 
   const state = { range: "all", page: 1 };
-  const mine = interaction.user.id;
+  // Your own posts carry the star after your name, as on /rankings.
+  const you = (e) => (e.authorId === interaction.user.id ? ` ${EMOJIS.STAR}` : "");
 
   const view = async (disabled = false) => {
     const entries = await dataFor(state.range);
@@ -88,14 +89,14 @@ async function top(interaction) {
 
     const podiumStr =
       podium
-        .map((e, i) => `${MEDALS[i]} ${STAR_EMOJI} **${scoreOf(e)}** — **${who(e)}**${e.authorId === mine ? " ⟵ **you**" : ""} · ${jump(e)}`)
+        .map((e, i) => `${MEDALS[i]} ${STAR_EMOJI} **${scoreOf(e)}** · **${who(e)}**${you(e)} · ${jump(e)}`)
         .join("\n") || `-# Nothing has reached ${THRESHOLD} stars in this window yet.`;
 
     const listStr = rows.length
-      ? rows.map((e, i) => `\`#${PODIUM + (state.page - 1) * PAGE_SIZE + i + 1}\` ${STAR_EMOJI} **${scoreOf(e)}** ${who(e)} · ${jump(e)}`).join("\n")
+      ? rows.map((e, i) => `\`#${PODIUM + (state.page - 1) * PAGE_SIZE + i + 1}\` ${STAR_EMOJI} **${scoreOf(e)}** ${who(e)}${you(e)} · ${jump(e)}`).join("\n")
       : podium.length
       ? "-# That's everything."
-      : "-# —";
+      : null;
 
     const container = new ContainerBuilder()
       .setAccentColor(ACCENT)
@@ -103,9 +104,14 @@ async function top(interaction) {
         new TextDisplayBuilder().setContent(`## Starboard Charts\n-# ${RANGES[state.range].label} · ${entries.length} post${entries.length === 1 ? "" : "s"}`)
       )
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(podiumStr))
-      .addSeparatorComponents(new SeparatorBuilder())
-      .addTextDisplayComponents(new TextDisplayBuilder().setContent(listStr))
-      .addSeparatorComponents(new SeparatorBuilder())
+      .addSeparatorComponents(new SeparatorBuilder());
+    // With nothing on the board the podium line already says so, so the list section is left out.
+    if (listStr) {
+      container
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(listStr))
+        .addSeparatorComponents(new SeparatorBuilder());
+    }
+    container
       .addActionRowComponents(
         new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
@@ -133,7 +139,7 @@ async function top(interaction) {
   collector.on("collect", async (i) => {
     try {
       if (i.user.id !== interaction.user.id) {
-        return i.reply({ content: "This isn't your starboard panel — run `/starboard top` for your own.", flags: MessageFlags.Ephemeral }).catch(() => {});
+        return i.reply({ content: "This isn't your starboard panel. Run `/starboard top` for your own.", flags: MessageFlags.Ephemeral }).catch(() => {});
       }
       try {
         await i.deferUpdate();
@@ -178,10 +184,10 @@ async function user(interaction) {
   const embed = new EmbedBuilder()
     .setColor(ACCENT)
     .setAuthor({ name: target.displayName ?? target.username, iconURL: target.displayAvatarURL() })
-    .setFooter({ text: `Stars given on ${given} post${given === 1 ? "" : "s"}` });
+    .setFooter({ text: `Stars given on ${given} post${given === 1 ? "" : "s"}`, iconURL: SAKU_ICON });
 
   if (!authored.length) {
-    return interaction.editReply({ embeds: [embed.setDescription("Nothing of theirs has reached the starboard yet.")] });
+    return interaction.editReply({ embeds: [embed.setDescription("-# Nothing of theirs has reached the starboard yet.")] });
   }
 
   const sorted = [...authored].sort((a, b) => scoreOf(b) - scoreOf(a));
@@ -189,7 +195,7 @@ async function user(interaction) {
 
   embed.addFields(
     { name: "Posts", value: `**${authored.length}**`, inline: true },
-    { name: "Stars earned", value: `${STAR_EMOJI} **${totalStars.toLocaleString()}**`, inline: true }
+    { name: "Stars Earned", value: `${STAR_EMOJI} **${totalStars.toLocaleString()}**`, inline: true }
   );
 
   // One list rather than a stat plus a link plus a runners-up field: the best post's star count is
@@ -198,7 +204,7 @@ async function user(interaction) {
   // moment, and what people want is the conversation it came from.
   const top = sorted.slice(0, TOP_POSTS);
   embed.addFields({
-    name: top.length === 1 ? "Top post" : "Top posts",
+    name: top.length === 1 ? "Top Post" : "Top Posts",
     value: top.map((e) => `${STAR_EMOJI} **${scoreOf(e)}** · ${jump(e)}`).join("\n"),
   });
 
@@ -210,7 +216,7 @@ async function user(interaction) {
 async function random(interaction) {
   await interaction.deferReply();
   const [pick] = await starboardSchema.aggregate([{ $sample: { size: 1 } }]);
-  if (!pick) return interaction.editReply("Nothing has made the starboard yet.");
+  if (!pick) return interaction.editReply("-# Nothing has made the starboard yet.");
 
   const score = scoreOf(pick);
   const when = pick.starredAt ? Math.floor(new Date(pick.starredAt).getTime() / 1000) : null;
@@ -272,7 +278,7 @@ module.exports = {
       if (sub === "random") return await random(interaction);
     } catch (err) {
       console.error(`Error - /starboard ${sub} failed:`, err);
-      const notice = { content: "Error - the starboard didn't load. Try again in a moment.", flags: MessageFlags.Ephemeral };
+      const notice = { content: "Error - The starboard didn't load. Try again in a moment", flags: MessageFlags.Ephemeral };
       await (interaction.deferred || interaction.replied ? interaction.followUp(notice) : interaction.reply(notice)).catch(() => {});
     }
   },

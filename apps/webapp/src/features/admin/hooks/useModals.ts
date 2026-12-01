@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { exitDelay } from "../../../hooks/usePresence";
 import type { CharDetail, DrawerState, ModalPayload, Section } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -60,7 +61,8 @@ export function useModals() {
 
   const closeModal = () => {
     setModal((prev) => (prev ? { ...prev, isOpen: false } : null));
-    setTimeout(() => setModal(null), 260);
+    // Cleared once the dialog has played its exit
+    setTimeout(() => setModal(null), exitDelay("dialog"));
   };
 
   const confirm = (payload: ModalPayload) => setModal({ ...payload, isOpen: true });

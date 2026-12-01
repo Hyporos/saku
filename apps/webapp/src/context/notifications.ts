@@ -27,6 +27,9 @@ export interface NotificationActions {
   /** Shows a toast and returns its id, for dismiss. */
   notify: (type: NotificationType, message: string, duration?: number, options?: NotificationOptions) => string;
   dismiss: (id: string) => void;
+  /** Holds a toast's auto-dismiss while the person hovers or focuses it, and carries on after. */
+  pause: (id: string) => void;
+  resume: (id: string) => void;
 }
 
 // The actions never change and the list changes on every toast, so they are separate contexts:

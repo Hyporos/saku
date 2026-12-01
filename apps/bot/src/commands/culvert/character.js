@@ -399,7 +399,7 @@ async function changeid(interaction) {
 
   if (oldCulvert && (await culvertSchema.exists({ _id: newUser.id }))) {
     return interaction.reply(
-      `Error - The user **${newUser.username}** already has culvert data. Please unlink their characters first or choose a different user.`
+      `Error - The user **${newUser.username}** already has culvert data. Please unlink their characters first or choose a different user`
     );
   }
 
@@ -484,7 +484,7 @@ async function changeid(interaction) {
     await interaction.editReply({
       content:
         `Error - The move failed part way through. Nothing was lost: a full copy of **${oldUser.username}**'s data ` +
-        "was written to the action log before anything was touched, so it can be put back by hand.",
+        "was written to the action log before anything was touched, so it can be put back by hand",
       components: [],
     });
   }
@@ -615,7 +615,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
     read = parseGroupList(await readImage({ prompt: GROUP_LIST_PROMPT, ...image }));
   } catch (error) {
     console.error("Error - /character group could not read the screenshot:", error);
-    return interaction.editReply(error.quotaExhausted ? "Error - The image reader is busy right now. Give it a minute and try again." : "Error - Failed to read the screenshot.");
+    return interaction.editReply(error.quotaExhausted ? "Error - The image reader is busy right now. Give it a minute and try again" : "Error - Failed to read the screenshot");
   }
 
   const seen = new Set(typed.map((name) => name.toLowerCase()));

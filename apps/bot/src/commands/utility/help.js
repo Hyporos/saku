@@ -1,4 +1,5 @@
 const { isBee, isOwner } = require("../../config/ids.js");
+const { ACCENT } = require("../../config/brand.js");
 const {
   SlashCommandBuilder,
   ContainerBuilder,
@@ -13,7 +14,6 @@ const {
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-const ACCENT = 0xffc3c5;
 const EPHEMERAL_V2 = MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral;
 
 const BEE_EMOJI = "🐝";
@@ -41,26 +41,26 @@ const COMMANDS = [
   {
     name: "graph",
     cat: "Culvert",
-    desc: "View the interactive progression graph of a character. Switch between Score, Score + Median, and Rank views, adjust the number of weeks, hide missed weeks, and browse your characters — or view anyone else's. Score covers every week the character has. The guild median needs guild data behind it, so it only reaches back to the first finalized week (the current week is included, calculated from what's been logged so far). Rank is finalized weeks only, since placing someone against a half-logged week would be meaningless.",
+    desc: "View the interactive progression graph of a character. Switch between Score, Score + Median, and Rank views, adjust the number of weeks, hide missed weeks, and browse your characters, or view anyone else's. Score covers every week the character has. The guild median needs guild data behind it, so it only reaches back to the first finalized week (the current week is included, calculated from what's been logged so far). Rank is finalized weeks only, since placing someone against a half-logged week would be meaningless.",
     params: "`[character]` - The character to graph (optional; defaults to your own, and you can view anyone's)",
   },
   {
     name: "graphcolor",
     cat: "Culvert",
-    desc: "Change the color of your progression graph area using an interactive picker — choose from the dropdown to preview each color on your own graph, then apply it. Your graph is shown to other users in the color you choose",
+    desc: "Change the color of your progression graph area using an interactive picker. Choose from the dropdown to preview each color on your own graph, then apply it. Your graph is shown to other users in the color you choose",
     params: "None - pick a color from the interactive dropdown, preview it live on your graph, then press Apply Color",
   },
   {
     name: "rankings",
     cat: "Culvert",
-    desc: "View the interactive culvert leaderboard. Switch between Weekly and Yearly rankings from the dropdown, page through the standings, and use Jump to Me to find your own character. Shows a top-3 podium with medals. Give it a class to rank only that class — the board is then numbered 1 to N within the class rather than showing guild-wide positions. The class list autocompletes from the classes people here actually play, so it stays current as new ones are added to the game.",
+    desc: "View the interactive culvert leaderboard. Switch between Weekly and Yearly rankings from the dropdown, page through the standings, and use Jump to Me to find your own character. Shows a top-3 podium with medals. Give it a class to rank only that class: the board is then numbered 1 to N within the class rather than showing guild-wide positions. The class list autocompletes from the classes people here actually play, so it stays current as new ones are added to the game.",
     params: "`[class]` - Only rank characters of this class (optional; autocompletes)",
   },
   {
     name: "character link",
     cat: "Culvert",
     bee: true,
-    desc: "Link a character to a Discord ID. The name is checked against the official rankings and stored with its real capitalisation, so you can type it in any case. The join date accepts most common forms (ex: April 28 2023 or 2023-04-28) and must be a real past date. If the character isn't on the rankings — a brand new character, or one that hasn't ranked yet — use `override` to link it anyway. The character always starts from scratch with no scores; use `/character restore` if you need an old history put back. A welcome message is posted in the culvert channel.",
+    desc: "Link a character to a Discord ID. The name is checked against the official rankings and stored with its real capitalisation, so you can type it in any case. The join date accepts most common forms (ex: April 28 2023 or 2023-04-28) and must be a real past date. If the character isn't on the rankings (a brand new character, or one that hasn't ranked yet), use `override` to link it anyway. The character always starts from scratch with no scores; use `/character restore` if you need an old history put back. A welcome message is posted in the culvert channel.",
     params:
       "`[character]` - The character to be linked\n`[discord_user]` - The Discord user to be paired with the character\n`[member_since]` - The date that the character joined the guild\n`[override]` - Force link the character, even if not present on rankings",
   },
@@ -75,7 +75,7 @@ const COMMANDS = [
     name: "character restore",
     cat: "Culvert",
     bee: true,
-    desc: "Undo an unlink. Puts the character back on its original owner with every score it had, its join date, its graph colour and any /scan exceptions that went with it — exactly as it was. Only works for characters unlinked in the last 90 days, since that's how long the action log keeps the snapshot; anything older is gone for good. If a character was unlinked more than once it takes the most recent unlink that actually had scores, so an emptied one can't hide a full one. The list autocompletes from recent unlinks, leaving out anything that has since been linked again.",
+    desc: "Undo an unlink. Puts the character back on its original owner with every score it had, its join date, its graph color and any /scan exceptions that went with it, exactly as it was. Only works for characters unlinked in the last 90 days, since that's how long the action log keeps the snapshot; anything older is gone for good. If a character was unlinked more than once it takes the most recent unlink that actually had scores, so an emptied one can't hide a full one. The list autocompletes from recent unlinks, leaving out anything that has since been linked again.",
     params: "`[character]` - The character to restore (pick from the list, it autocompletes)",
   },
   {
@@ -97,7 +97,7 @@ const COMMANDS = [
     name: "character correct",
     cat: "Culvert",
     bee: true,
-    desc: "Edit or create a score for a character. If no score exists for that week, one is created; otherwise the existing one is overwritten. Pick `week` for this week or last week, or give an exact `date` for an older one — a culvert week is identified by the Wednesday before its reset, so a date has to land on a Wednesday and can't be a week still to come. If that week has already been finalized, its locked-in record is updated to match, so /graph, the guild median and /weekly all show the correction too.",
+    desc: "Edit or create a score for a character. If no score exists for that week, one is created; otherwise the existing one is overwritten. Pick `week` for this week or last week, or give an exact `date` for an older one. A culvert week is identified by the Wednesday before its reset, so a date has to land on a Wednesday and can't be a week still to come. If that week has already been finalized, its locked-in record is updated to match, so /graph, the guild median and /weekly all show the correction too.",
     params:
       "`[character]` - The character to be corrected (pick from the list, it autocompletes)\n`[score]` - The new score to submit\n`[week]` - This week or last week (use this or `date`)\n`[date]` - An exact week instead (YYYY-MM-DD, must be a Wednesday)",
   },
@@ -133,7 +133,7 @@ const COMMANDS = [
     name: "finalize",
     cat: "Culvert",
     bee: true,
-    desc: "Finalize a week's culvert scores. It first lists any characters with unsubmitted scores (to confirm /scan didn't miss anyone or that members have left), then locks in the week — saving a finalized record with submitted/total counts and a score snapshot used by /weekly, plus a JSON backup of all user data, and records it in the action log. For last week, anyone linked after it began is neither missing nor counted in the total. Use override to finalize despite missing scores.",
+    desc: "Finalize a week's culvert scores. It first lists any characters with unsubmitted scores (to confirm /scan didn't miss anyone or that members have left), then locks in the week, saving a finalized record with submitted/total counts and a score snapshot used by /weekly, plus a JSON backup of all user data, and records it in the action log. For last week, anyone linked after it began is neither missing nor counted in the total. Use override to finalize despite missing scores.",
     params: "`[week]` - Check the scores for either the current or the last week\n`[override]` - Ignore unsubmitted scores and proceed with finalization",
   },
   {
@@ -154,14 +154,14 @@ const COMMANDS = [
     name: "weekly",
     cat: "Culvert",
     bee: true,
-    desc: "View weekly guild culvert statistics and score graphs. `stats` opens on the latest finalized week with totals, averages and percentiles, each showing its change against the week before — page back through every finalized week with the chevrons. `graph` shows the guild's score progression over time. All figures come from the finalized snapshot of each week, so they stay fixed once a week is closed, even if a member later leaves. A score added, corrected, moved or deleted after that (a rescan, /gpq, /character correct or the panel) still updates the week's record.",
+    desc: "View weekly guild culvert statistics and score graphs. `stats` opens on the latest finalized week with totals, averages and percentiles, each showing its change against the week before. Page back through every finalized week with the chevrons. `graph` shows the guild's score progression over time. All figures come from the finalized snapshot of each week, so they stay fixed once a week is closed, even if a member later leaves. A score added, corrected, moved or deleted after that (a rescan, /gpq, /character correct or the panel) still updates the week's record.",
     params:
       "None - `stats` takes no arguments; use the chevrons to move between weeks and Latest to jump back to the newest\n`graph` - Opens an interactive graph; use the buttons to change the metric (total or spread) and week count",
   },
   {
     name: "chat",
     cat: "Fun",
-    desc: "Chat with Saku AI. Talk MapleStory (bosses, gear, progression, patches) or ask about your culvert scores, the leaderboard, and when culvert resets — Saku pulls live guild data and can search the web to answer, and remembers your conversation. `/chat` works in any channel because the reply is only visible to you. @mentioning Saku is public, so that one is limited to the Saku chat channel; bees can mention anywhere. Guild members only, one message at a time, with a daily limit per member; Saku also rests for the day if the whole bot's chat spend hits its daily ceiling.",
+    desc: "Chat with Saku AI. Talk MapleStory (bosses, gear, progression, patches) or ask about your culvert scores, the leaderboard, and when culvert resets. Saku pulls live guild data and can search the web to answer, and remembers your conversation. `/chat` works in any channel because the reply is only visible to you. @mentioning Saku is public, so that one is limited to the Saku chat channel; bees can mention anywhere. Guild members only, one message at a time, with a daily limit per member; Saku also rests for the day if the whole bot's chat spend hits its daily ceiling.",
     params:
       "`[message]` - What you want to say or ask Saku\n`[image]` - A screenshot for Saku to look at, such as gear, a boss drop or a score screen (optional)",
   },
@@ -370,7 +370,7 @@ module.exports = {
     collector.on("collect", async (i) => {
       try {
         if (i.user.id !== interaction.user.id) {
-          return i.reply({ content: "This isn't your help panel — run `/help` for your own.", flags: MessageFlags.Ephemeral }).catch(() => {});
+          return i.reply({ content: "This isn't your help panel. Run `/help` for your own.", flags: MessageFlags.Ephemeral }).catch(() => {});
         }
 
         try {

@@ -154,7 +154,7 @@ module.exports = {
       if (sent?.id && turn) rememberTurn(sent.id, turn);
     } catch (err) {
       console.error("Error - Saku mention chat failed:", err);
-      const notice = { content: "Saku's brain short-circuited — try again in a moment.", allowedMentions: { parse: [] } };
+      const notice = { content: "Saku's brain short-circuited. Try again in a moment.", allowedMentions: { parse: [] } };
       await (settle ? settle(notice) : message.reply(notice).catch(() => {}));
     } finally {
       gate.release();

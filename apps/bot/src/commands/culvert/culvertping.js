@@ -29,7 +29,7 @@ module.exports = {
     await interaction.deferReply();
 
     // Immediately show progress
-    await interaction.editReply("Preparing to analyze image...");
+    await interaction.editReply("Preparing to analyze image…");
 
     // Read once, not once per scanned name.
     const [{ linkedNames, applyException, groups }, owners] = await Promise.all([
@@ -40,7 +40,7 @@ module.exports = {
       owners.flatMap((owner) => (owner.characters ?? []).map((c) => [c.name.toLowerCase(), { discordId: String(owner._id), name: c.name }]))
     );
 
-    await interaction.editReply("Analyzing image...");
+    await interaction.editReply("Analyzing image…");
 
     const image = await fetchAttachment(imageOption);
 
@@ -52,10 +52,10 @@ module.exports = {
       // Parse the AI response into an array of names
       nameArray = text.trim().split(/\r?\n/).filter(name => name.length > 0);
 
-      await interaction.editReply("Processing names...");
+      await interaction.editReply("Processing names…");
     } catch (error) {
       console.error("Error - OCR failed:", error);
-      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image.");
+      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
     }
 
     // Array to store users who need to run culvert

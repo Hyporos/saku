@@ -1,4 +1,6 @@
 import { FaCheck, FaExclamationTriangle } from "react-icons/fa";
+import { Button } from "../../../components/Button";
+import { EmptyState } from "../components/EmptyState";
 import type { ScanAggregate } from "../types";
 import type { ScannerState } from "./useScanner";
 
@@ -20,10 +22,10 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
     <>
     {/* Score order anomalies */}
     {results.anomalies.length > 0 && (
-      <div className="bg-orange-900/10 border border-orange-800/30 rounded-lg p-3">
+      <div className="bg-warn/10 border border-warn/30 rounded-control p-3">
         <div className="flex items-center gap-2 mb-2">
-          <FaExclamationTriangle className="text-warn flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-warn uppercase tracking-wider">
+          <FaExclamationTriangle className="text-warn flex-shrink-0" size={12} />
+          <span className="text-xs font-medium text-warn uppercase tracking-wide">
             Score Anomalies ({results.anomalies.length})
           </span>
         </div>
@@ -33,16 +35,18 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
               <p className="text-xs text-warn/80 flex-1 min-w-0">
                 <span className="text-white/80">{a.name}</span>
                 {a.reason
-                  ? <>: {a.score > 0 ? a.score.toLocaleString() : "0"} &mdash; {a.reason}</>
-                  : <>: {a.score.toLocaleString()} &mdash; expected &le; {a.previousScore!.toLocaleString()}</>}
+                  ? <>: {a.score > 0 ? a.score.toLocaleString() : "0"}, {a.reason}</>
+                  : <>: {a.score.toLocaleString()}, expected &le; {a.previousScore!.toLocaleString()}</>}
               </p>
               {!viewingLastScan && (
-              <button
+              <Button
+                size="sm"
+                variant="warn"
                 onClick={() => { setCorrectModal({ name: a.name, week: results.week, currentScore: a.score }); setCorrectInput(""); }}
-                className="flex-shrink-0 text-[10px] text-warn hover:text-white border border-warn/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors"
+                className="flex-shrink-0"
               >
                 Correct
-              </button>
+              </Button>
               )}
             </div>
           ))}
@@ -52,10 +56,10 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
 
     {/* Sandbags */}
     {results.success.filter((e) => e.sandbag).length > 0 && (
-      <div className="bg-yellow-900/10 border border-yellow-800/30 rounded-lg p-3">
+      <div className="bg-warn-yellow/10 border border-warn-yellow/30 rounded-control p-3">
         <div className="flex items-center gap-2 mb-2">
-          <FaExclamationTriangle className="text-warn-yellow flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-warn-yellow uppercase tracking-wider">
+          <FaExclamationTriangle className="text-warn-yellow flex-shrink-0" size={12} />
+          <span className="text-xs font-medium text-warn-yellow uppercase tracking-wide">
             Score Sandbags ({results.success.filter((e) => e.sandbag).length})
           </span>
         </div>
@@ -80,31 +84,33 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
 
     {/* Learned main links */}
     {results.learned.length > 0 && (
-      <div className="bg-blue-900/10 border border-blue-800/30 rounded-lg p-3">
+      <div className="bg-info/10 border border-info/30 rounded-control p-3">
         <div className="flex items-center gap-2 mb-2">
-          <FaCheck className="text-[#7FA3C8] flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-[#7FA3C8] uppercase tracking-wider">
+          <FaCheck className="text-info flex-shrink-0" size={12} />
+          <span className="text-xs font-medium text-info uppercase tracking-wide">
             Learned Mains ({results.learned.length})
           </span>
         </div>
         <div className="space-y-1.5">
           {results.learned.map((l) => (
             <div key={l.id} className="flex items-center justify-between gap-3">
-              <p className="text-xs text-[#7FA3C8]/80 flex-1 min-w-0">
+              <p className="text-xs text-info/80 flex-1 min-w-0">
                 {l.replaces && <span className="text-warn-yellow">Main changed: </span>}
                 <span className="text-white/80">{l.key}</span>
                 {" → "}
                 <span className="text-white/80">{l.name}</span>
-                <span className="text-tertiary/40"> from {l.raw}{l.replaces ? `, was ${l.replaces.key}` : ""}</span>
+                <span className="text-tertiary/50"> from {l.raw}{l.replaces ? `, was ${l.replaces.key}` : ""}</span>
               </p>
               {!viewingLastScan && (
-              <button
-                disabled={mainBusy.has(l.id)}
+              <Button
+                size="sm"
+                variant="info"
+                loading={mainBusy.has(l.id)}
                 onClick={() => undoLearned(l)}
-                className="flex-shrink-0 text-[10px] text-[#7FA3C8] hover:text-white border border-[#7FA3C8]/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors disabled:opacity-40"
+                className="flex-shrink-0"
               >
                 Undo
-              </button>
+              </Button>
               )}
             </div>
           ))}
@@ -114,10 +120,10 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
 
     {/* Two rows for one person: neither saved */}
     {extras.conflicts.length > 0 && (
-      <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
+      <div className="bg-danger/10 border border-danger/30 rounded-control p-3">
         <div className="flex items-center gap-2 mb-2">
-          <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-danger-text uppercase tracking-wider">
+          <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={12} />
+          <span className="text-xs font-medium text-danger-text uppercase tracking-wide">
             Same Person Twice, Not Saved ({extras.conflicts.length})
           </span>
         </div>
@@ -135,10 +141,10 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
 
     {/* Score outside the character's range: not saved */}
     {extras.checks.length > 0 && (
-      <div className="bg-orange-900/10 border border-orange-800/30 rounded-lg p-3">
+      <div className="bg-warn/10 border border-warn/30 rounded-control p-3">
         <div className="flex items-center gap-2 mb-2">
-          <FaExclamationTriangle className="text-warn flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-warn uppercase tracking-wider">
+          <FaExclamationTriangle className="text-warn flex-shrink-0" size={12} />
+          <span className="text-xs font-medium text-warn uppercase tracking-wide">
             Check, Not Saved ({extras.checks.length})
           </span>
         </div>
@@ -150,17 +156,19 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
                 {" → "}
                 <span className="text-white/80">{c.name}</span>
                 {c.reason === "high"
-                  ? <>: {c.score.toLocaleString()} &mdash; far above their best of {c.best.toLocaleString()}</>
-                  : <>: {c.score.toLocaleString()} &mdash; far below their average of {c.average.toLocaleString()}</>}
+                  ? <>: {c.score.toLocaleString()}, far above their best of {c.best.toLocaleString()}</>
+                  : <>: {c.score.toLocaleString()}, far below their average of {c.average.toLocaleString()}</>}
               </p>
               {!viewingLastScan && c.main && (
-              <button
-                disabled={mainBusy.has(`${c.main}:${c.name}`)}
+              <Button
+                size="sm"
+                variant="warn"
+                loading={mainBusy.has(`${c.main}:${c.name}`)}
                 onClick={() => linkMain(c.main!, c.name, c.fingerprint)}
-                className="flex-shrink-0 text-[10px] text-warn hover:text-white border border-warn/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors disabled:opacity-40"
+                className="flex-shrink-0"
               >
                 Link and Save
-              </button>
+              </Button>
               )}
             </div>
           ))}
@@ -170,10 +178,10 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
 
     {/* Linked members with no row */}
     {extras.missing.length > 0 && (
-      <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
+      <div className="bg-danger/10 border border-danger/30 rounded-control p-3">
         <div className="flex items-center gap-2 mb-2">
-          <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-danger-text uppercase tracking-wider">
+          <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={12} />
+          <span className="text-xs font-medium text-danger-text uppercase tracking-wide">
             No Row Found ({extras.missing.length})
           </span>
         </div>
@@ -184,18 +192,20 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
                 <span className="text-white/80">{m.characters.join(" / ")}</span>
                 {m.suggestion && (
                   <span className="text-tertiary/50">
-                    {" "}&mdash; maybe {m.suggestion.display} ({m.suggestion.score.toLocaleString()}, by {m.suggestion.by})
+                    , maybe {m.suggestion.display} ({m.suggestion.score.toLocaleString()}, by {m.suggestion.by})
                   </span>
                 )}
               </p>
               {!viewingLastScan && m.suggestion && (
-              <button
-                disabled={mainBusy.has(`${m.suggestion.main}:${m.suggestion.character}`)}
+              <Button
+                size="sm"
+                variant="primary"
+                loading={mainBusy.has(`${m.suggestion.main}:${m.suggestion.character}`)}
                 onClick={() => linkMain(m.suggestion!.main, m.suggestion!.character, m.fingerprint)}
-                className="flex-shrink-0 text-[10px] text-accent hover:text-white border border-accent/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors disabled:opacity-40"
+                className="flex-shrink-0"
               >
                 Link {m.suggestion.main} → {m.suggestion.character}
-              </button>
+              </Button>
               )}
             </div>
           ))}
@@ -205,32 +215,34 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
 
     {/* Not found */}
     {results.notFound.length > 0 && (
-      <div className="bg-red-900/10 border border-red-800/30 rounded-lg p-3">
+      <div className="bg-danger/10 border border-danger/30 rounded-control p-3">
         <div className="flex items-center gap-2 mb-2">
-          <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={11} />
-          <span className="text-xs font-medium text-danger-text uppercase tracking-wider">
+          <FaExclamationTriangle className="text-danger-light flex-shrink-0" size={12} />
+          <span className="text-xs font-medium text-danger-text uppercase tracking-wide">
             Not Found ({results.notFound.length})
           </span>
         </div>
         <div className="space-y-1.5">
           {results.notFound.map((nf, i) => (
             <div key={i} className="flex items-center justify-between gap-3">
-              <span className="text-xs text-white/80">
-                {nf.name}
+              <p className="text-xs text-danger-text flex-1 min-w-0">
+                <span className="text-white/80">{nf.name}</span>
                 {nf.previouslyScanned && (
-                  <span className="ml-1.5 text-tertiary/40">(renamed or unlinked)</span>
+                  <span className="ml-1.5 text-tertiary/50">(renamed or unlinked)</span>
                 )}
                 {nf.suggestions && (
-                  <span className="ml-1.5 text-tertiary/40">(could be {nf.suggestions.join(", ")})</span>
+                  <span className="ml-1.5 text-tertiary/50">(could be {nf.suggestions.join(", ")})</span>
                 )}
-              </span>
+              </p>
               {!viewingLastScan && (
-              <button
+              <Button
+                size="sm"
+                variant="primary"
                 onClick={() => { setExceptionModal({ exception: nf.name }); setExceptionCharInput(""); }}
-                className="flex-shrink-0 text-[10px] text-accent hover:text-white border border-accent/30 hover:border-white/20 rounded px-1.5 py-0.5 transition-colors"
+                className="flex-shrink-0"
               >
                 Add Exception
-              </button>
+              </Button>
               )}
             </div>
           ))}
@@ -240,9 +252,7 @@ export const IssueCards = ({ scanner, results }: IssueCardsProps) => {
 
     {/* No-alerts empty state */}
     {results.anomalies.length === 0 && results.success.filter(e => e.sandbag).length === 0 && results.notFound.length === 0 && results.learned.length === 0 && extras.conflicts.length === 0 && extras.checks.length === 0 && extras.missing.length === 0 && (
-      <div className="flex flex-col items-center justify-center flex-1 h-full gap-3 text-tertiary/40 py-8">
-        <p className="text-sm mb-4">No issues — scanned successfully!</p>
-      </div>
+      <EmptyState icon={<FaCheck size={24} />} message="No issues" className="py-12" />
     )}
     </>
   );

@@ -9,6 +9,8 @@ import { useNotifications } from "../../../context/notifications";
 import DatePicker from "../../../components/DatePicker";
 import { Button } from "../../../components/Button";
 import Drawer from "../../../components/Drawer";
+import { usePresence } from "../../../hooks/usePresence";
+import { Field } from "./Field";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -53,6 +55,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
   const [userSearch, setUserSearch] = useState("");
   const [selectedUser, setSelectedUser] = useState<GuildMember | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const picker = usePresence(dropdownOpen, "popover");
   const [charInput, setCharInput] = useState("");
   const [memberSince, setMemberSince] = useState(dayjs().format("YYYY-MM-DD"));
   const [verifyState, setVerifyState] = useState<VerifyState>("idle");
@@ -63,10 +66,10 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Auto-focus search input when dropdown opens
+  // Auto-focus search input once the list is drawn
   useEffect(() => {
-    if (dropdownOpen) searchInputRef.current?.focus();
-  }, [dropdownOpen]);
+    if (dropdownOpen && picker.mounted) searchInputRef.current?.focus();
+  }, [dropdownOpen, picker.mounted]);
 
   // Fetch guild members on open
   useEffect(() => {
@@ -181,6 +184,8 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
   };
 
   const canVerify = charInput.trim().length > 0 && verifyState !== "loading" && !!selectedUser;
+  // The first field still empty, named as its label reads
+  const missingField = !selectedUser ? "Discord User" : !charInput.trim() ? "Character Name" : null;
   const isVerified = verifyState === "found";
   const submitDisabled = isVerified ? creating : !canVerify;
 
@@ -191,30 +196,34 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
       title="Link Character"
       subtitle="Link a new character for a member of Saku."
       footer={
-        <>
-          <Button
-            variant="primary"
-            disabled={submitDisabled}
-            loading={verifyState === "loading" || creating}
-            onClick={isVerified ? handleCreate : handleVerify}
-            className="flex-1 h-auto py-2.5"
-          >
-            {isVerified ? "Create" : "Verify Name"}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={onClose}
-            className="flex-1 h-auto py-2.5"
-          >
-            Cancel
-          </Button>
-        </>
+        <div className="flex flex-col gap-3 w-full">
+          {missingField && <p className="text-xs text-tertiary/50">Fill in {missingField} first.</p>}
+          <div className="flex gap-3">
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={submitDisabled}
+              loading={verifyState === "loading" || creating}
+              onClick={isVerified ? handleCreate : handleVerify}
+              className="flex-1"
+            >
+              {isVerified ? "Create" : "Verify Name"}
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={onClose}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
       }
     >
 
           {/* Discord user select with autocomplete */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-tertiary/70 uppercase tracking-wider">Discord User</label>
+          <Field label="Discord User">
             <div className="relative" ref={dropdownRef}>
               <Button
                 type="button"
@@ -234,36 +243,38 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
                       className="w-4 h-4 rounded-full flex-shrink-0"
                     />
                     <span className="flex-1 text-left truncate">{selectedUser.nickname || selectedUser.username}</span>
-                    <span className="text-xs text-tertiary/40 flex-shrink-0">{selectedUser.username}</span>
+                    <span className="text-xs text-tertiary/50 flex-shrink-0">{selectedUser.username}</span>
                   </>
                 ) : (
                   <span className="flex-1 text-left">Select user...</span>
                 )}
                 <FaChevronDown
-                  size={9}
+                  size={10}
+                  aria-hidden
                   className={cn(
-                    "flex-shrink-0 ml-auto text-current opacity-50 transition-all duration-150",
+                    "flex-shrink-0 ml-auto text-current opacity-50 transition-all duration-fast",
                     dropdownOpen && "rotate-180 opacity-80"
                   )}
                 />
               </Button>
+              {picker.mounted && (
               <div
                 className={cn(
-                  "absolute top-full left-0 right-0 mt-1 bg-panel border border-tertiary/20 rounded-lg shadow-lg z-[10] overflow-hidden flex flex-col",
-                  "transition-all duration-150 ease-in-out",
-                  dropdownOpen
-                    ? "max-h-[240px] opacity-100 pointer-events-auto"
-                    : "max-h-0 opacity-0 pointer-events-none"
+                  "absolute top-full left-0 right-0 mt-1 bg-panel border border-tertiary/[8%] rounded-panel shadow-popover z-popover overflow-hidden flex flex-col max-h-[240px] origin-top",
+                  "transition-all duration-popover",
+                  picker.shown
+                    ? "opacity-100 scale-100 translate-y-0"
+                    : "opacity-0 scale-95 -translate-y-1 pointer-events-none"
                 )}
               >
-                <div className="px-3 py-2 border-b border-tertiary/10">
+                <div className="px-3 py-2 border-b border-tertiary/[6%]">
                   <input
                     ref={searchInputRef}
                     type="text"
                     placeholder="Search members..."
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
-                    className="bg-transparent text-sm text-white placeholder-tertiary/40 focus:outline-none w-full"
+                    className="bg-transparent text-sm text-white placeholder-tertiary/50 focus:outline-none w-full"
                   />
                 </div>
                 <div className="overflow-y-auto flex-1">
@@ -299,19 +310,19 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
                           {m.nickname || m.username}
                         </span>
                         {m.nickname !== m.username && (
-                          <span className="text-xs text-tertiary/40">{m.username}</span>
+                          <span className="text-xs text-tertiary/50">{m.username}</span>
                         )}
                       </button>
                     ))
                   )}
                 </div>
               </div>
+              )}
             </div>
-          </div>
+          </Field>
 
           {/* Character name input */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-tertiary/70 uppercase tracking-wider">Character Name</label>
+          <Field label="Character Name">
             <input
               className={cn(inputCls)}
               placeholder="Character name..."
@@ -329,13 +340,12 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
               <p className="text-xs text-danger-text">{errorMsg}</p>
             )}
             {verifyState === "found" && (
-              <p className="text-xs text-green-400">Character found ({verifiedName}) — click Create to confirm.</p>
+              <p className="text-xs text-success">Character found ({verifiedName}). Click Create to confirm.</p>
             )}
-          </div>
+          </Field>
 
           {/* Member Since */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-tertiary/70 uppercase tracking-wider">Member Since</label>
+          <Field label="Member Since">
             <DatePicker
               value={memberSince}
               onChange={setMemberSince}
@@ -345,7 +355,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
               align="right"
               className="w-full"
             />
-          </div>
+          </Field>
 
     </Drawer>
   );

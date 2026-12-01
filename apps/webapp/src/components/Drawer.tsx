@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { FaTimes } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { Button } from "./Button";
 import DialogPanel from "./DialogPanel";
+import { usePresence } from "../hooks/usePresence";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -30,19 +31,7 @@ interface DrawerProps {
  * Footer is rendered in a fixed-height strip at the bottom; body scrolls independently.
  */
 const Drawer = ({ isOpen, onClose, title, subtitle, children, footer }: DrawerProps) => {
-  const [mounted, setMounted] = useState(false);
-  const [animating, setAnimating] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      setMounted(true);
-      requestAnimationFrame(() => requestAnimationFrame(() => setAnimating(true)));
-    } else {
-      setAnimating(false);
-      const t = setTimeout(() => setMounted(false), 300);
-      return () => clearTimeout(t);
-    }
-  }, [isOpen]);
+  const { mounted, shown: animating } = usePresence(isOpen, "panel");
 
   if (!mounted) return null;
 
@@ -51,7 +40,7 @@ const Drawer = ({ isOpen, onClose, title, subtitle, children, footer }: DrawerPr
       {/* Backdrop */}
       <div
         className={cn(
-          "fixed inset-0 bg-background/60 backdrop-blur-sm z-40 transition-opacity duration-300",
+          "fixed inset-0 bg-background/60 backdrop-blur-sm z-panel-scrim transition-opacity duration-panel",
           animating ? "opacity-100" : "opacity-0"
         )}
         onClick={onClose}
@@ -62,8 +51,9 @@ const Drawer = ({ isOpen, onClose, title, subtitle, children, footer }: DrawerPr
         open={isOpen}
         onClose={onClose}
         className={cn(
-          "fixed right-0 top-0 h-full w-full md:w-[420px] bg-panel border-l border-tertiary/[8%] z-50 overflow-y-auto flex flex-col transition-transform duration-300",
-          animating ? "translate-x-0" : "translate-x-full"
+          "fixed right-0 top-0 h-full w-full md:w-[420px] bg-panel border-l border-tertiary/[8%] z-panel overflow-y-auto flex flex-col transition-transform duration-panel",
+          // No transform once open: any transform makes the panel the containing block of the fixed calendar
+          animating ? "transform-none" : "translate-x-full"
         )}
       >
         {/* Header */}

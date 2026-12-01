@@ -88,7 +88,7 @@ export const RenameModal = () => {
     <WarningModal
       isOpen={renameModal.isOpen}
       colorVariant="primary"
-      icon={<FaPencilAlt size={13} className="text-accent" />}
+      icon={<FaPencilAlt size={16} className="text-accent" />}
       title={char ? <span>Rename <span className="text-accent">{char.name}</span>?</span> : "Rename?"}
       description="Enter the new character name and verify it exists on the MapleStory rankings."
       confirmLabel={isVerified ? "Rename" : "Verify Name"}
@@ -116,7 +116,7 @@ export const RenameModal = () => {
           <p className="text-xs text-danger-text">{errorMsg}</p>
         )}
         {verifyState === "found" && (
-          <p className="text-xs text-success">Character found — click Rename to confirm.</p>
+          <p className="text-xs text-success">Character found. Click Rename to confirm.</p>
         )}
       </div>
     </WarningModal>

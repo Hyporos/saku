@@ -7,6 +7,7 @@ const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
 const customParseFormat = require("dayjs/plugin/customParseFormat");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
+const { ACCENT, SAKU_ICON } = require("../config/brand.js");
 const { BIRTHDAY_TZ } = require("../domain/birthdays.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -47,13 +48,13 @@ const announceBirthdays = async (client) => {
     const mentions = names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
 
     const embed = new EmbedBuilder()
-      .setColor(0xffc3c5)
+      .setColor(ACCENT)
       .setThumbnail("https://cdn.discordapp.com/emojis/1072880580187930735.png?size=64")
       .setTitle("It's a special month!")
       .setDescription(`Everybody wish ${mentions} a happy birthday this month!`)
       .setFooter({
         text: "Set your own birthday with /birthday set",
-        iconURL: "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
+        iconURL: SAKU_ICON,
       });
 
     await channel.send({ embeds: [embed] });
@@ -155,13 +156,12 @@ const setAnniversaries = (client) =>
           .join("\n");
 
         const embed = new EmbedBuilder()
-          .setColor(0xffc3c5)
+          .setColor(ACCENT)
           .setTitle("Happy Anniversary!")
           .setDescription(description)
           .setFooter({
             text: "Thank you for being a part of Saku!",
-            iconURL:
-              "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
+            iconURL: SAKU_ICON,
           });
 
         await channel.send({ embeds: [embed] });

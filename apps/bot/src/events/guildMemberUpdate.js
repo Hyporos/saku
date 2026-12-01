@@ -38,7 +38,7 @@ module.exports = {
       .setDescription(
         `**Before:** ${
           oldMember.nickname ?? oldMember.user.username
-        }\n**+After:** ${newMember.nickname ?? newMember.user.username}`
+        }\n**After:** ${newMember.nickname ?? newMember.user.username}`
       )
       .setTimestamp()
       .setFooter({

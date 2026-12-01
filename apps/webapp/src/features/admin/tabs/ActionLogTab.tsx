@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { FaHistory, FaTrash, FaTimes, FaChevronUp, FaChevronDown, FaCheck, FaEye } from "react-icons/fa";
+import { FaHistory, FaTrash, FaTimes, FaCheck, FaEye } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
 import DatePicker from "../../../components/DatePicker";
 import Select from "../../../components/Select";
@@ -8,9 +8,13 @@ import Badge, { type BadgeProps } from "../../../components/Badge";
 import { FilterSidebar, FilterTrigger } from "../components/FilterSidebar";
 import { Pagination } from "../components/Pagination";
 import { SectionHeader } from "../components/SectionHeader";
+import { SortableHead } from "../components/SortableHead";
+import { rowClass } from "../components/rows";
 import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
+import { SEARCH_BAR_RING } from "../components/SearchInput";
+import { usePresence } from "../../../hooks/usePresence";
 import { Button } from "../../../components/Button";
 import { useAdminContext } from "../context";
 import { useNotifications } from "../../../context/notifications";
@@ -20,6 +24,9 @@ import type { ActionLogCategory } from "../types";
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const LOG_PAGE_SIZE = 10;
+
+// The cells of the tables inside the details dialog sit closer to its edge than a panel's
+const DETAIL_CELL = "px-4 md:px-4 py-2";
 
 const CATEGORIES: ActionLogCategory[] = ["create", "edit", "delete", "transfer", "rename", "finalize", "scan"];
 
@@ -146,7 +153,7 @@ const parseScanEntries = (details?: string): { name: string; score: string; stat
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export const ActionLogTab = () => {
-  const { actionLog, actionLogError, refreshActionLog, clearActionLog, confirm, closeModal, liveUsers } = useAdminContext();
+  const { actionLog, actionLogLoading, actionLogError, refreshActionLog, clearActionLog, confirm, closeModal, liveUsers } = useAdminContext();
   const { notify } = useNotifications();
   const { user } = useAuth();
   const isOwner = !!user?.isOwner;
@@ -158,23 +165,17 @@ export const ActionLogTab = () => {
   const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" } | null>({ field: "timestamp", dir: "desc" });
   const [page, setPage] = useState(1);
   const [selectedEntry, setSelectedEntry] = useState<(typeof actionLog)[number] | null>(null);
-  const [detailsVisible, setDetailsVisible] = useState(false);
-  const [detailsAnimating, setDetailsAnimating] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const { mounted: detailsVisible, shown: detailsAnimating } = usePresence(detailsOpen, "dialog");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const openDetails = (entry: (typeof actionLog)[number]) => {
     setSelectedEntry(entry);
-    setDetailsVisible(true);
-    requestAnimationFrame(() => requestAnimationFrame(() => setDetailsAnimating(true)));
+    setDetailsOpen(true);
   };
 
-  const closeDetails = () => {
-    setDetailsAnimating(false);
-    setTimeout(() => {
-      setDetailsVisible(false);
-      setSelectedEntry(null);
-    }, 220);
-  };
+  // The entry stays set while the dialog fades out
+  const closeDetails = () => setDetailsOpen(false);
 
   const toggleSort = (field: string) => {
     setSort((current) => {
@@ -293,6 +294,7 @@ export const ActionLogTab = () => {
       colorVariant: "owner",
       title: "Clear action log",
       description: "This will remove all entries from the action log.",
+      confirmLabel: "Clear",
       onConfirm: async () => {
         try {
           await clearActionLog();
@@ -331,6 +333,7 @@ export const ActionLogTab = () => {
         <SectionHeader
           title="Action Log"
           count={filtered.length}
+          loading={actionLogLoading}
           canCreate={false}
           extra={
             isOwner && (
@@ -340,14 +343,15 @@ export const ActionLogTab = () => {
                 onClick={handleClear}
                 disabled={actionLog.length === 0}
                 className="md:h-[30px] md:w-auto md:px-3"
+                icon={<FaTrash size={12} />}
               >
-                <FaTrash size={11} className="mb-px shrink-0" />
                 <span className="max-md:sr-only">Clear Log</span>
               </Button>
             )
           }
         />
       }
+      loading={actionLogLoading}
       error={actionLogError}
       onRetry={refreshActionLog}
       isEmpty={paged.length === 0}
@@ -368,7 +372,7 @@ export const ActionLogTab = () => {
       }
       filterBar={
         <>
-      <div className="md:hidden flex items-center gap-2 px-6 h-[63px] border-b border-tertiary/[6%] flex-shrink-0">
+      <div className={cn("md:hidden flex items-center gap-3 px-4 h-16 border-b border-tertiary/[6%] flex-shrink-0", SEARCH_BAR_RING)}>
         <SearchInput
           value={search}
           onChange={(v) => resetPage(() => setSearch(v))}
@@ -377,7 +381,7 @@ export const ActionLogTab = () => {
         />
         <FilterTrigger onClick={() => setFiltersOpen(true)} hasActiveFilters={!!(actorFilter || categoryFilter || dateFrom || dateTo)} />
       </div>
-      <div className="hidden md:flex flex-wrap items-center gap-x-2 gap-y-2 px-6 py-3 md:h-[63px] border-b border-tertiary/[6%] flex-shrink-0">
+      <div className={cn("hidden md:flex flex-wrap items-center gap-3 px-6 py-3 md:h-16 border-b border-tertiary/[6%] flex-shrink-0", SEARCH_BAR_RING)}>
         <SearchInput
           value={search}
           onChange={(v) => resetPage(() => setSearch(v))}
@@ -423,84 +427,52 @@ export const ActionLogTab = () => {
       }
     >
           <table className="w-full table-auto min-w-[700px]">
-            <thead className="sticky top-0 bg-panel z-10">
-              <tr className="border-y border-tertiary/[6%]">
-                <th onClick={() => toggleSort("actor")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
-                  <span className="inline-flex items-center gap-1.5">User
-                    <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "actor" ? "opacity-100" : "opacity-0")}>
-                      {sort?.field === "actor" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-                <th onClick={() => toggleSort("category")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
-                  <span className="inline-flex items-center gap-1.5">Category
-                    <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "category" ? "opacity-100" : "opacity-0")}>
-                      {sort?.field === "category" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-                <th onClick={() => toggleSort("action")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
-                  <span className="inline-flex items-center gap-1.5">Action
-                    <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "action" ? "opacity-100" : "opacity-0")}>
-                      {sort?.field === "action" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-                <th onClick={() => toggleSort("target")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
-                  <span className="inline-flex items-center gap-1.5">Target
-                    <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "target" ? "opacity-100" : "opacity-0")}>
-                      {sort?.field === "target" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-                <th onClick={() => toggleSort("timestamp")} className="px-6 py-[11.5px] text-left cursor-pointer text-xs text-tertiary-heading font-medium uppercase tracking-wider select-none hover:text-white transition-colors duration-150 align-middle group">
-                  <span className="inline-flex items-center gap-1.5">Date &amp; Time (EST)
-                    <span className={cn("inline-flex items-center leading-none transition-all duration-150", sort?.field === "timestamp" ? "opacity-100" : "opacity-0")}>
-                      {sort?.field === "timestamp" && sort?.dir === "asc" ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                    </span>
-                  </span>
-                </th>
-                <th className="w-[48px] px-6 align-middle" />
-              </tr>
-            </thead>
+            <SortableHead
+              theadClassName="sticky top-0 bg-panel z-sticky"
+              cols={[
+                { label: "User",                field: "actor"     },
+                { label: "Category",            field: "category"  },
+                { label: "Action",              field: "action"    },
+                { label: "Target",              field: "target"    },
+                { label: "Date & Time (EST)",   field: "timestamp" },
+              ]}
+              sort={sort}
+              onSort={toggleSort}
+            />
             <tbody>
               {paged.map((entry) => {
                 const dateTime = formatTimestamp(entry.timestamp);
                 return (
-                  <tr
-                    key={entry.id}
-                    className="border-t border-tertiary/[6%] hover:bg-background/40 transition-colors"
-                  >
-                    <td className="px-6 py-3.5 align-middle">
+                  <tr key={entry.id} className={rowClass()}>
+                    <td className="px-4 md:px-6 py-4 align-middle">
                       <span className="text-sm text-white">{resolveActorName(entry.actorId)}</span>
                     </td>
-                    <td className="px-6 py-3.5 align-middle">
+                    <td className="px-4 md:px-6 py-4 align-middle">
                       <Badge variant={CATEGORY_BADGE_VARIANT[entry.category]}>
                         {CATEGORY_LABEL[entry.category]}
                       </Badge>
                     </td>
-                    <td className="px-6 py-3.5 align-middle">
+                    <td className="px-4 md:px-6 py-4 align-middle">
                       <span className="text-sm text-white">{entry.action}</span>
                     </td>
-                    <td className="px-6 py-3.5 align-middle overflow-hidden">
+                    <td className="px-4 md:px-6 py-4 align-middle overflow-hidden">
                       <span className="text-sm text-tertiary truncate block">{entry.target}</span>
                     </td>
-                    <td className="px-6 py-3.5 align-middle">
+                    <td className="px-4 md:px-6 py-4 align-middle">
                       <span className="text-xs text-tertiary/50 tabular-nums">{dateTime}</span>
                     </td>
-                    <td className="px-6 py-3.5 align-middle">
+                    <td className="px-4 md:px-6 py-4 align-middle">
                       <div className="flex items-center justify-center w-[14px] ml-auto">
                         {entry.action === "Delete User" || (entry.action === "Unlink Character" && !entry.details) ? (
-                          <span className="text-tertiary/30 leading-none select-none" style={{ fontSize: 14, lineHeight: 1 }}>—</span>
+                          <span className="text-tertiary/50 leading-none select-none" style={{ fontSize: 14, lineHeight: 1 }}>—</span>
                         ) : (
                           <Button
                             variant="inline"
                             onClick={() => openDetails(entry)}
                             aria-label="View details"
-                            className="text-tertiary/40 hover:text-white leading-none"
-                          >
-                            <FaEye size={14} />
-                          </Button>
+                            icon={<FaEye size={14} />}
+                            className="text-tertiary-icon hover:text-accent focus-visible:ring-accent/50 leading-none"
+                          />
                         )}
                       </div>
                     </td>
@@ -515,18 +487,18 @@ export const ActionLogTab = () => {
         <>
           <div
             className={cn(
-              "fixed inset-0 bg-black/40 backdrop-blur-[2px] z-[80] transition-opacity duration-200",
+              "fixed inset-0 bg-black/40 backdrop-blur-[2px] z-dialog-scrim transition-opacity duration-dialog",
               detailsAnimating ? "opacity-100" : "opacity-0"
             )}
             onClick={closeDetails}
           />
-          <div className="fixed inset-0 flex items-center justify-center z-[90] pointer-events-none">
+          <div className="fixed inset-0 flex items-center justify-center z-dialog pointer-events-none">
             <DialogPanel
-              open={detailsAnimating}
+              open={detailsOpen}
               onClose={closeDetails}
               className={cn(
-                "bg-panel border border-tertiary/[8%] rounded-2xl p-6 w-[560px] max-w-[92vw] pointer-events-auto drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)] transition-all duration-200",
-                detailsAnimating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-1"
+                "bg-panel border border-tertiary/[8%] rounded-dialog p-6 w-[560px] max-w-[92vw] pointer-events-auto shadow-dialog transition-all duration-dialog",
+                detailsAnimating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-2"
               )}
               onClick={(e) => e.stopPropagation()}
             >
@@ -543,21 +515,17 @@ export const ActionLogTab = () => {
                     <p className="text-sm text-tertiary/50">Target: <span className="text-white/40">{selectedEntry.target}</span></p>
                   </div>
                 </div>
-                <button
-                  onClick={closeDetails}
-                  aria-label="Close"
-                  className="hit-area relative shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-tertiary/40 hover:text-danger-light hover:bg-danger-light/10 transition-all duration-200"
-                >
-                  <FaTimes size={11} />
-                </button>
+                <Button variant="tertiary" size="mobile" onClick={closeDetails} aria-label="Close">
+                  <FaTimes size={16} />
+                </Button>
               </div>
 
               {(() => {
                 const displaySummary = extractDetailSummary(selectedEntry.details);
                 return !shouldHideDetailSummary(selectedEntry) && displaySummary ? (
-                  <div className="mt-5 rounded-xl border border-tertiary/[8%] overflow-hidden">
+                  <div className="mt-5 rounded-panel border border-tertiary/[8%] overflow-hidden">
                     <div className="px-4 py-2.5 bg-background/40 border-b border-tertiary/[8%]">
-                      <p className="text-xs uppercase tracking-wider text-tertiary/50">Detail Summary</p>
+                      <p className="text-xs text-tertiary uppercase tracking-wide font-medium">Detail Summary</p>
                     </div>
                     <div className="px-4 py-3">
                       <p className="text-sm text-white/90">{displaySummary}</p>
@@ -567,27 +535,30 @@ export const ActionLogTab = () => {
               })()}
 
               {selectedEntry.category === "scan" && parseScanEntries(selectedEntry.details).length > 0 && (
-                <div className="mt-4 rounded-xl border border-tertiary/[8%] overflow-hidden">
+                <div className="mt-4 rounded-panel border border-tertiary/[8%] overflow-hidden">
                   <div className="px-4 py-2.5 bg-background/40 border-b border-tertiary/[8%]">
-                    <p className="text-xs uppercase tracking-wider text-tertiary/50">Scan Results</p>
+                    <p className="text-xs text-tertiary uppercase tracking-wide font-medium">Scan Results</p>
                   </div>
                   <div className="max-h-[280px] overflow-y-auto">
                     <table className="w-full text-sm table-fixed">
-                      <thead className="sticky top-0 bg-panel border-b border-tertiary/[6%]">
-                        <tr>
-                          <th className="text-left text-xs text-tertiary font-medium uppercase tracking-wide px-4 py-2">Character</th>
-                          <th className="text-center text-xs text-tertiary font-medium uppercase tracking-wide px-4 py-2 w-28">Score</th>
-                          <th className="text-center text-xs text-tertiary font-medium uppercase tracking-wide px-4 py-2 w-24">Status</th>
-                        </tr>
-                      </thead>
+                      <SortableHead
+                        theadClassName="sticky top-0 bg-panel"
+                        trClassName="border-t-0"
+                        actionsColumn={false}
+                        cols={[
+                          { label: "Character", className: DETAIL_CELL },
+                          { label: "Score",     className: cn(DETAIL_CELL, "w-28") },
+                          { label: "Status",    className: cn(DETAIL_CELL, "w-24") },
+                        ]}
+                      />
                       <tbody>
                         {parseScanEntries(selectedEntry.details).map((row, idx) => (
                           <tr key={idx} className="border-t border-tertiary/[6%]">
                             <td className="px-4 py-2.5 text-sm text-white">{row.name}</td>
-                            <td className="px-4 py-2.5 text-sm text-center tabular-nums text-white">{row.score}</td>
-                            <td className="px-4 py-2.5 text-xs text-center">
+                            <td className="px-4 py-2.5 text-sm tabular-nums text-white">{row.score}</td>
+                            <td className="px-4 py-2.5 text-xs">
                               {row.status === "ok" ? (
-                                <FaCheck size={11} className="inline text-success" />
+                                <FaCheck size={12} className="inline text-success" />
                               ) : row.status === "Anomaly" ? (
                                 <span className="text-warn">Anomaly</span>
                               ) : row.status === "Sandbag" ? (
@@ -609,19 +580,19 @@ export const ActionLogTab = () => {
               )}
 
               {selectedEntry.category !== "scan" && parseDetailRows(selectedEntry.details).length > 0 && !shouldHideChanges(selectedEntry) && (
-                <div className="mt-4 rounded-xl border border-tertiary/[8%] overflow-hidden">
+                <div className="mt-4 rounded-panel border border-tertiary/[8%] overflow-hidden">
                   <div className="px-4 py-2.5 bg-background/40 border-b border-tertiary/[8%]">
-                    <p className="text-xs uppercase tracking-wider text-tertiary/50">Changes Made</p>
+                    <p className="text-xs text-tertiary uppercase tracking-wide font-medium">Changes Made</p>
                   </div>
                   <div className="max-h-[280px] overflow-y-auto divide-y divide-tertiary/[8%]">
                     {parseDetailRows(selectedEntry.details).map((row, idx) => (
                       row.oldValue === null ? (
-                        <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-[1fr_2fr] gap-3 items-start">
+                        <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-1 sm:grid-cols-[1fr_2fr] gap-1 sm:gap-3 items-start">
                           <p className="text-sm text-white">{row.label}</p>
                           <p className="text-sm text-success break-words">{row.newValue}</p>
                         </div>
                       ) : (
-                        <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-[1fr_1fr_1fr] gap-3 items-start">
+                        <div key={`${row.label}-${idx}`} className="px-4 py-3 grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr] gap-1 sm:gap-3 items-start">
                           <p className="text-sm text-tertiary">{row.label}</p>
                           <p className="text-sm text-danger-text break-words">{row.oldValue}</p>
                           <p className="text-sm text-success break-words">{row.newValue}</p>
@@ -637,7 +608,7 @@ export const ActionLogTab = () => {
       )}
     <FilterSidebar isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} hasActiveFilters={!!(actorFilter || categoryFilter || dateFrom || dateTo)} onClear={() => resetPage(() => { setActorFilter(null); setCategoryFilter(null); setDateFrom(""); setDateTo(""); })}>
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs text-tertiary/70 uppercase tracking-wider font-medium">User</label>
+        <label className="text-xs text-tertiary-heading uppercase tracking-wide font-medium">User</label>
         <Select
           variant="plain"
           label="User"
@@ -648,7 +619,7 @@ export const ActionLogTab = () => {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs text-tertiary/70 uppercase tracking-wider font-medium">Category</label>
+        <label className="text-xs text-tertiary-heading uppercase tracking-wide font-medium">Category</label>
         <Select
           variant="plain"
           label="Category"
@@ -659,7 +630,7 @@ export const ActionLogTab = () => {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs text-tertiary/70 uppercase tracking-wider font-medium">Date Range</label>
+        <label className="text-xs text-tertiary-heading uppercase tracking-wide font-medium">Date Range</label>
         <DatePicker
           mode="range"
           from={dateFrom}

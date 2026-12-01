@@ -1,6 +1,7 @@
 const { EmbedBuilder } = require("discord.js");
 const starboardSchema = require("../schemas/starboardSchema.js");
 const { CHANNELS, EMOJI_IDS, EMOJIS, isUnicodeStar } = require("../config/ids.js");
+const { ACCENT } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Everything the starboard does, in one place. Adding a star, removing one, deleting the original and
@@ -213,7 +214,7 @@ function buildEmbed(message, existing = null) {
       name: displayNameOf(message, "unknown"),
       iconURL: message.author?.displayAvatarURL?.() ?? undefined,
     })
-    .setColor(0xffc3c5)
+    .setColor(ACCENT)
     .setDescription(description)
     // A real timestamp renders the date and time in each viewer's own timezone. The old footer baked
     // in whatever timezone the bot host happened to be in, which was never anyone's, and later spent

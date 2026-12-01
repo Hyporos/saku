@@ -70,7 +70,7 @@ export const Interactive: Story = {
 export const Gallery: Story = {
   name: "Gallery — All States",
   render: () => (
-    <div className="flex items-center gap-8 text-xs text-tertiary/60">
+    <div className="flex items-center gap-8 text-xs text-tertiary-heading">
       {[
         { label: "Unchecked", checked: false },
         { label: "Checked",   checked: true  },

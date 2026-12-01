@@ -2,11 +2,11 @@ const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { nameMatch, getResetDates, RANKINGS_PAGE } = require("../../domain/culvert/utils.js");
 const { fetchRanking } = require("../../domain/culvert/characterMeta.js");
+const { ACCENT, SAKU_ICON } = require("../../config/brand.js");
 const dayjs = require("dayjs");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-const ACCENT = 0xffc3c5;
 const PREVIOUS_SCORES = 4;
 const YEAR_WEEKS = 52;
 
@@ -111,7 +111,7 @@ module.exports = {
     } else {
       const doc = await culvertSchema.findById(interaction.user.id, "characters").lean();
       if (!doc?.characters?.length) {
-        return interaction.editReply("Error - You have no characters linked yet.");
+        return interaction.editReply("Error - You have no characters linked yet");
       }
       if (doc.characters.length > 1) {
         return interaction.editReply(
@@ -177,7 +177,7 @@ module.exports = {
       )
       .setFooter({
         text: "Submit scores with /gpq • Visualize progress with /graph",
-        iconURL: "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
+        iconURL: SAKU_ICON,
       });
 
     if (portrait) profile.setThumbnail(portrait);

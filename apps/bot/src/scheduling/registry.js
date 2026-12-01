@@ -3,6 +3,7 @@ const { CronJob, CronTime } = require("cron");
 const { createScheduledJob, safeTick } = require("./health.js");
 const { sendWeeklyChecklist } = require("./checklist.js");
 const { CHANNELS, ROLES } = require("../config/ids.js");
+const { ACCENT, SAKU_ICON } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Time zone
@@ -71,8 +72,8 @@ const JOB_DEFINITIONS = [
       embeds: [
         new EmbedBuilder()
           .setTitle("Spiegelmann's Watching")
-          .setDescription("Get your EXP coupons!")
-          .setColor(0xffc3c5),
+          .setFooter({ text: "Get your EXP coupons!", iconURL: SAKU_ICON })
+          .setColor(ACCENT),
       ],
     }),
   },

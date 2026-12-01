@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { cn } from "../../../lib/utils";
 import { FaHistory } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import DatePicker from "../../../components/DatePicker";
@@ -12,6 +11,7 @@ import { SectionHeader } from "../components/SectionHeader";
 import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
+import { rowClass } from "../components/rows";
 import { useAdminContext } from "../context";
 import { Button } from "../../../components/Button";
 
@@ -38,6 +38,7 @@ export const ScoresTab = () => {
         <SectionHeader
           title="Scores"
           count={filteredScores.length}
+          loading={usersLoading}
           createSection="scores"
         />
       }
@@ -77,7 +78,13 @@ export const ScoresTab = () => {
       empty={
         <EmptyState
           icon={<FaHistory size={24} />}
-          message={scoreSearch ? `No scores matching "${scoreSearch}"` : "No scores found"}
+          message={
+            scoreSearch
+              ? `No scores matching "${scoreSearch}"`
+              : scoreDateFilter
+                ? `No scores for the week of ${scoreDateFilter}`
+                : "No scores found"
+          }
         />
       }
       batchBar={
@@ -99,7 +106,7 @@ export const ScoresTab = () => {
     >
       <table className="w-full table-auto">
                 <SortableHead
-                  theadClassName="sticky top-0 bg-panel z-10"
+                  theadClassName="sticky top-0 bg-panel z-sticky"
                   cols={[
                     { label: "Character", field: "character" },
                     { label: "Date",      field: "date"      },
@@ -119,19 +126,16 @@ export const ScoresTab = () => {
                 return (
                   <tr
                     key={`${score.character}-${score.date}-${i}`}
-                    className={cn(
-                      "border-t border-tertiary/[6%] transition-colors",
-                      isEditing ? "bg-background/40" : "hover:bg-background/40"
-                    )}
+                    className={rowClass({ ticked: selScores.has(`${score.character}|${score.date}`), editing: isEditing })}
                   >
-                    <td className="pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
+                    <td className="pl-4 md:pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
                         checked={selScores.has(`${score.character}|${score.date}`)}
                         onChange={() => toggleSel(selScores, `${score.character}|${score.date}`, setSelScores)}
                       />
                     </td>
                     {/* Character — always read-only, clickable to open char detail */}
-                    <td className="px-6 py-4 text-sm">
+                    <td className="px-4 md:px-6 py-4 text-sm">
                       <Button
                         variant="tertiary"
                         onClick={() => {
@@ -178,7 +182,7 @@ export const ScoresTab = () => {
       onClear={() => { setScoreDateFilter(""); setScorePage(1); }}
     >
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs text-tertiary/70 uppercase tracking-wider font-medium">Date</label>
+        <label className="text-xs text-tertiary-heading uppercase tracking-wide font-medium">Date</label>
         <DatePicker
           mode="single"
           value={scoreDateFilter}

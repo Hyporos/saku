@@ -1,8 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { cn } from "../../../lib/utils";
 import {
-  FaArrowLeft, FaCheck, FaTimes,
-  FaExternalLinkAlt, FaHistory, FaPlus, FaUserAlt,
+  FaExternalLinkAlt, FaHistory, FaUserAlt, FaExclamationTriangle,
   FaExchangeAlt, FaUnlink, FaPencilAlt, FaEllipsisV,
 } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
@@ -20,6 +19,14 @@ import { toInputDate } from "../utils";
 import { GRAPH_COLORS, SCORE_DETAIL_PAGE_SIZE } from "../constants";
 import { rgbCss } from "../utils";
 import type { UserDoc } from "../types";
+import Divider from "../../../components/Divider";
+import { usePresence } from "../../../hooks/usePresence";
+import { useMenuKeys } from "../../../hooks/useMenuKeys";
+import { SectionHeader } from "../components/SectionHeader";
+import { EmptyState } from "../components/EmptyState";
+import { EditActions } from "../components/RowActions";
+import { DetailBack, DetailFallback } from "../components/DetailFallback";
+import { rowClass } from "../components/rows";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -33,7 +40,7 @@ export const CharacterDetail = () => {
     scoreInlineEdit, setScoreInlineEdit, selDetailScores, setSelDetailScores,
     setDrawer, setTransferModal, setRenameModal, setUnlinkModal,
     liveScores,
-    openUserDetail, goBackFromTrail, backTargetLabel,
+    openUserDetail, goBackFromTrail,
     saveCharEdits, saveMemberSince, saveGraphColor,
     deleteScore, batchDeleteDetailScores,
     inlineSaveScore, toggleSel, toggleAll, toggleSort,
@@ -41,9 +48,9 @@ export const CharacterDetail = () => {
 
   // Actions dropdown state (hooks must be before any conditional return)
   const [actionsOpen, setActionsOpen] = useState(false);
-  const [actionsMounted, setActionsMounted] = useState(false);
-  const [actionsAnimating, setActionsAnimating] = useState(false);
+  const { mounted: actionsMounted, shown: actionsAnimating } = usePresence(actionsOpen, "popover");
   const actionsRef = useRef<HTMLDivElement>(null);
+  const actionsMenuRef = useRef<HTMLDivElement>(null);
 
   // Score history filter panel state
   const [scoreFilterOpen, setScoreFilterOpen] = useState(false);
@@ -54,15 +61,9 @@ export const CharacterDetail = () => {
       closeActions();
       return;
     }
-    setActionsMounted(true);
-    requestAnimationFrame(() => requestAnimationFrame(() => setActionsAnimating(true)));
     setActionsOpen(true);
   };
-  const closeActions = () => {
-    setActionsAnimating(false);
-    setActionsOpen(false);
-    setTimeout(() => setActionsMounted(false), 200);
-  };
+  const closeActions = () => setActionsOpen(false);
 
   useEffect(() => {
     if (!actionsOpen) return;
@@ -73,7 +74,9 @@ export const CharacterDetail = () => {
     return () => document.removeEventListener("mousedown", handler);
   }, [actionsOpen]);
 
-  if (!charDetail) return null;
+  useMenuKeys({ open: actionsMounted && actionsOpen, menuRef: actionsMenuRef, onClose: closeActions, triggerRef: actionsRef });
+
+  if (!charDetail) return <DetailFallback notFound={{ icon: <FaUserAlt size={24} />, message: "No character found" }} />;
 
   // Sort score history
   let detailScores = [...charDetail.scores];
@@ -113,9 +116,7 @@ export const CharacterDetail = () => {
       ? "…"
       : apiReady
         ? `Level ${charApiData!.level} ${charApiData!.characterClassName ?? ""}`
-        : charApiError
-          ? "Could not fetch ranking data"
-          : "";
+        : "";
 
   // Avatar source — prefer live MapleStory API image once confirmed for this character
   const avatarSrc = apiReady ? charApiData!.characterImgURL : (charDetail.avatar || null);
@@ -130,20 +131,11 @@ export const CharacterDetail = () => {
   return (
     <>
     <div className="flex flex-col gap-6">
-      {/* Back button */}
-      <Button
-        variant="tertiary"
-        size="md"
-        onClick={handleBack}
-        icon={<FaArrowLeft size={12} />}
-        className="self-start h-auto px-0 py-1"
-      >
-        {`Back to ${backTargetLabel}`}
-      </Button>
+      <DetailBack onBack={handleBack} />
 
       {/* Header — avatar panel */}
-      <div className="bg-panel rounded-xl flex" style={{ minHeight: "110px" }}>
-        <div className="w-28 rounded-l-xl bg-panel flex items-center justify-center shrink-0 p-3">
+      <div className="bg-panel rounded-panel flex" style={{ minHeight: "110px" }}>
+        <div className="w-28 rounded-l-panel bg-panel flex items-center justify-center shrink-0 p-3">
           {avatarSrc ? (
             <img
               src={avatarSrc}
@@ -152,7 +144,7 @@ export const CharacterDetail = () => {
               onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
             />
           ) : (
-            <FaUserAlt size={36} className="text-tertiary/30" />
+            <FaUserAlt size={36} className="text-tertiary/50" />
           )}
         </div>
         <div className="flex-1 px-4 md:px-6 py-4 md:py-5 flex flex-wrap items-center gap-x-4 gap-y-3 min-w-0">
@@ -167,7 +159,14 @@ export const CharacterDetail = () => {
               {charDetail.name}
               <FaExternalLinkAlt size={12} className="text-tertiary/50 flex-shrink-0 group-hover:text-white transition-colors" />
             </a>
-            <p className="text-tertiary text-sm mt-0.5">{levelLine}</p>
+            {!apiReady && !charApiLoading && charApiError ? (
+              <p className="text-danger-text text-sm mt-0.5 flex items-center gap-1.5">
+                <FaExclamationTriangle size={12} className="mb-0.5 shrink-0" aria-hidden />
+                Couldn't load the ranking
+              </p>
+            ) : (
+              <p className="text-tertiary text-sm mt-0.5">{levelLine}</p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {charEditsDirty && (
@@ -222,33 +221,37 @@ export const CharacterDetail = () => {
               </Button>
               {actionsMounted && (
                 <div
-                  onTransitionEnd={() => { if (!actionsOpen) setActionsMounted(false); }}
+                  ref={actionsMenuRef}
+                  role="menu"
                   className={cn(
-                    "absolute right-0 top-full mt-1.5 z-[60] bg-panel border border-tertiary/[10%] rounded-xl drop-shadow-[0_4px_20px_rgba(0,0,0,0.5)] p-1 min-w-[150px] transition-all duration-200 origin-top-right",
+                    "absolute right-0 top-full mt-1.5 z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover p-1 min-w-[150px] transition-all duration-popover origin-top-right",
                     actionsAnimating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-1 pointer-events-none"
                   )}
                 >
                   <Button
                     variant="tertiary"
                     onClick={(e) => { e.stopPropagation(); closeActions(); setRenameModal({ isOpen: true, char: charDetail }); }}
+                    role="menuitem"
                     className="w-full justify-start h-auto px-4 py-2 text-sm gap-2.5"
                   >
-                    <FaPencilAlt size={11} className="text-tertiary/60 flex-shrink-0" /> Rename
+                    <FaPencilAlt size={12} className="text-tertiary-heading flex-shrink-0" /> Rename
                   </Button>
                   <Button
                     variant="tertiary"
                     onClick={(e) => { e.stopPropagation(); closeActions(); setTransferModal({ isOpen: true, char: charDetail }); }}
+                    role="menuitem"
                     className="w-full justify-start h-auto px-4 py-2 text-sm gap-2.5"
                   >
-                    <FaExchangeAlt size={11} className="text-tertiary/60 flex-shrink-0" /> Transfer
+                    <FaExchangeAlt size={12} className="text-tertiary-heading flex-shrink-0" /> Transfer
                   </Button>
                   <div className="mx-3 h-px bg-tertiary/[8%] my-1" />
                   <Button
                     variant="danger"
                     onClick={(e) => { e.stopPropagation(); closeActions(); setUnlinkModal({ isOpen: true, char: charDetail }); }}
+                    role="menuitem"
                     className="w-full justify-start h-auto px-4 py-2 text-sm gap-2.5 bg-transparent hover:bg-danger/10 border-transparent"
                   >
-                    <FaUnlink size={11} className="flex-shrink-0" /> Unlink
+                    <FaUnlink size={12} className="flex-shrink-0" /> Unlink
                   </Button>
                 </div>
               )}
@@ -258,7 +261,7 @@ export const CharacterDetail = () => {
       </div>
 
       {/* Info rows */}
-      <div className="bg-panel rounded-xl divide-y divide-tertiary/[6%]">
+      <div className="bg-panel rounded-panel divide-y divide-tertiary/[6%]">
         {/* Owner — clicking navigates to that user's detail page */}
         <div className="px-4 md:px-6 py-3.5 flex flex-wrap items-center gap-3">
           <span className="text-xs text-tertiary uppercase tracking-wide font-medium w-32 shrink-0">User</span>
@@ -284,7 +287,7 @@ export const CharacterDetail = () => {
               <img src={ownerData.avatarUrl} alt="" className="w-5 h-5 rounded-full shrink-0" />
             )}
             <span className="text-sm truncate">
-              {ownerData ? (ownerData.nickname ?? ownerData.username ?? ownerData._id) : "—"}
+              {ownerData ? (ownerData.nickname ?? ownerData.username ?? ownerData._id) : "Unknown"}
             </span>
           </button>
           <span className="text-xs text-tertiary/50 shrink-0">
@@ -305,22 +308,16 @@ export const CharacterDetail = () => {
             }}
           />
           {memberSinceDirty && (
-            <div className="flex items-center gap-3">
-              <Button variant="inline" onClick={saveMemberSince} title="Confirm" className="text-success hover:text-white">
-                <FaCheck size={13} />
-              </Button>
-              <Button
-                variant="inline"
-                onClick={() => {
-                  setCharEdits((p) => ({ ...p, memberSince: toInputDate(charDetail.memberSince) }));
-                  setMemberSinceDirty(false);
-                }}
-                title="Cancel"
-                className="text-danger hover:text-white"
-              >
-                <FaTimes size={16} />
-              </Button>
-            </div>
+            <EditActions
+              onSave={saveMemberSince}
+              onCancel={() => {
+                setCharEdits((p) => ({ ...p, memberSince: toInputDate(charDetail.memberSince) }));
+                setMemberSinceDirty(false);
+              }}
+              canSave
+              saveLabel="member since"
+              className="justify-start"
+            />
           )}
         </div>
 
@@ -336,22 +333,16 @@ export const CharacterDetail = () => {
             onChange={(v) => { setCharEdits((p) => ({ ...p, graphColor: v })); setGraphColorDirty(true); }}
           />
           {graphColorDirty && (
-            <div className="flex items-center gap-3">
-              <Button variant="inline" onClick={saveGraphColor} title="Confirm" className="text-success hover:text-white">
-                <FaCheck size={13} />
-              </Button>
-              <Button
-                variant="inline"
-                onClick={() => {
-                  setCharEdits((p) => ({ ...p, graphColor: charDetail!.graphColor ?? "255,189,213" }));
-                  setGraphColorDirty(false);
-                }}
-                title="Cancel"
-                className="text-danger hover:text-white"
-              >
-                <FaTimes size={16} />
-              </Button>
-            </div>
+            <EditActions
+              onSave={saveGraphColor}
+              onCancel={() => {
+                setCharEdits((p) => ({ ...p, graphColor: charDetail!.graphColor ?? "255,189,213" }));
+                setGraphColorDirty(false);
+              }}
+              canSave
+              saveLabel="graph color"
+              className="justify-start"
+            />
           )}
         </div>
 
@@ -365,22 +356,29 @@ export const CharacterDetail = () => {
         <div className="px-4 md:px-6 py-3.5 flex flex-wrap items-center gap-3">
           <span className="text-xs text-tertiary uppercase tracking-wide font-medium w-32 shrink-0">Participation</span>
           <span className="text-sm">
-            {participated}/{total}
-            <span className={cn("ml-1.5", participationRate === 100 ? "text-accent" : "text-tertiary")}>
-              ({participationRate}%)
-            </span>
+            <span className={cn(participationRate === 100 && "text-accent")}>{participationRate}%</span>
+            <span className="text-tertiary/50 ml-1 text-xs">({participated}/{total})</span>
           </span>
         </div>
       </div>
 
       {/* Score history */}
-      <div className="bg-panel rounded-xl flex-shrink-0">
-        <div className="px-4 md:px-6 py-4 md:py-5 flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-3 flex-1">
-            <h3 className="text-lg">Score History</h3>
-            <span className="text-tertiary/60 text-sm self-center">{total} entries</span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
+      <div className="bg-panel rounded-panel flex-shrink-0">
+        <SectionHeader
+          title="Score History"
+          level="h3"
+          count={total}
+          onCreate={() =>
+            setDrawer({
+              isOpen: true,
+              mode: "create",
+              section: "scores",
+              data: { character: charDetail.name, _fromCharDetail: true },
+            })
+          }
+          createLabel="Add Score"
+          extra={
+            <>
             {/* Mobile: filter trigger opens sidebar */}
             {charDetail.scores.length > 0 && (
               <div className="md:hidden">
@@ -407,30 +405,12 @@ export const CharacterDetail = () => {
                 />
               </div>
             )}
-            <Button
-              variant="primary"
-              size="mobile"
-              onClick={() =>
-                setDrawer({
-                  isOpen: true,
-                  mode: "create",
-                  section: "scores",
-                  data: { character: charDetail.name, _fromCharDetail: true },
-                })
-              }
-              className="md:h-[30px] md:w-auto md:px-3"
-            >
-              <FaPlus size={11} className="mb-px shrink-0" />
-              <span className="max-md:sr-only">Add Score</span>
-            </Button>
-          </div>
-        </div>
-        <div className="bg-tertiary/20 h-px" />
+            </>
+          }
+        />
+        <Divider />
         {charDetail.scores.length === 0 ? (
-          <div className="px-6 py-12 flex flex-col items-center gap-3 text-tertiary/50">
-            <FaHistory size={24} />
-            <p className="text-sm">No scores recorded</p>
-          </div>
+          <EmptyState icon={<FaHistory size={24} />} message="No scores recorded" className="py-12" />
         ) : (
           <>
             <BatchPopup
@@ -438,9 +418,10 @@ export const CharacterDetail = () => {
               onDelete={batchDeleteDetailScores}
               onClear={() => setSelDetailScores(new Set())}
             />
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto lg:overflow-visible">
             <table className="w-full table-auto">
               <SortableHead
+                theadClassName="sticky top-0 bg-panel z-sticky"
                 cols={[
                   { label: "Date",  field: "date"  },
                   { label: "Score", field: "score" },
@@ -459,11 +440,8 @@ export const CharacterDetail = () => {
               <tbody>
                 {pagedDetailScores.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-12">
-                      <div className="flex flex-col items-center gap-3 text-tertiary/50">
-                        <FaHistory size={24} />
-                        <p className="text-sm">No scores in selected range</p>
-                      </div>
+                    <td colSpan={4} className="py-12">
+                      <EmptyState icon={<FaHistory size={24} />} message="No scores in selected range" />
                     </td>
                   </tr>
                 ) : (
@@ -472,12 +450,9 @@ export const CharacterDetail = () => {
                   return (
                     <tr
                       key={`${entry.date}-${i}`}
-                      className={cn(
-                        "border-t border-tertiary/[6%] transition-colors",
-                        isEditing ? "bg-background/40" : "hover:bg-background/40"
-                      )}
+                      className={rowClass({ ticked: selDetailScores.has(entry.date), editing: isEditing })}
                     >
-                      <td className="pl-6 pr-2 py-3.5 w-10">
+                      <td className="pl-4 md:pl-6 pr-2 py-4 w-10">
                         <Checkbox
                           checked={selDetailScores.has(entry.date)}
                           onChange={() => toggleSel(selDetailScores, entry.date, setSelDetailScores)}
@@ -494,7 +469,7 @@ export const CharacterDetail = () => {
                         onCancel={() => setScoreInlineEdit(null)}
                         onDelete={() => deleteScore(charDetail.name, entry.date, entry._id)}
                         liveScores={liveScores}
-                        cellPadding="py-3.5"
+                        cellPadding="py-4"
                       />
                     </tr>
                   );
@@ -521,7 +496,7 @@ export const CharacterDetail = () => {
       onClear={() => { setDetailDateFrom(""); setDetailDateTo(""); setDetailScorePage(1); }}
     >
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs text-tertiary/70 uppercase tracking-wider font-medium">Date Range</label>
+        <label className="text-xs text-tertiary-heading uppercase tracking-wide font-medium">Date Range</label>
         <DatePicker
           mode="range"
           from={detailDateFrom}

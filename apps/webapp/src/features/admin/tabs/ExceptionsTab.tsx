@@ -1,5 +1,5 @@
 import { cn, FIELD_EDGE } from "../../../lib/utils";
-import { FaEdit, FaCheck, FaTimes, FaTrash, FaExclamationCircle } from "react-icons/fa";
+import { FaExclamationCircle } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import AutocompleteInput from "../../../components/AutocompleteInput";
 import { SortableHead } from "../components/SortableHead";
@@ -9,8 +9,11 @@ import { SectionHeader } from "../components/SectionHeader";
 import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
+import { RowActions } from "../components/RowActions";
+import { rowClass } from "../components/rows";
 import { useAdminContext } from "../context";
 import { Button } from "../../../components/Button";
+import { useBusy } from "../../../hooks/useBusy";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -25,6 +28,8 @@ export const ExceptionsTab = () => {
     toggleSort, toggleSel, toggleAll,
     inlineSaveException,
   } = useAdminContext();
+  const [savingException, runSave] = useBusy();
+  const saveException = () => runSave(inlineSaveException);
 
   return (
     <ListPanel
@@ -32,6 +37,7 @@ export const ExceptionsTab = () => {
         <SectionHeader
           title="Exceptions"
           count={filteredExceptions.length}
+          loading={exceptionsLoading}
           createSection="exceptions"
         />
       }
@@ -40,7 +46,6 @@ export const ExceptionsTab = () => {
           value={excSearch}
           onChange={(v) => { setExcSearch(v); setExcPage(1); }}
           placeholder="Filter by character or exception..."
-          inputClassName="w-full max-w-xs"
         />
       }
       loading={exceptionsLoading}
@@ -72,7 +77,7 @@ export const ExceptionsTab = () => {
     >
       <table className="w-full table-auto">
                 <SortableHead
-                  theadClassName="sticky top-0 bg-panel z-10"
+                  theadClassName="sticky top-0 bg-panel z-sticky"
                   cols={[
                     { label: "Character", field: "name"      },
                     { label: "Exception", field: "exception" },
@@ -92,30 +97,28 @@ export const ExceptionsTab = () => {
                 return (
                   <tr
                     key={exc._id}
-                    className={cn(
-                      "border-t border-tertiary/[6%] transition-colors",
-                      isEditing ? "bg-background/40" : "hover:bg-background/40"
-                    )}
+                    className={rowClass({ ticked: selExcs.has(exc._id), editing: isEditing })}
                   >
-                    <td className="pl-6 pr-2 py-4 w-10">
+                    <td className="pl-4 md:pl-6 pr-2 py-4 w-10">
                       <Checkbox
                         checked={selExcs.has(exc._id)}
                         onChange={() => toggleSel(selExcs, exc._id, setSelExcs)}
                       />
                     </td>
-                    <td className="px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-4 md:px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
                       {isEditing ? (
                         <AutocompleteInput
                           value={excInlineEdit!.name}
                           onChange={(v) => setExcInlineEdit((s) => s && { ...s, name: v })}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") inlineSaveException();
+                            if (e.key === "Enter") saveException();
                             if (e.key === "Escape") setExcInlineEdit(null);
                           }}
                           suggestions={liveCharacters.map((c) => c.name)}
                           className="w-[175px]"
-                          inputClassName={cn("w-full bg-background rounded-lg px-2 py-1 text-sm text-white transition-colors", FIELD_EDGE)}
+                          inputClassName={cn("w-full bg-background rounded-control px-2 py-1 text-sm text-white transition-colors", FIELD_EDGE)}
                           requireSelection
+                          autoFocus
                         />
                       ) : (
                         <Button
@@ -130,14 +133,14 @@ export const ExceptionsTab = () => {
                         </Button>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-4 md:px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
                       {isEditing ? (
                         <input
-                          className={cn("w-[175px] bg-background rounded-lg px-2 py-1 text-sm text-white transition-colors", FIELD_EDGE)}
+                          className={cn("w-[175px] bg-background rounded-control px-2 py-1 text-sm text-white transition-colors", FIELD_EDGE)}
                           value={excInlineEdit!.exception}
                           onChange={(e) => setExcInlineEdit((s) => s && { ...s, exception: e.target.value })}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") inlineSaveException();
+                            if (e.key === "Enter") saveException();
                             if (e.key === "Escape") setExcInlineEdit(null);
                           }}
                         />
@@ -145,55 +148,15 @@ export const ExceptionsTab = () => {
                         <span className="text-tertiary">{exc.exception}</span>
                       )}
                     </td>
-                    <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-4">
-                        {isEditing ? (
-                          <>
-                            <Button
-                              variant="inline"
-                              onClick={inlineSaveException}
-                              disabled={!canConfirm}
-                              title="Confirm"
-                              className={cn(
-                                canConfirm ? "text-success hover:text-white" : "text-success/35 cursor-default"
-                              )}
-                            >
-                              <FaCheck size={14} style={{ marginBottom: "2px" }} />
-                            </Button>
-                            <Button
-                              variant="inline"
-                              onClick={() => setExcInlineEdit(null)}
-                              title="Cancel"
-                              className="text-danger hover:text-white"
-                            >
-                              <FaTimes size={16} style={{ marginBottom: "2px" }} />
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              variant="inline"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setExcInlineEdit({ id: exc._id, name: exc.name, exception: exc.exception });
-                              }}
-                              title="Edit"
-                              className="text-tertiary-icon hover:text-accent"
-                            >
-                              <FaEdit size={14} style={{ marginBottom: "2px" }} />
-                            </Button>
-                            <Button
-                              variant="inline"
-                              onClick={(e) => { e.stopPropagation(); deleteException(exc._id, exc.name); }}
-                              title="Delete"
-                              className="text-danger-icon hover:text-danger"
-                            >
-                              <FaTrash size={14} style={{ marginBottom: "2px" }} />
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                    <RowActions
+                      onEdit={() => setExcInlineEdit({ id: exc._id, name: exc.name, exception: exc.exception })}
+                      onDelete={() => deleteException(exc._id, exc.name)}
+                      editing={
+                        isEditing
+                          ? { onSave: saveException, onCancel: () => setExcInlineEdit(null), canSave: canConfirm, saving: savingException, saveLabel: "exception" }
+                          : undefined
+                      }
+                    />
                   </tr>
                 );
               })}

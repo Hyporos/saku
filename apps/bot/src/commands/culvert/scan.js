@@ -112,7 +112,7 @@ module.exports = {
     if (problem) return interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
 
     await interaction.deferReply();
-    await interaction.editReply("Preparing to analyze image...");
+    await interaction.editReply("Preparing to analyze image…");
 
     const { lastReset, reset } = getResetDates();
     const selectedWeek = weekOption === "this_week" ? reset : lastReset;
@@ -128,20 +128,20 @@ module.exports = {
       await interaction.editReply(`${message} ${progress}%`);
     }
 
-    await updateProgress(10, "Analyzing image...");
+    await updateProgress(10, "Analyzing image…");
     const image = await fetchAttachment(imageOption);
 
     let lines;
     try {
-      await updateProgress(30, "Processing image...");
+      await updateProgress(30, "Processing image…");
       const text = await readImage({ prompt: CULVERT_SCAN_PROMPT, ...image });
       lines = text.trim().split(/\r?\n/);
     } catch (error) {
       console.error("Error - OCR failed:", error);
-      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image.");
+      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
     }
 
-    await updateProgress(80, "Submitting scores...");
+    await updateProgress(80, "Submitting scores…");
 
     // Matching, learning and every rule about what may be saved live in domain/culvert/scanMatch.js,
     // shared with the webapp's scanner route.
@@ -164,7 +164,7 @@ module.exports = {
     );
     clearScanCache(); // the webapp scanner caches the roster, scores and mappings too
 
-    await updateProgress(100, "Submitting scores...");
+    await updateProgress(100, "Submitting scores…");
 
     const response = buildReport({ result, learned, weekLabel });
 

@@ -6,7 +6,7 @@ const { askSaku, startTurn, isBee, canChat, collectImages, onCooldown, NOT_MEMBE
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("chat")
-    .setDescription("Chat with Saku AI — ask about your scores, rankings, or MapleStory (Saku remembers your chat)")
+    .setDescription("Chat with Saku AI: ask about your scores, rankings, or MapleStory (Saku remembers your chat)")
     .addStringOption((option) =>
       option.setName("message").setDescription("What do you want to say to Saku?").setRequired(true)
     )
@@ -23,7 +23,7 @@ module.exports = {
 
     if (onCooldown(interaction.user.id)) {
       return interaction.reply({
-        content: "Slow down — give Saku a few seconds to think! 🐝",
+        content: "Slow down. Give Saku a few seconds to think! 🐝",
         flags: MessageFlags.Ephemeral,
       });
     }

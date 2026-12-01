@@ -153,7 +153,7 @@ router.post("/admin/scanner/log", async (req, res) => {
     }
 
     for (const nf of notFound) {
-      parts.push(`${nf.name} (Not Found): —`);
+      parts.push(`${nf.name} (Not Found): -`);
     }
 
     await writeActionLog(req, {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import dayjs from "dayjs";
 import { cn } from "../../../lib/utils";
-import { FaUserAlt, FaPlus, FaUndo } from "react-icons/fa";
+import { FaUserAlt, FaUndo } from "react-icons/fa";
 import { FaBoxArchive } from "react-icons/fa6";
 import Checkbox from "../../../components/Checkbox";
 import CopyId from "../../../components/CopyId";
@@ -14,6 +14,7 @@ import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { RowActions } from "../components/RowActions";
+import { openRowProps, rowClass } from "../components/rows";
 import { ViewSwitch } from "../components/ViewSwitch";
 import { LinkCharacterModal } from "../components/LinkCharacterModal";
 import { useAdminContext } from "../context";
@@ -21,6 +22,9 @@ import { charactersViewFromSearch } from "../archived";
 import { ARCHIVE_DAYS } from "../constants";
 import { Button } from "../../../components/Button";
 import type { CharactersView } from "../types";
+
+// The archived rows keep their phone gutter until the Archived characters round answers
+const ARCHIVED_CELL = "px-6";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -75,23 +79,12 @@ export const CharactersTab = () => {
           <SectionHeader
             title="Characters"
             count={archived ? filteredArchived.length : filteredChars.length}
-            canCreate={false}
-            extra={
-              <Button
-                variant="primary"
-                size="mobile"
-                onClick={() => setLinkModalOpen(true)}
-                title="Link Character"
-                className="md:h-[30px] md:w-auto md:px-3"
-              >
-                <FaPlus size={11} style={{ marginBottom: "1px" }} />
-                <span className="max-md:sr-only">Add New</span>
-              </Button>
-            }
+            loading={archived ? archivedLoading : usersLoading}
+            onCreate={() => setLinkModalOpen(true)}
           />
         }
         filterBar={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-3.5 md:h-[63px] md:py-0 border-b border-tertiary/[6%] flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 md:px-6 py-3.5 md:h-16 md:py-0 border-b border-tertiary/[6%] flex-shrink-0">
             {viewSwitch}
             <div className="flex flex-1 min-w-[180px] items-center gap-3">{search}</div>
           </div>
@@ -122,6 +115,7 @@ export const CharactersTab = () => {
             <BatchPopup
               count={selChars.size}
               onDelete={batchDeleteChars}
+              unlink
               onClear={() => setSelChars(new Set())}
             />
           )
@@ -149,21 +143,21 @@ export const CharactersTab = () => {
         {archived ? (
           <table className="w-full table-auto min-w-[700px]">
             <SortableHead
-              theadClassName="sticky top-0 bg-panel z-10"
+              theadClassName="sticky top-0 bg-panel z-sticky"
               cols={[
-                { label: "Name",         field: "name"        },
-                { label: "Owner",        field: "ownerName"   },
-                { label: "Member Since", field: "memberSince" },
-                { label: "Scores",       field: "scoreCount"  },
-                { label: "Unlinked",     field: "unlinkedAt"  },
-                { label: "Removed In",   field: "daysLeft"    },
+                { label: "Name",         field: "name", className: ARCHIVED_CELL },
+                { label: "Owner",        field: "ownerName", className: ARCHIVED_CELL },
+                { label: "Member Since", field: "memberSince", className: ARCHIVED_CELL },
+                { label: "Scores",       field: "scoreCount", className: ARCHIVED_CELL },
+                { label: "Unlinked",     field: "unlinkedAt", className: ARCHIVED_CELL },
+                { label: "Removed In",   field: "daysLeft", className: ARCHIVED_CELL },
               ]}
               sort={archSort}
-              onSort={(f) => toggleSort(archSort, f, setArchSort)}
+              onSort={(f) => { toggleSort(archSort, f, setArchSort); setArchPage(1); }}
             />
             <tbody>
               {pagedArchived.map((row) => (
-                <tr key={row.id} className="border-t border-tertiary/[6%] hover:bg-background/40 transition-colors">
+                <tr key={row.id} className={rowClass()}>
                   <td className="px-6 py-4 text-sm text-accent">{row.name}</td>
                   <td className="px-6 py-4 text-sm">
                     {row.ownerName && <p className="text-tertiary">{row.ownerName}</p>}
@@ -201,7 +195,7 @@ export const CharactersTab = () => {
         ) : (
           <table className="w-full table-auto min-w-[700px]">
             <SortableHead
-              theadClassName="sticky top-0 bg-panel z-10"
+              theadClassName="sticky top-0 bg-panel z-sticky"
               cols={[
                 { label: "Name",          field: "name"              },
                 { label: "Discord ID",    field: "userId"            },
@@ -209,30 +203,32 @@ export const CharactersTab = () => {
                 { label: "Participation", field: "participationRate" },
               ]}
               sort={charSort}
-              onSort={(f) => toggleSort(charSort, f, setCharSort)}
+              onSort={(f) => { toggleSort(charSort, f, setCharSort); setCharPage(1); }}
               onSelectAll={() => toggleAll(pagedChars.map((c) => `${c.userId}|${c.name}`), selChars, setSelChars)}
               allSelected={pagedChars.length > 0 && pagedChars.every((c) => selChars.has(`${c.userId}|${c.name}`))}
               someSelected={pagedChars.some((c) => selChars.has(`${c.userId}|${c.name}`))}
             />
             <tbody>
-              {pagedChars.map((char) => (
+              {pagedChars.map((char) => {
+                const open = openRowProps(() => openCharDetail(char));
+                return (
                 <tr
                   key={`${char.userId}-${char.name}`}
-                  onClick={() => openCharDetail(char)}
-                  className="border-t border-tertiary/[6%] hover:bg-background/40 transition-colors cursor-pointer"
+                  {...open}
+                  className={cn(rowClass({ ticked: selChars.has(`${char.userId}|${char.name}`) }), open.className)}
                 >
-                  <td className="pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
+                  <td className="pl-4 md:pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={selChars.has(`${char.userId}|${char.name}`)}
                       onChange={() => toggleSel(selChars, `${char.userId}|${char.name}`, setSelChars)}
                     />
                   </td>
-                  <td className="px-6 py-4 text-sm text-accent">{char.name}</td>
-                  <td className="px-6 py-4 text-xs text-tertiary/50 font-mono">
+                  <td className="px-4 md:px-6 py-4 text-sm text-accent">{char.name}</td>
+                  <td className="px-4 md:px-6 py-4 text-xs text-tertiary/50 font-mono">
                     <CopyId id={char.userId} />
                   </td>
-                  <td className="px-6 py-4 text-sm text-tertiary">{char.memberSince}</td>
-                  <td className="px-6 py-4 text-sm">
+                  <td className="px-4 md:px-6 py-4 text-sm text-tertiary">{char.memberSince}</td>
+                  <td className="px-4 md:px-6 py-4 text-sm">
                     <span className={cn(char.participationRate === 100 && "text-accent")}>
                       {char.participationRate}%
                     </span>
@@ -241,10 +237,12 @@ export const CharactersTab = () => {
                     </span>
                   </td>
                   <RowActions
+                    deleteKind="unlink"
                     onDelete={() => setUnlinkModal({ isOpen: true, char })}
                   />
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}

@@ -29,6 +29,6 @@ When a page's state changes, `get` its row and `update` it. Brian changes states
 ## Every page
 
 - Short and plain, real Saku data only, nothing made up; upright phone frames for anything he picks.
-- Saku's look: the colours and Karla from [webapp.md](webapp.md#tailwind-theme).
+- Saku's look: the colours and Karla from [webapp-theme.md](webapp-theme.md).
 - Number every question (Q1, Q2 ...) so he can answer by number. No em dashes.
 - Load the `artifact-design` skill before writing the page.

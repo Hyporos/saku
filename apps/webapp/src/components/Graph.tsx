@@ -38,14 +38,16 @@ const Graph = ({ scores }: GraphProps) => {
     }
 
     return (
-      <div className="flex flex-col bg-background rounded-lg drop-shadow-[0_0_4px_rgba(0,0,0,0.25)] space-y-1 p-4">
+      <div className="flex flex-col bg-background rounded-control shadow-popover space-y-1 p-4">
         <p className="text-tertiary font-light">{label}</p>
         <p className="text-accent text-sm font-light">Score : {payload[0].value}</p>
       </div>
     );
   };
 
+  // A picture to a screen reader: the Previous Scores list beside it reads out the numbers
   return (
+    <div role="img" aria-label="Culvert scores, last 8 weeks" className="w-full h-full">
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart
         width={500}
@@ -106,6 +108,7 @@ const Graph = ({ scores }: GraphProps) => {
         />
       </AreaChart>
     </ResponsiveContainer>
+    </div>
   );
 };
 

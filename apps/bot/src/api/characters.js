@@ -136,7 +136,7 @@ router.patch("/admin/characters/:userId/:name", async (req, res) => {
 
     const detailsParts = [];
     if (nameChanged) detailsParts.push(`Renamed from ${existingChar.name} to ${canonicalName}`);
-    if (memberSinceChanged) detailsParts.push(`Member Since updated from ${existingChar.memberSince || "—"} to ${nextMemberSince || "—"}`);
+    if (memberSinceChanged) detailsParts.push(`Member Since updated from ${existingChar.memberSince || "-"} to ${nextMemberSince || "-"}`);
     if (graphColorChanged) {
       detailsParts.push(
         `Graph Color updated from ${graphColorName(existingChar.graphColor)} to ${graphColorName(nextGraphColor)}`

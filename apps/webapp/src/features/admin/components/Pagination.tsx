@@ -9,13 +9,13 @@ interface PaginationProps {
 }
 
 export const Pagination = ({ page, total, pageCount, onPrev, onNext }: PaginationProps) => (
-  <div className="flex items-center justify-between px-6 py-3 border-t border-tertiary/[6%]">
-    <span className="text-xs text-tertiary/40">
+  <div className="flex items-center justify-between px-4 md:px-6 py-3 border-t border-tertiary/[6%]">
+    <span className="text-xs text-tertiary/50">
       {total === 0 ? "No results" : `Page ${page} of ${pageCount}`}
     </span>
     <div className="flex gap-2">
       <Button
-        variant={page <= 1 ? "tertiary" : "secondary"}
+        variant="secondary"
         size="sm"
         disabled={page <= 1}
         onClick={onPrev}
@@ -24,7 +24,7 @@ export const Pagination = ({ page, total, pageCount, onPrev, onNext }: Paginatio
         Prev
       </Button>
       <Button
-        variant={page >= pageCount ? "tertiary" : "secondary"}
+        variant="secondary"
         size="sm"
         disabled={page >= pageCount}
         onClick={onNext}

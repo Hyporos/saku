@@ -4,11 +4,13 @@ import { getCulvertWednesday } from "../../../lib/culvertWeek";
 import { BOT_API } from "../constants";
 import { useAdminData } from "../dataContext";
 import { useNotifications } from "../../../context/notifications";
+import { isSessionExpired } from "../../../context/auth";
 import { useLightbox } from "./useLightbox";
 import {
   SCAN_CONCURRENCY,
   aggregateScans,
   deriveExtras,
+  duplicateToast,
   mergeRescan,
   scanWeekLabel,
   settleWithLimit,
@@ -68,6 +70,9 @@ const scanImage = async (img: ScanImageFile, week: string) => {
   return data;
 };
 
+const EXCEPTION_FAILED = "Failed to create exception";
+const CORRECT_FAILED = "Failed to correct score";
+
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export function useScanner() {
@@ -94,6 +99,11 @@ export function useScanner() {
   const [exceptionModal, setExceptionModal] = useState<{ exception: string; fingerprint?: string } | null>(null);
   const [exceptionCharInput, setExceptionCharInput] = useState("");
   const [exceptionSaving, setExceptionSaving] = useState(false);
+  // A failed save, shown under the dialog's field as well as in a toast
+  const [exceptionError, setExceptionError] = useState<string | null>(null);
+  const [correctError, setCorrectError] = useState<string | null>(null);
+  // Every image failed: the images stay, with the error block and Retry in the upload card
+  const [scanFailed, setScanFailed] = useState(false);
   const [mainBusy, setMainBusy] = useState<Set<string>>(new Set());
   const [finalizeWarnModal, setFinalizeWarnModal] = useState<{ notFound: string[]; anomalies: string[]; missing: string[] } | null>(null);
   const [lastScan, setLastScan] = useState<SavedScan | null>(null);
@@ -125,14 +135,17 @@ export function useScanner() {
       }
     }
 
-    for (const name of duplicateNames) {
-      notify("error", `Duplicate image — ${name}`);
-    }
+    // One toast for the whole drop, however many were already there
+    if (duplicateNames.length > 0) notify("error", duplicateToast(duplicateNames.length));
 
-    if (toAdd.length > 0) setImages((prev) => [...prev, ...toAdd]);
+    if (toAdd.length > 0) {
+      setScanFailed(false);
+      setImages((prev) => [...prev, ...toAdd]);
+    }
   }, [notify]);
 
   const removeImage = (index: number) => {
+    setScanFailed(false);
     setImages((prev) => {
       fingerprintsRef.current.delete(prev[index].fingerprint);
       URL.revokeObjectURL(prev[index].preview);
@@ -175,6 +188,7 @@ export function useScanner() {
 
   const startScan = async () => {
     if (images.length === 0) return;
+    setScanFailed(false);
     setPhase("scanning");
     setResults(null);
     setFailedImages([]);
@@ -238,8 +252,12 @@ export function useScanner() {
     }
 
     if (aggregated.totalScanned === 0 && failed.length === images.length) {
-      notify("error", "No data could be retrieved from the uploaded images");
-      resetAll();
+      // A session that ended mid-scan goes to the login page, which says so
+      if (!scanResults.some((r) => r.status === "rejected" && isSessionExpired(r.reason))) {
+        notify("error", "No data could be retrieved from the uploaded images");
+      }
+      setPhase("idle");
+      setScanFailed(true);
       return;
     }
 
@@ -270,8 +288,8 @@ export function useScanner() {
       notify("success", `${img.file.name || "Image"} rescanned successfully`);
       refreshUsers();
       refreshActionLog();
-    } catch {
-      notify("error", `Failed to rescan ${img.file.name || "image"}`);
+    } catch (e) {
+      if (!isSessionExpired(e)) notify("error", `Failed to rescan ${img.file.name || "image"}`);
     } finally {
       setRescanningSingle((prev) => { const n = new Set(prev); n.delete(img.fingerprint); return n; });
     }
@@ -301,8 +319,8 @@ export function useScanner() {
         refreshActionLog();
         const img = images.find((i) => i.fingerprint === fingerprint);
         if (img) await rescanSingle(img);
-      } catch {
-        notify("error", `Failed to link "${main}" to ${character}`);
+      } catch (e) {
+        if (!isSessionExpired(e)) notify("error", `Failed to link "${main}" to ${character}`);
       }
     });
 
@@ -320,20 +338,23 @@ export function useScanner() {
         setResults((prev) => (prev ? { ...prev, learned: prev.learned.filter((l) => l.id !== item.id) } : prev));
         notify("success", `Undid "${item.key}" → ${item.name}. Its score this week stays.`);
         refreshActionLog();
-      } catch {
-        notify("error", `Failed to undo "${item.key}"`);
+      } catch (e) {
+        if (!isSessionExpired(e)) notify("error", `Failed to undo "${item.key}"`);
       }
     });
 
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
   // Exceptions, corrections, finalize
 
-  const closeExceptionModal = () => { setExceptionModal(null); setExceptionCharInput(""); };
-  const closeCorrectModal = () => { setCorrectModal(null); setCorrectInput(""); };
+  const closeExceptionModal = () => { setExceptionModal(null); setExceptionCharInput(""); setExceptionError(null); };
+  const closeCorrectModal = () => { setCorrectModal(null); setCorrectInput(""); setCorrectError(null); };
+  const changeExceptionCharInput = (v: string) => { setExceptionCharInput(v); setExceptionError(null); };
+  const changeCorrectInput = (v: string) => { setCorrectInput(v); setCorrectError(null); };
 
   const handleCreateException = async () => {
     if (!exceptionModal || !exceptionCharInput.trim()) return;
     setExceptionSaving(true);
+    setExceptionError(null);
     try {
       await axios.post(
         `${BOT_API}/bot/api/admin/exceptions`,
@@ -367,8 +388,11 @@ export function useScanner() {
       for (const img of imagesToRescan) {
         rescanSingle(img);
       }
-    } catch {
-      notify("error", "Failed to create exception");
+    } catch (e) {
+      if (!isSessionExpired(e)) {
+        setExceptionError(EXCEPTION_FAILED);
+        notify("error", EXCEPTION_FAILED);
+      }
     } finally {
       setExceptionSaving(false);
     }
@@ -379,6 +403,7 @@ export function useScanner() {
     const newScore = Number(correctInput);
     if (!Number.isFinite(newScore) || newScore < 0) return;
     setCorrecting(true);
+    setCorrectError(null);
     try {
       await flushWeek(correctModal.week);
       await axios.patch(
@@ -398,8 +423,11 @@ export function useScanner() {
       notify("success", `${correctModal.name} score corrected to ${newScore.toLocaleString()}`);
       refreshUsers();
       closeCorrectModal();
-    } catch {
-      notify("error", "Failed to correct score");
+    } catch (e) {
+      if (!isSessionExpired(e)) {
+        setCorrectError(CORRECT_FAILED);
+        notify("error", CORRECT_FAILED);
+      }
     } finally {
       setCorrecting(false);
     }
@@ -416,7 +444,7 @@ export function useScanner() {
       );
 
       if (data.success) {
-        notify("success", `Finalized — ${data.submitted}/${data.total} scores submitted`);
+        notify("success", `Finalized: ${data.submitted}/${data.total} scores submitted`);
         refreshActionLog();
         resetAll();
         return;
@@ -424,7 +452,7 @@ export function useScanner() {
       notify("info", `${data.missedCharacters.length} characters still missing scores`);
     } catch (err) {
       const msg = axios.isAxiosError(err) ? err.response?.data?.error : "Finalize failed";
-      notify("error", msg ?? "Finalize failed");
+      if (!isSessionExpired(err)) notify("error", msg ?? "Finalize failed");
     } finally {
       setFinalizing(false);
     }
@@ -440,6 +468,7 @@ export function useScanner() {
     }
     images.forEach((img) => URL.revokeObjectURL(img.preview));
     fingerprintsRef.current.clear();
+    setScanFailed(false);
     setImages([]);
     setPhase("idle");
     setResults(null);
@@ -487,8 +516,9 @@ export function useScanner() {
   return {
     images, week, setWeek, phase, progress, results, failedImages, finalizing,
     removeConfirmIdx, setRemoveConfirmIdx, scanDuration, tableSort, rescanningSingle, imageHasNotFound,
-    correctModal, setCorrectModal, correctInput, setCorrectInput, correcting, closeCorrectModal,
-    exceptionModal, setExceptionModal, exceptionCharInput, setExceptionCharInput, exceptionSaving, closeExceptionModal,
+    correctModal, setCorrectModal, correctInput, setCorrectInput: changeCorrectInput, correcting, closeCorrectModal, correctError,
+    exceptionModal, setExceptionModal, exceptionCharInput, setExceptionCharInput: changeExceptionCharInput, exceptionSaving, closeExceptionModal, exceptionError,
+    scanFailed,
     mainBusy, finalizeWarnModal, setFinalizeWarnModal, lastScan, viewingLastScan, lightbox,
     addImages, removeImage, startScan, rescanSingle, linkMain, undoLearned,
     handleCreateException, handleCorrect, handleFinalize, resetAll, viewLastScan, toggleTableSort,

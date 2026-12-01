@@ -4,9 +4,11 @@
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Karla:ital,wght@0,200..800;1,200..800&display=swap"
+  <link href="https://fonts.googleapis.com/css2?family=Karla:wght@300..600&display=swap"
     rel="stylesheet">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#292A30" />
@@ -14,8 +16,13 @@
   <title>Saku</title>
 </head>
 
-<body>
-  <div id="root"></div>
+<body style="margin:0;background:#292A30">
+  <!-- First paint until the app draws: the still logo on the page colour -->
+  <div id="root">
+    <div style="display:flex;align-items:center;justify-content:center;height:100dvh;background:#292A30">
+      <img src="/src/assets/logo.webp" width="56" height="56" alt="" />
+    </div>
+  </div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

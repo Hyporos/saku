@@ -51,7 +51,7 @@ export const ViewSwitch = <T extends string>({ label, options, value, onChange }
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-tertiary/20 bg-background p-0.5"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-control border border-tertiary/20 bg-background p-0.5"
     >
       {options.map((option, i) => {
         const checked = option.value === value;

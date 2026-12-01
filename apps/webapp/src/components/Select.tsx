@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useId, type KeyboardEvent } from "react";
 import { FaChevronDown } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { Button } from "./Button";
+import { usePresence } from "../hooks/usePresence";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -29,6 +30,10 @@ interface SelectProps {
   compact?: boolean;
   // When true: label renders as text-tertiary when the first (default) option is selected, text-white otherwise
   subtle?: boolean;
+  // Dimmed and out of reach, like a disabled button
+  disabled?: boolean;
+  // Red edge and aria-invalid, as the date button shows a date the form refuses
+  invalid?: boolean;
 }
 
 const TYPEAHEAD_RESET_MS = 600;
@@ -47,27 +52,16 @@ const Select = ({
   className,
   compact,
   subtle,
+  disabled,
+  invalid,
 }: SelectProps) => {
   const [open, setOpen] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [animating, setAnimating] = useState(false);
+  const { mounted: visible, shown: animating } = usePresence(open, "popover");
   const [active, setActive] = useState(-1);
   const ref = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const listId = useId();
-
-  // Animation lifecycle — same pattern as DatePicker/WarningModal
-  useEffect(() => {
-    if (open) {
-      setVisible(true);
-      requestAnimationFrame(() => requestAnimationFrame(() => setAnimating(true)));
-    } else {
-      setAnimating(false);
-      const t = setTimeout(() => setVisible(false), 180);
-      return () => clearTimeout(t);
-    }
-  }, [open]);
 
   // Close on outside click — use capture phase so it fires before any stopPropagation
   useEffect(() => {
@@ -165,11 +159,14 @@ const Select = ({
         aria-controls={listId}
         aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
         aria-label={label ? `${label}: ${shownLabel}` : undefined}
+        aria-invalid={invalid || undefined}
+        disabled={disabled}
         className={cn(
           "w-full justify-between gap-2.5",
           open && "bg-tertiary/[8%] border-tertiary/40 text-white",
           subtle && selectedIndex === 0 && !open && "text-tertiary",
           subtle && selectedIndex !== 0 && !open && "text-white",
+          invalid && "border-danger-text hover:border-danger-text focus-visible:ring-danger-text",
         )}
       >
         {variant === "color" && selected?.color && (
@@ -187,10 +184,10 @@ const Select = ({
         )}
         <span className="flex-1 text-left text-sm truncate">{shownLabel}</span>
         <FaChevronDown
-          size={9}
+          size={10}
           aria-hidden
           className={cn(
-            "flex-shrink-0 ml-auto text-current opacity-50 transition-all duration-150",
+            "flex-shrink-0 ml-auto text-current opacity-50 transition-all duration-fast",
             open && "rotate-180 opacity-80"
           )}
         />
@@ -204,7 +201,7 @@ const Select = ({
         aria-label={label}
         hidden={!visible}
         className={cn(
-          "absolute top-full mt-1 z-50 bg-panel border border-tertiary/[8%] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] py-1 min-w-full max-h-64 overflow-y-auto transition-all duration-[180ms]",
+          "absolute top-full mt-1 z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover py-1 min-w-full max-h-64 overflow-y-auto transition-all duration-popover",
           align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left",
           animating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-1"
         )}
@@ -239,7 +236,7 @@ const Select = ({
               <img
                 src={opt.iconUrl}
                 alt=""
-                className="w-5 h-5 rounded-full object-cover flex-shrink-0"
+                className="w-4 h-4 rounded-full object-cover flex-shrink-0"
               />
             )}
             {opt.label}

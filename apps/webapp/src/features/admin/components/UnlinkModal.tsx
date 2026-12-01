@@ -55,7 +55,7 @@ export const UnlinkModal = ({ mode }: UnlinkModalProps) => {
     <WarningModal
       isOpen={isOpen}
       colorVariant="red"
-      icon={<FaUnlink size={13} className="text-danger" />}
+      icon={<FaUnlink size={16} className="text-danger" />}
       title={subject ? <span>Unlink <span className="text-danger-text">{subject}</span>?</span> : "Unlink?"}
       description={
         batch

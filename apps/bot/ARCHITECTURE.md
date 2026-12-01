@@ -1,6 +1,6 @@
 # Saku bot — architecture
 
-Last updated: 2026-11-28
+Last updated: 2026-12-01
 
 How the bot is laid out, why, and the rules that keep it that way. Read this before moving a file or
 adding a folder. `AGENTS.md` at the repo root holds the rules for the whole repo and points here for
@@ -19,7 +19,7 @@ src/
   commands/<cat>/     one file per TOP-LEVEL command (culvert, event, fun, user, utility)
   events/             discord.js event handlers, auto-loaded
   schemas/            mongoose models, one per collection
-  config/             ids.js (roles, channels, emojis), levels.js, chat.js (chat's daily limits)
+  config/             ids.js (roles, channels, emojis), brand.js (Saku's pink and footer icon), levels.js, chat.js (chat's daily limits)
 
   domain/               business logic with NO discord.js types
     culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs and the one rankings lookup (throttled, cached, each request under a hard time limit)
@@ -372,6 +372,8 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 | Setting a week's score, finalizing, linking and renaming | `domain/culvert/scores.js`, `finalize.js`, `roster.js` |
 | API validators, `fail`, `objectId`, `getGuild` | `api/shared.js` |
 | Pagination chevrons | `EMOJIS.NAV` in `config/ids.js` |
+| The paging row the image and embed boards share (first, previous, next, last) | `createPaginationRow` in `lib/pagination.js` |
+| Saku's pink (`ACCENT`) and the footer icon (`SAKU_ICON`) | `config/brand.js` |
 | Chat's daily turn cap and spend ceiling | `config/chat.js` |
 | The primary graph colour (`255,189,213`, Saku pink) | `GRAPH_COLOR` in `domain/culvert/chart.js` |
 

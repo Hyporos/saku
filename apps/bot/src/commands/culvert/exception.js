@@ -65,6 +65,6 @@ module.exports = {
       actorId: String(interaction.user.id),
     });
 
-    await interaction.reply(`**${exceptionOption}** has been set as an exception for **${linkedName}**`);
+    await interaction.reply(`Set **${exceptionOption}** as an exception for **${linkedName}**`);
   },
 };

@@ -42,4 +42,4 @@ export const GRAPH_COLORS = [
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-export const inputCls = `bg-background rounded-lg px-4 py-2.5 text-sm text-white transition-colors w-full ${FIELD_EDGE}`;
+export const inputCls = `bg-background rounded-control px-4 py-2.5 text-sm text-white transition-colors w-full ${FIELD_EDGE}`;

@@ -1,4 +1,15 @@
+const {
+  ContainerBuilder,
+  TextDisplayBuilder,
+  SeparatorBuilder,
+  SectionBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+} = require("discord.js");
 const { CHANNELS, ROLES } = require("../config/ids.js");
+const { ACCENT } = require("../config/brand.js");
+
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const CHECKLIST_CHANNEL_ID = CHANNELS.REMINDERS_SCAN;
@@ -15,42 +26,28 @@ const CHECKLIST_ITEMS = [
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const buildChecklistMessage = (completions = new Map()) => {
-  const sections = [];
+  const container = new ContainerBuilder()
+    .setAccentColor(ACCENT)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent("## Weekly Checklist\nHere are this week's tasks. Mark each one as done when complete.")
+    )
+    .addSeparatorComponents(new SeparatorBuilder());
 
-  for (let i = 0; i < CHECKLIST_ITEMS.length; i++) {
-    const item = CHECKLIST_ITEMS[i];
+  CHECKLIST_ITEMS.forEach((item, i) => {
     const completedBy = completions.get(item.id) ?? null;
-
     const button = completedBy
-      ? { type: 2, custom_id: item.id, label: completedBy, style: 3 }
-      : { type: 2, custom_id: item.id, label: "Mark Done", style: 2 };
+      ? new ButtonBuilder().setCustomId(item.id).setLabel(completedBy).setStyle(ButtonStyle.Success)
+      : new ButtonBuilder().setCustomId(item.id).setLabel("Mark Done").setStyle(ButtonStyle.Secondary);
 
-    if (i > 0) sections.push({ type: 14, divider: true, spacing: 1 });
+    if (i > 0) container.addSeparatorComponents(new SeparatorBuilder());
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`**${item.title}**`))
+        .setButtonAccessory(button)
+    );
+  });
 
-    sections.push({
-      type: 9,
-      components: [{ type: 10, content: `**${item.title}**` }],
-      accessory: button,
-    });
-  }
-
-  return {
-    flags: 1 << 15,
-    components: [
-      {
-        type: 17,
-        accent_color: 0xffc3c5,
-        components: [
-          {
-            type: 10,
-            content: "## Weekly Checklist\nHere are this week's tasks. Mark each one as done when complete.",
-          },
-          { type: 14, divider: true, spacing: 2 },
-          ...sections,
-        ],
-      },
-    ],
-  };
+  return { flags: MessageFlags.IsComponentsV2, components: [container] };
 };
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //

@@ -47,7 +47,7 @@ const run = async (sub, { count, user = null, by = MEMBER, bee = false } = {}) =
 
   const reply = await run("subtract", { count: 50, user: MEMBER, by: BEE, bee: true });
   check("subtracting more than the total floors at zero", events.rows.get(MEMBER)?.mobcount === 0, `got ${events.rows.get(MEMBER)?.mobcount}`);
-  check("...and says so", /now have 0 mobs/.test(reply), reply);
+  check("...and says so", /now have 0$/.test(reply), reply);
 
   const missing = await run("subtract", { count: 1, user: "300000000000000009", by: BEE, bee: true });
   check("subtracting from someone with no total creates nothing", !events.rows.has("300000000000000009") && /not found/.test(missing));

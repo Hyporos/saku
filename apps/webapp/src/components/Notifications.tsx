@@ -3,6 +3,8 @@ import { FaCheck, FaTimes, FaInfoCircle } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { useNotificationList, useNotifications, type NotificationItem, type NotificationType } from "../context/notifications";
 import { Button } from "./Button";
+import { DURATION } from "../lib/tokens";
+import { prefersReducedMotion } from "../hooks/usePresence";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -24,7 +26,7 @@ const STYLES: Record<NotificationType, { icon: string; bar: string; ring: string
     ring: "bg-danger/10",
   },
   info: {
-    icon: "text-tertiary/70",
+    icon: "text-tertiary-heading",
     bar:  "bg-tertiary/40",
     ring: "bg-tertiary/10",
   },
@@ -34,6 +36,14 @@ const STYLES: Record<NotificationType, { icon: string; bar: string; ring: string
 
 const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => void }) => {
   const [visible, setVisible] = useState(false);
+  // Hovered or focused: the countdown waits until the person is done with it
+  const [held, setHeld] = useState(false);
+  const { pause, resume } = useNotifications();
+  const hold = (on: boolean) => {
+    setHeld(on);
+    if (on) pause(item.id);
+    else resume(item.id);
+  };
   const Icon = ICON[item.type];
   const style = STYLES[item.type];
 
@@ -46,9 +56,13 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
 
   return (
     <div
+      onMouseEnter={() => hold(true)}
+      onMouseLeave={() => hold(false)}
+      onFocus={() => hold(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hold(false); }}
       className={cn(
-        "relative flex items-start gap-3 w-[320px] bg-panel border border-tertiary/[8%] rounded-xl px-4 py-3.5 drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)] overflow-hidden",
-        "transition-all duration-300 ease-out",
+        "relative flex items-start gap-3 w-[320px] max-w-[calc(100vw-2rem)] bg-panel border border-tertiary/[8%] rounded-panel px-4 py-3.5 shadow-dialog overflow-hidden",
+        "transition-all duration-panel ease-out",
         isOut
           ? "opacity-0 translate-x-4 pointer-events-none"
           : "opacity-100 translate-x-0"
@@ -59,7 +73,7 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
         <ProgressBar
           duration={item.duration ?? 4000}
           color={style.bar}
-          paused={!!item.exiting}
+          paused={!!item.exiting || held}
         />
       )}
 
@@ -82,9 +96,9 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
         variant="tertiary"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="hit-area absolute top-3 right-3 h-auto w-auto p-0 border-0 text-tertiary/40 hover:text-tertiary/80"
+        className="hit-area absolute top-3 right-3 h-auto w-auto p-0 border-0 text-tertiary/50 hover:text-white"
       >
-        <FaTimes size={10} />
+        <FaTimes size={12} />
       </Button>
     </div>
   );
@@ -101,24 +115,13 @@ const ProgressBar = ({
   color: string;
   paused: boolean;
 }) => {
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = barRef.current;
-    if (!el) return;
-    requestAnimationFrame(() => {
-      el.style.transition = `width ${duration}ms linear`;
-      el.style.width = "0%";
-    });
-  }, [duration]);
-
+  // Shrinks from the right with a transform; hidden when motion is reduced, where it could only jump to empty
   return (
-    <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-tertiary/10">
+    <div aria-hidden className="absolute bottom-0 left-0 right-0 h-[2px] bg-tertiary/10 motion-reduce:hidden">
       <div
-        ref={barRef}
-        className={cn("h-full rounded-full", color)}
+        className={cn("h-full rounded-full origin-left animate-countdown", color)}
         style={{
-          width: "100%",
+          animationDuration: `${duration}ms`,
           animationPlayState: paused ? "paused" : "running",
         }}
       />
@@ -137,6 +140,7 @@ const Notifications = () => {
 
   useLayoutEffect(() => {
     const nextTops = new Map<string, number>();
+    const still = prefersReducedMotion();
 
     notifications.forEach((item) => {
       const el = itemRefs.current.get(item.id);
@@ -149,13 +153,13 @@ const Notifications = () => {
       if (prevTop === undefined) return;
 
       const deltaY = prevTop - currentTop;
-      if (deltaY === 0) return;
+      if (deltaY === 0 || still) return;
 
       el.style.transition = "none";
       el.style.transform = `translateY(${deltaY}px)`;
 
       requestAnimationFrame(() => {
-        el.style.transition = "transform 240ms ease";
+        el.style.transition = `transform ${DURATION.panel}ms ease-out`;
         el.style.transform = "translateY(0)";
       });
     });
@@ -174,7 +178,7 @@ const Notifications = () => {
     <div className="sr-only" aria-live="assertive">
       {live.filter((n) => n.type === "error").map((n) => <p key={n.id}>{n.message}</p>)}
     </div>
-    <div className="fixed bottom-5 right-5 z-[200] flex flex-col gap-3 pointer-events-none">
+    <div className="toast-stack fixed bottom-5 right-5 z-toast flex flex-col gap-3 pointer-events-none">
       {notifications.map((item) => (
         <div
           key={item.id}

@@ -14,6 +14,9 @@ export interface AdminDataValue {
   openCharDetail: (char: CharDetail, fromUser?: UserDetail, fromChar?: CharDetail, fromSection?: "scores" | "exceptions") => void;
   liveCharacters: CharDetail[];
   liveScores: LiveScore[];
+  /** The users fetch, which every character and score comes from, is under way or failed. */
+  usersLoading: boolean;
+  usersError: boolean;
   activeToolSection: ToolSection | null;
   /** Sends, and waits for, any waiting delete that names one of these weeks (scoreWeek), before a score write for them. */
   flushScoreWeeks: (weeks: Iterable<string> | ((week: string) => boolean)) => Promise<void>;
