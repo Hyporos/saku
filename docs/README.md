@@ -17,6 +17,7 @@ Every Saku doc, what it covers, and when to read and update it. Start with [AGEN
 | [decisions.md](decisions.md) | The index of numbered decisions (the entries are in `docs/decisions/`, in parts by number) and the Open decisions | Before questioning a choice or starting an open item | A decision is made, a pick comes back, an open item is answered |
 | [artifacts.md](artifacts.md) | The Saku hub and the Master Index rows | Making a page for Brian | The filing protocol changes |
 | [backlog.md](backlog.md) | Half-built features and the major upgrades | Planning work | Something is finished or found half built |
+| [design-moments.md](design-moments.md) | The working list of the design pass, with its parts in `docs/design-moments/`: every screen, control, state and movement, and whether it is a round question, a fix, a build or already decided | During the design pass, before drawing a round or fixing a detail | A round is picked or a fix ships; the list is deleted when the pass closes |
 
 ## The product
 
