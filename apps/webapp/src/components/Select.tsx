@@ -1,5 +1,5 @@
+import { IconChevronDown } from "./icons";
 import { useState, useRef, useEffect, useId, type KeyboardEvent } from "react";
-import { FaChevronDown } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { Button } from "./Button";
 import { usePresence } from "../hooks/usePresence";
@@ -34,6 +34,10 @@ interface SelectProps {
   disabled?: boolean;
   // Red edge and aria-invalid, as the date button shows a date the form refuses
   invalid?: boolean;
+  // A small grey word before the choice, in small text ("Sort", decision 49)
+  lead?: string;
+  // The trigger is the choice itself as a pink title with a small arrow, no box (the dashboard's name, decision 55)
+  asTitle?: boolean;
 }
 
 const TYPEAHEAD_RESET_MS = 600;
@@ -54,6 +58,8 @@ const Select = ({
   subtle,
   disabled,
   invalid,
+  lead,
+  asTitle,
 }: SelectProps) => {
   const [open, setOpen] = useState(false);
   const { mounted: visible, shown: animating } = usePresence(open, "popover");
@@ -148,7 +154,7 @@ const Select = ({
       {/* Trigger — Button secondary base */}
       <Button
         type="button"
-        variant="secondary"
+        variant={asTitle ? "inline" : "secondary"}
         size={compact ? "sm" : "md"}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
@@ -162,8 +168,11 @@ const Select = ({
         aria-invalid={invalid || undefined}
         disabled={disabled}
         className={cn(
-          "w-full justify-between gap-2.5",
-          open && "bg-tertiary/[8%] border-tertiary/40 text-white",
+          "hit-area",
+          asTitle
+            ? "max-w-full justify-start text-xl leading-7 font-medium text-accent hover:text-white"
+            : "w-full justify-between gap-2.5",
+          !asTitle && open && "bg-tertiary/[8%] border-tertiary/40 text-white",
           subtle && selectedIndex === 0 && !open && "text-tertiary",
           subtle && selectedIndex !== 0 && !open && "text-white",
           invalid && "border-danger-text hover:border-danger-text focus-visible:ring-danger-text",
@@ -182,12 +191,14 @@ const Select = ({
             className="w-4 h-4 rounded-full object-cover flex-shrink-0"
           />
         )}
-        <span className="flex-1 text-left text-sm truncate">{shownLabel}</span>
-        <FaChevronDown
-          size={10}
+        {lead && <span className="text-xs text-tertiary-heading flex-shrink-0">{lead}</span>}
+        <span className={cn("text-left truncate", !asTitle && "flex-1", asTitle ? "" : lead ? "text-xs" : "text-sm")}>{shownLabel}</span>
+        <IconChevronDown
+          size="chevron"
           aria-hidden
           className={cn(
-            "flex-shrink-0 ml-auto text-current opacity-50 transition-all duration-fast",
+            "flex-shrink-0 text-current transition-[transform,opacity] duration-fast motion-reduce:transition-none",
+            asTitle ? "opacity-70" : "ml-auto opacity-50",
             open && "rotate-180 opacity-80"
           )}
         />
@@ -201,9 +212,9 @@ const Select = ({
         aria-label={label}
         hidden={!visible}
         className={cn(
-          "absolute top-full mt-1 z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover py-1 min-w-full max-h-64 overflow-y-auto transition-all duration-popover",
+          "absolute top-full mt-1 z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover py-1 min-w-full max-h-64 overflow-y-auto transition-opacity duration-popover",
           align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left",
-          animating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-1"
+          animating ? "opacity-100" : "opacity-0"
         )}
       >
         {options.map((opt, i) => (

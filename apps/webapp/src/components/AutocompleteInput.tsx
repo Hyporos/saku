@@ -1,3 +1,4 @@
+import { InvalidMark } from "./InvalidMark";
 import { useState, useRef, useEffect } from "react";
 import { cn } from "../lib/utils";
 import { usePresence } from "../hooks/usePresence";
@@ -127,14 +128,16 @@ const AutocompleteInput = ({
         placeholder={placeholder}
         autoComplete="off"
         autoFocus={autoFocus}
+        data-autofocus={autoFocus || undefined}
         aria-invalid={invalid || undefined}
         className={inputClassName}
       />
+      {invalid && <InvalidMark className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-danger-text" />}
       {visible && (
         <div
           className={cn(
-            "absolute left-0 right-0 top-full mt-1.5 z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover overflow-hidden origin-top-left transition-all duration-popover",
-            animating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-1"
+            "absolute left-0 right-0 top-full mt-1.5 z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover overflow-hidden transition-opacity duration-popover",
+            animating ? "opacity-100" : "opacity-0"
           )}
         >
           {matches.map((name, i) => (

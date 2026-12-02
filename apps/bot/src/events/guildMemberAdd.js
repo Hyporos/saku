@@ -3,6 +3,7 @@ const dayjs = require("dayjs");
 const relativeTime = require("dayjs/plugin/relativeTime");
 dayjs.extend(relativeTime);
 const { CHANNELS } = require("../config/ids.js");
+const { SUCCESS } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -25,7 +26,7 @@ Then comment: Preferred Name / IGN / Reason for joining (e.g. new member, bossin
     ).size;
 
     const log = new EmbedBuilder()
-      .setColor(0x85ff89)
+      .setColor(SUCCESS)
       .setAuthor({
         name: `${member.user.username}`,
         iconURL: `${member.displayAvatarURL()}`,

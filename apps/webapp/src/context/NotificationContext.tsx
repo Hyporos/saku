@@ -36,7 +36,7 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, exiting: true } : n))
     );
-    schedule(`${id}-remove`, exitDelay("panel"), () => {
+    schedule(`${id}-remove`, exitDelay("message"), () => {
       setNotifications((prev) => prev.filter((n) => n.id !== id));
     });
   }, [schedule]);

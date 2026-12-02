@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder, ComponentType } = require("discord.js");
 const { getAllCharacters } = require("../../domain/culvert/utils.js");
-const { SAKU_ICON } = require("../../config/brand.js");
+const { DANGER, SAKU_ICON } = require("../../config/brand.js");
 const { createPaginationRow, nextPage } = require("../../lib/pagination.js");
 
 const PAGE_SIZE = 8;
@@ -72,7 +72,7 @@ module.exports = {
 
     const createWosEmbed = () =>
       new EmbedBuilder()
-        .setColor(0xa30d0e)
+        .setColor(DANGER)
         .addFields({ name: "Wall of Shame", value: getParticipationRankings(), inline: false })
         .setFooter({ text: `Page ${page}/${maxPage} • Minimum rate of ${participationRateOption}%`, iconURL: SAKU_ICON });
 

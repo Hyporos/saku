@@ -1,5 +1,5 @@
+import { IconUnlink } from "../../../components/icons";
 import { useEffect, useState } from "react";
-import { FaUnlink } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import WarningModal from "../../../components/WarningModal";
 import { ARCHIVE_DAYS } from "../constants";
@@ -55,12 +55,12 @@ export const UnlinkModal = ({ mode }: UnlinkModalProps) => {
     <WarningModal
       isOpen={isOpen}
       colorVariant="red"
-      icon={<FaUnlink size={16} className="text-danger" />}
+      icon={<IconUnlink size="nav" className="text-danger" />}
       title={subject ? <span>Unlink <span className="text-danger-text">{subject}</span>?</span> : "Unlink?"}
       description={
         batch
-          ? `This unlinks the selected characters. Each one, scores included, is kept under Archived and can be restored there for ${ARCHIVE_DAYS} days.`
-          : `This unlinks the character. It is kept under Archived, scores included, and can be restored there for ${ARCHIVE_DAYS} days.`
+          ? `They move to Archived with their scores. You can restore them there for ${ARCHIVE_DAYS} days.`
+          : `It moves to Archived with its scores. You can restore it there for ${ARCHIVE_DAYS} days.`
       }
       variant="sensitive"
       confirmWord="unlink"

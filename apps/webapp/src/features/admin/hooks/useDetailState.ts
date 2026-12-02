@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { BOT_API } from "../constants";
-import { toInputDate } from "../utils";
+import { charEditsChanged, savedCharEdits } from "../utils";
 import type {
   CharDetail,
   CharEdits,
@@ -16,6 +16,8 @@ import type {
 } from "../types";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+const editsKey = (char: CharDetail) => `${char.userId}|${char.name}`;
 
 interface DetailStateInput {
   userData: UserDoc[];
@@ -37,11 +39,10 @@ export function useDetailState({ userData }: DetailStateInput) {
   const [userDetailCharSort, setUserDetailCharSort] = useState<SortState | null>(null);
   const [selUserDetailChars, setSelUserDetailChars] = useState<Set<string>>(new Set());
 
-  // ⎯⎯ Character detail — inline edits ⎯⎯ //
+  // ⎯⎯ Character detail — edits, saved together from the save bar (decision 50) ⎯⎯ //
   const [charEdits, setCharEdits] = useState<CharEdits>({ memberSince: "", avatar: "", graphColor: "" });
-  const [charEditsDirty, setCharEditsDirty] = useState(false);
-  const [memberSinceDirty, setMemberSinceDirty] = useState(false);
-  const [graphColorDirty, setGraphColorDirty] = useState(false);
+  // Which character the edits were started from, so a page never compares one character's edits with another's
+  const [charEditsFor, setCharEditsFor] = useState("");
 
   // ⎯⎯ Character detail — score view ⎯⎯ //
   const [detailScoreSort, setDetailScoreSort] = useState<SortState | null>({ field: "date", dir: "desc" });
@@ -55,6 +56,12 @@ export function useDetailState({ userData }: DetailStateInput) {
   const [ownerData, setOwnerData] = useState<OwnerData | null>(null);
   const [scoreInlineEdit, setScoreInlineEdit] = useState<ScoreInlineEditState | null>(null);
   const [selDetailScores, setSelDetailScores] = useState<Set<string>>(new Set());
+
+  // A change on the open character that is not saved yet: the save bar shows, and leaving asks first
+  const charDirty = !!charDetail && charEditsFor === editsKey(charDetail) && charEditsChanged(charEdits, charDetail);
+  const discardCharEdits = () => {
+    if (charDetail) setCharEdits(savedCharEdits(charDetail));
+  };
 
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
   // Effects
@@ -85,14 +92,10 @@ export function useDetailState({ userData }: DetailStateInput) {
   // Reset inline edits and score view when switching characters
   useEffect(() => {
     if (charDetail) {
-      setCharEdits({
-        memberSince: toInputDate(charDetail.memberSince),
-        avatar: charDetail.avatar ?? "",
-        graphColor: charDetail.graphColor ?? "255,189,213",
-      });
-      setCharEditsDirty(false);
-      setMemberSinceDirty(false);
-      setGraphColorDirty(false);
+      setCharEdits(savedCharEdits(charDetail));
+      setCharEditsFor(editsKey(charDetail));
+    } else {
+      setCharEditsFor("");
     }
     setDetailScoreSort({ field: "date", dir: "desc" });
     setDetailScorePage(1);
@@ -167,8 +170,7 @@ export function useDetailState({ userData }: DetailStateInput) {
     prevContext, setPrevContext,
     userMemberData, userDetailCharSort, setUserDetailCharSort,
     selUserDetailChars, setSelUserDetailChars,
-    charEdits, setCharEdits, charEditsDirty, setCharEditsDirty,
-    memberSinceDirty, setMemberSinceDirty, graphColorDirty, setGraphColorDirty,
+    charEdits, setCharEdits, charDirty, discardCharEdits,
     detailScoreSort, setDetailScoreSort, detailScorePage, setDetailScorePage,
     detailDateFrom, setDetailDateFrom, detailDateTo, setDetailDateTo,
     charApiData, charApiDataFor, charApiLoading, charApiError, ownerData,

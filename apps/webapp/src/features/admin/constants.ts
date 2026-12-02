@@ -18,6 +18,9 @@ export const DATE_SORT_FIELDS = new Set(["memberSince", "joinedAt", "unlinkedAt"
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
+// The graph colour a character has until one is picked
+export const DEFAULT_GRAPH_COLOR = "255,189,213";
+
 // The graph colors available via /graphcolor, stored as raw RGB strings.
 // Keep in sync with COLORS in apps/bot/src/commands/culvert/graphColor.js
 export const GRAPH_COLORS = [

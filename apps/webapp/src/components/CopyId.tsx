@@ -1,5 +1,5 @@
+import { IconCheck, IconCopy } from "./icons";
 import { useEffect, useRef, useState } from "react";
-import { FaCheck, FaCopy } from "react-icons/fa";
 import { cn } from "../lib/utils";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -37,9 +37,9 @@ const CopyId = ({ id, hideText }: { id: string; hideText?: boolean }) => {
     >
       {hideText ? <span className="hidden md:inline">{id}</span> : id}
       {copied ? (
-        <FaCheck size={10} aria-hidden className="text-accent" />
+        <IconCheck size="chevron" aria-hidden className="text-success" />
       ) : (
-        <FaCopy size={10} aria-hidden className="text-tertiary/50 group-hover/copy:text-white transition-colors duration-fast" />
+        <IconCopy size="chevron" aria-hidden className="text-tertiary/50 group-hover/copy:text-white transition-colors duration-fast" />
       )}
     </button>
   );

@@ -78,6 +78,7 @@ const isUnicodeStar = (name) => STAR_UNICODE.includes(name);
 
 const EMOJIS = {
   STAR: `<:star_saku:${EMOJI_IDS.STAR}>`,
+  SAKU: "<:Saku:1025139858995433532>",
   SAKU_SMUG: "<:sakuSmug:1113503249534820445>",
   SAKU_COP: "<:sakuCop:1112235079364788345>",
   UPTREND: "<:uptrend:1532546386497765416>",

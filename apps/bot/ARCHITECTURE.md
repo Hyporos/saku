@@ -1,6 +1,6 @@
 # Saku bot — architecture
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 How the bot is laid out, why, and the rules that keep it that way. Read this before moving a file or
 adding a folder. `AGENTS.md` at the repo root holds the rules for the whole repo and points here for
@@ -19,7 +19,7 @@ src/
   commands/<cat>/     one file per TOP-LEVEL command (culvert, event, fun, user, utility)
   events/             discord.js event handlers, auto-loaded
   schemas/            mongoose models, one per collection
-  config/             ids.js (roles, channels, emojis), brand.js (Saku's pink and footer icon), levels.js, chat.js (chat's daily limits)
+  config/             ids.js (roles, channels, emojis), brand.js (the panel's colours Saku uses, and the footer icon), levels.js, chat.js (chat's daily limits)
 
   domain/               business logic with NO discord.js types
     culvert/utils.js    reset dates, name matching/normalizing, the rankings URLs and the one rankings lookup (throttled, cached, each request under a hard time limit)
@@ -39,8 +39,8 @@ src/
   scheduling/         registry.js (cron jobs, Toronto time; Monster Park and the checklist on the UTC reset), jobs.js, health.js, latencyMonitor.js, checklist.js
   api/                the Express API the webapp consumes (see "The API" below)
   canvas/             image generation (@napi-rs/canvas)
-  assets/fonts/       Quicksand-Regular.ttf, with its licence beside it (OFL.txt, SIL Open Font License 1.1)
-  lib/                genuinely generic helpers: pagination, transient, actionLog, loadCommands
+  assets/fonts/       Karla-Regular.ttf (the panel's font), with its licence beside it (OFL.txt, SIL Open Font License 1.1)
+  lib/                genuinely generic helpers: pagination, replies (replyError), transient, actionLog, loadCommands
 ```
 
 ### Where new code goes
@@ -329,6 +329,9 @@ Import it from `domain/`; never copy it.
 | `pnpm test-chat-modules` | Chat exports exist, no import cycles, public surface intact |
 | `pnpm test-chat` | Live model behaviour: fabrication guards, tone, tool use |
 | `pnpm test-canvas` | Level card + leaderboard rendering, stall handling |
+| `tests/errorReplies.js` | Every error reply goes through `replyError` and is only-you in every interaction state |
+| `tests/weekLabel.js` | How a week is written for people (`formatWeek`), in UTC |
+| `tests/brand.js` | The bot's copy of the panel's colours still matches the panel's tokens |
 | `pnpm test-graph` `test-birthday` `test-starboard` | Week clamping, birthday timing, starboard |
 
 `test-chat` calls the real model, so a run costs credits (ask Brian first) and one network-flaky case can
@@ -373,7 +376,9 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 | API validators, `fail`, `objectId`, `getGuild` | `api/shared.js` |
 | Pagination chevrons | `EMOJIS.NAV` in `config/ids.js` |
 | The paging row the image and embed boards share (first, previous, next, last) | `createPaginationRow` in `lib/pagination.js` |
-| Saku's pink (`ACCENT`) and the footer icon (`SAKU_ICON`) | `config/brand.js` |
+| The panel colours Saku uses (`PANEL_COLORS`: `ACCENT`, `SUCCESS`, `DANGER`, `LAVENDER`, the cards' panel colour) and the footer icon (`SAKU_ICON`) | `config/brand.js` |
+| An error reply, only-you in every state | `replyError` in `lib/replies.js` |
+| A week written for people ("Nov 25", "Dec 31, 2025") | `formatWeek` in `domain/culvert/utils.js` |
 | Chat's daily turn cap and spend ceiling | `config/chat.js` |
 | The primary graph colour (`255,189,213`, Saku pink) | `GRAPH_COLOR` in `domain/culvert/chart.js` |
 

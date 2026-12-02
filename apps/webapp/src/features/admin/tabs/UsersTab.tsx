@@ -1,4 +1,5 @@
-import { FaUsers } from "react-icons/fa";
+import { SkeletonRows } from "../../../components/Skeleton";
+import { IconUsers } from "../../../components/icons";
 import Checkbox from "../../../components/Checkbox";
 import CopyId from "../../../components/CopyId";
 import { SortableHead } from "../components/SortableHead";
@@ -8,10 +9,17 @@ import { SectionHeader } from "../components/SectionHeader";
 import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
-import { RowActions } from "../components/RowActions";
+import { RowActionButtons, RowActions } from "../components/RowActions";
+import { PhoneLine, PhoneList, PhoneListHead, PhoneRow, SelectAllLine, SelectAllRow, TABLE_ONLY } from "../components/PhoneList";
 import { useAdminContext } from "../context";
 import { cn } from "../../../lib/utils";
 import { openRowProps, rowClass } from "../components/rows";
+
+const USER_SORT = [
+  { label: "User", value: "username" },
+  { label: "Discord ID", value: "id" },
+  { label: "Characters", value: "characterCount" },
+];
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -23,6 +31,16 @@ export const UsersTab = () => {
     userData, openUserDetail, batchDeleteUsers, deleteUser,
     toggleSort, toggleSel, toggleAll,
   } = useAdminContext();
+
+  const pageKeys = pagedUsers.map((u) => u.id);
+  const matchingKeys = filteredUsers.map((u) => u.id);
+  const allTicked = pageKeys.length > 0 && pageKeys.every((k) => selUsers.has(k));
+  const selectPage = () => toggleAll(pageKeys, selUsers, setSelUsers);
+  const selectAll = { pageKeys, matchingKeys, selected: selUsers, onSelect: setSelUsers };
+  const openUser = (id: string) => {
+    const found = userData.find((u) => u._id === id);
+    if (found) openUserDetail(found);
+  };
 
   return (
     <ListPanel
@@ -40,7 +58,7 @@ export const UsersTab = () => {
       isEmpty={pagedUsers.length === 0}
       empty={
         <EmptyState
-          icon={<FaUsers size={24} />}
+          icon={<IconUsers size="state" />}
           message={userSearch ? `No users matching "${userSearch}"` : "No users found"}
         />
       }
@@ -61,7 +79,7 @@ export const UsersTab = () => {
         />
       }
     >
-      <table className="w-full table-auto min-w-[580px]">
+      <table className={cn("w-full table-auto min-w-[580px]", TABLE_ONLY)}>
         <SortableHead
           theadClassName="sticky top-0 bg-panel z-sticky"
           cols={[
@@ -71,16 +89,14 @@ export const UsersTab = () => {
           ]}
           sort={userSort}
           onSort={(f) => { toggleSort(userSort, f, setUserSort); setUserPage(1); }}
-          onSelectAll={() => toggleAll(pagedUsers.map((u) => u.id), selUsers, setSelUsers)}
-          allSelected={pagedUsers.length > 0 && pagedUsers.every((u) => selUsers.has(u.id))}
-          someSelected={pagedUsers.some((u) => selUsers.has(u.id))}
+          onSelectAll={selectPage}
+          allSelected={allTicked}
+          someSelected={pageKeys.some((k) => selUsers.has(k))}
         />
         <tbody>
-          {pagedUsers.map((user) => {
-            const open = openRowProps(() => {
-              const found = userData.find((u) => u._id === user.id);
-              if (found) openUserDetail(found);
-            });
+          {!usersLoading && <SelectAllRow colSpan={5} {...selectAll} />}
+          {usersLoading ? <SkeletonRows select actions widths={[5, 9, 4.5]} /> : pagedUsers.map((user) => {
+            const open = openRowProps(() => openUser(user.id));
             return (
             <tr
               key={user.id}
@@ -95,7 +111,7 @@ export const UsersTab = () => {
               </td>
               <td className="px-4 md:px-6 py-4">
                 <div className="flex items-center gap-2">
-                  <p className="text-sm text-white">{user.username ?? "Unknown"}</p>
+                  <p className="text-sm text-accent">{user.username ?? "Unknown"}</p>
                   {user.nickname && <p className="text-xs text-tertiary-heading">{user.nickname}</p>}
                 </div>
               </td>
@@ -114,6 +130,39 @@ export const UsersTab = () => {
           })}
         </tbody>
       </table>
+      <PhoneList
+        head={
+          <PhoneListHead
+            select={{ checked: allTicked, indeterminate: !allTicked && pageKeys.some((k) => selUsers.has(k)), onChange: selectPage }}
+            sortOptions={USER_SORT}
+            sort={userSort}
+            onSort={(next) => { setUserSort(next); setUserPage(1); }}
+          />
+        }
+        line={!usersLoading && <SelectAllLine {...selectAll} />}
+        loading={usersLoading}
+        loadingLines={2}
+        loadingSelect
+      >
+        {pagedUsers.map((user) => (
+          <PhoneRow
+            key={user.id}
+            ticked={selUsers.has(user.id)}
+            onOpen={() => openUser(user.id)}
+            lead={<Checkbox checked={selUsers.has(user.id)} onChange={() => toggleSel(selUsers, user.id, setSelUsers)} />}
+            actions={<RowActionButtons onDelete={() => deleteUser(user.id, user.username)} />}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm text-accent truncate">{user.username ?? "Unknown"}</span>
+              {user.nickname && <span className="text-xs text-tertiary-heading truncate">{user.nickname}</span>}
+            </div>
+            <PhoneLine><CopyId id={user.id} /></PhoneLine>
+            <PhoneLine>
+              <span><span className="text-accent">{user.characterCount}</span> linked</span>
+            </PhoneLine>
+          </PhoneRow>
+        ))}
+      </PhoneList>
     </ListPanel>
   );
 };

@@ -24,5 +24,13 @@ export default tseslint.config({ ignores: ["dist"] }, {
       "warn",
       { allowConstantExport: true },
     ],
+    // Every icon comes from src/components/icons.tsx: Lucide at one line weight, sized by role
+    "no-restricted-imports": [
+      "error",
+      { patterns: [{ group: ["react-icons", "react-icons/*"], message: "Import icons from src/components/icons.tsx." }] },
+    ],
   },
+}, {
+  files: ["src/components/icons.tsx"],
+  rules: { "no-restricted-imports": "off" },
 }, storybook.configs["flat/recommended"]);

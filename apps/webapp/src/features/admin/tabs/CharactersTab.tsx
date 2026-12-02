@@ -1,9 +1,9 @@
+import { SkeletonRows } from "../../../components/Skeleton";
+import { IconArchive, IconUndo, IconUser } from "../../../components/icons";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import dayjs from "dayjs";
 import { cn } from "../../../lib/utils";
-import { FaUserAlt, FaUndo } from "react-icons/fa";
-import { FaBoxArchive } from "react-icons/fa6";
 import Checkbox from "../../../components/Checkbox";
 import CopyId from "../../../components/CopyId";
 import { SortableHead } from "../components/SortableHead";
@@ -13,18 +13,34 @@ import { SectionHeader } from "../components/SectionHeader";
 import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
-import { RowActions } from "../components/RowActions";
+import { RowActionButtons, RowActions } from "../components/RowActions";
+import { PhoneDot, PhoneLine, PhoneList, PhoneListHead, PhoneRow, SelectAllLine, SelectAllRow, TABLE_ONLY } from "../components/PhoneList";
 import { openRowProps, rowClass } from "../components/rows";
 import { ViewSwitch } from "../components/ViewSwitch";
 import { LinkCharacterModal } from "../components/LinkCharacterModal";
 import { useAdminContext } from "../context";
-import { charactersViewFromSearch } from "../archived";
+import { charactersViewFromSearch, plural } from "../archived";
 import { ARCHIVE_DAYS } from "../constants";
 import { Button } from "../../../components/Button";
 import type { CharactersView } from "../types";
 
-// The archived rows keep their phone gutter until the Archived characters round answers
-const ARCHIVED_CELL = "px-6";
+const charKey = (c: { userId: string; name: string }) => `${c.userId}|${c.name}`;
+
+// The Sort select on a phone names the columns the table sorts by
+const ACTIVE_SORT = [
+  { label: "Name", value: "name" },
+  { label: "Discord ID", value: "userId" },
+  { label: "Member Since", value: "memberSince" },
+  { label: "Participation", value: "participationRate" },
+];
+const ARCHIVED_SORT = [
+  { label: "Name", value: "name" },
+  { label: "Owner", value: "ownerName" },
+  { label: "Member Since", value: "memberSince" },
+  { label: "Scores", value: "scoreCount" },
+  { label: "Unlinked", value: "unlinkedAt" },
+  { label: "Removed In", value: "daysLeft" },
+];
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -51,6 +67,12 @@ export const CharactersTab = () => {
     setSearchParams(next === "archived" ? { view: "archived" } : {});
   };
 
+  const pageKeys = pagedChars.map(charKey);
+  const matchingKeys = filteredChars.map(charKey);
+  const allTicked = pageKeys.length > 0 && pageKeys.every((k) => selChars.has(k));
+  const selectPage = () => toggleAll(pageKeys, selChars, setSelChars);
+  const selectAll = { pageKeys, matchingKeys, selected: selChars, onSelect: setSelChars };
+
   const viewSwitch = (
     <ViewSwitch
       label="Characters to show"
@@ -70,6 +92,20 @@ export const CharactersTab = () => {
       placeholder="Filter by name or Discord ID..."
       inputClassName="flex-1 min-w-[140px]"
     />
+  );
+
+  // Restore in the panel's pink, like Add New (decision 54)
+  const restoreButton = (row: (typeof pagedArchived)[number]) => (
+    <Button
+      size="sm"
+      variant="primary"
+      onClick={() => restoreCharacter(row)}
+      aria-label={`Restore ${row.name}`}
+      className="hit-area"
+      icon={<IconUndo size="chevron" />}
+    >
+      Restore
+    </Button>
   );
 
   return (
@@ -96,7 +132,7 @@ export const CharactersTab = () => {
         empty={
           archived ? (
             <EmptyState
-              icon={<FaBoxArchive size={24} />}
+              icon={<IconArchive size="state" />}
               message={
                 charSearch && archivedCharacters.length > 0
                   ? `No archived characters matching "${charSearch}"`
@@ -105,7 +141,7 @@ export const CharactersTab = () => {
             />
           ) : (
             <EmptyState
-              icon={<FaUserAlt size={24} />}
+              icon={<IconUser size="state" />}
               message={charSearch ? `No characters matching "${charSearch}"` : "No characters found"}
             />
           )
@@ -141,25 +177,28 @@ export const CharactersTab = () => {
         }
       >
         {archived ? (
-          <table className="w-full table-auto min-w-[700px]">
+          <>
+          <table className={cn("w-full table-auto min-w-[700px]", TABLE_ONLY)}>
             <SortableHead
               theadClassName="sticky top-0 bg-panel z-sticky"
               cols={[
-                { label: "Name",         field: "name", className: ARCHIVED_CELL },
-                { label: "Owner",        field: "ownerName", className: ARCHIVED_CELL },
-                { label: "Member Since", field: "memberSince", className: ARCHIVED_CELL },
-                { label: "Scores",       field: "scoreCount", className: ARCHIVED_CELL },
-                { label: "Unlinked",     field: "unlinkedAt", className: ARCHIVED_CELL },
-                { label: "Removed In",   field: "daysLeft", className: ARCHIVED_CELL },
+                { label: "Name",         field: "name" },
+                { label: "Owner",        field: "ownerName" },
+                { label: "Member Since", field: "memberSince" },
+                { label: "Scores",       field: "scoreCount" },
+                { label: "Unlinked",     field: "unlinkedAt" },
+                { label: "Removed In",   field: "daysLeft" },
               ]}
               sort={archSort}
               onSort={(f) => { toggleSort(archSort, f, setArchSort); setArchPage(1); }}
             />
             <tbody>
-              {pagedArchived.map((row) => (
+              {archivedLoading ? (
+                <SkeletonRows actions widths={[3.5, [3.5, 9], 5.25, 1.25, 5.25, 3]} cellClassName="py-[18px]" />
+              ) : pagedArchived.map((row) => (
                 <tr key={row.id} className={rowClass()}>
-                  <td className="px-6 py-4 text-sm text-accent">{row.name}</td>
-                  <td className="px-6 py-4 text-sm">
+                  <td className="px-4 md:px-6 py-4 text-sm text-white">{row.name}</td>
+                  <td className="px-4 md:px-6 py-4 text-sm">
                     {row.ownerName && <p className="text-tertiary">{row.ownerName}</p>}
                     {row.ownerId ? (
                       <span className="text-xs text-tertiary/50"><CopyId id={row.ownerId} /></span>
@@ -167,33 +206,59 @@ export const CharactersTab = () => {
                       <span className="text-xs text-tertiary/50">Unknown</span>
                     )}
                   </td>
-                  <td className="px-6 py-4 text-sm text-tertiary">{row.memberSince ?? "Unknown"}</td>
-                  <td className="px-6 py-4 text-sm text-tertiary">{row.scoreCount}</td>
-                  <td className="px-6 py-4 text-sm text-tertiary">{dayjs(row.unlinkedAt).format("MMM DD, YYYY")}</td>
+                  <td className="px-4 md:px-6 py-4 text-sm text-tertiary">{row.memberSince ?? "Unknown"}</td>
+                  <td className="px-4 md:px-6 py-4 text-sm text-tertiary">{row.scoreCount}</td>
+                  <td className="px-4 md:px-6 py-4 text-sm text-tertiary">{dayjs(row.unlinkedAt).format("MMM DD, YYYY")}</td>
                   {/* The last week is when somebody has to act on it */}
                   <td className={cn("px-6 py-4 text-sm", row.daysLeft <= 7 ? "text-accent" : "text-tertiary")}>
                     {row.daysLeft} {row.daysLeft === 1 ? "day" : "days"}
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-4 md:px-6 py-4">
                     <div className="flex justify-end">
-                      <Button
-                        size="sm"
-                        variant="success"
-                        onClick={() => restoreCharacter(row)}
-                        aria-label={`Restore ${row.name}`}
-                        className="hit-area"
-                        icon={<FaUndo size={10} />}
-                      >
-                        Restore
-                      </Button>
+                      {restoreButton(row)}
                     </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <PhoneList
+            head={
+              <PhoneListHead
+                sortOptions={ARCHIVED_SORT}
+                sort={archSort}
+                onSort={(next) => { setArchSort(next); setArchPage(1); }}
+              />
+            }
+            loading={archivedLoading}
+          >
+            {pagedArchived.map((row) => (
+              <PhoneRow key={row.id} actions={restoreButton(row)}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-sm text-white truncate">{row.name}</span>
+                  {row.ownerName ? (
+                    <span className="text-sm text-tertiary truncate">{row.ownerName}</span>
+                  ) : !row.ownerId && (
+                    <span className="text-xs text-tertiary/50">Unknown</span>
+                  )}
+                </div>
+                <PhoneLine className="text-tertiary flex-nowrap whitespace-nowrap">
+                  <span>
+                    Removed in{" "}
+                    <span className={cn(row.daysLeft <= 7 && "text-accent")}>
+                      {row.daysLeft} {row.daysLeft === 1 ? "day" : "days"}
+                    </span>
+                  </span>
+                  <PhoneDot />
+                  <span>{plural(row.scoreCount, "score")}</span>
+                </PhoneLine>
+              </PhoneRow>
+            ))}
+          </PhoneList>
+          </>
         ) : (
-          <table className="w-full table-auto min-w-[700px]">
+          <>
+          <table className={cn("w-full table-auto min-w-[700px]", TABLE_ONLY)}>
             <SortableHead
               theadClassName="sticky top-0 bg-panel z-sticky"
               cols={[
@@ -204,12 +269,13 @@ export const CharactersTab = () => {
               ]}
               sort={charSort}
               onSort={(f) => { toggleSort(charSort, f, setCharSort); setCharPage(1); }}
-              onSelectAll={() => toggleAll(pagedChars.map((c) => `${c.userId}|${c.name}`), selChars, setSelChars)}
-              allSelected={pagedChars.length > 0 && pagedChars.every((c) => selChars.has(`${c.userId}|${c.name}`))}
-              someSelected={pagedChars.some((c) => selChars.has(`${c.userId}|${c.name}`))}
+              onSelectAll={selectPage}
+              allSelected={allTicked}
+              someSelected={pageKeys.some((k) => selChars.has(k))}
             />
             <tbody>
-              {pagedChars.map((char) => {
+              {!usersLoading && <SelectAllRow colSpan={6} {...selectAll} />}
+              {usersLoading ? <SkeletonRows select actions widths={[3.5, 9, 5.25, 4.5]} /> : pagedChars.map((char) => {
                 const open = openRowProps(() => openCharDetail(char));
                 return (
                 <tr
@@ -245,6 +311,42 @@ export const CharactersTab = () => {
               })}
             </tbody>
           </table>
+          <PhoneList
+            head={
+              <PhoneListHead
+                select={{ checked: allTicked, indeterminate: !allTicked && pageKeys.some((k) => selChars.has(k)), onChange: selectPage }}
+                sortOptions={ACTIVE_SORT}
+                sort={charSort}
+                onSort={(next) => { setCharSort(next); setCharPage(1); }}
+              />
+            }
+            line={!usersLoading && <SelectAllLine {...selectAll} />}
+            loading={usersLoading}
+            loadingLines={2}
+            loadingSelect
+          >
+            {pagedChars.map((char) => (
+              <PhoneRow
+                key={charKey(char)}
+                ticked={selChars.has(charKey(char))}
+                onOpen={() => openCharDetail(char)}
+                lead={<Checkbox checked={selChars.has(charKey(char))} onChange={() => toggleSel(selChars, charKey(char), setSelChars)} />}
+                actions={<RowActionButtons deleteKind="unlink" onDelete={() => setUnlinkModal({ isOpen: true, char })} />}
+              >
+                <span className="text-sm text-accent truncate">{char.name}</span>
+                <PhoneLine><CopyId id={char.userId} /></PhoneLine>
+                <PhoneLine>
+                  <span>{char.memberSince}</span>
+                  <PhoneDot />
+                  <span>
+                    <span className={cn(char.participationRate === 100 && "text-accent")}>{char.participationRate}%</span>{" "}
+                    ({char.scores.filter((s) => s.score > 0).length}/{char.scores.length})
+                  </span>
+                </PhoneLine>
+              </PhoneRow>
+            ))}
+          </PhoneList>
+          </>
         )}
       </ListPanel>
 

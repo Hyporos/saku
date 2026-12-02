@@ -1,5 +1,5 @@
+import { IconCheck, IconMinus } from "./icons";
 import { cn } from "../lib/utils";
-import { FaCheck, FaMinus } from "react-icons/fa";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -36,13 +36,13 @@ const Checkbox = ({ checked, onChange, indeterminate = false, disabled, classNam
   >
     <span
       className={cn(
-        "flex items-center justify-center transition-all duration-fast ease-out",
-        checked || indeterminate ? "opacity-100 scale-100" : "opacity-0 scale-50"
+        "flex items-center justify-center transition-opacity duration-fast",
+        checked || indeterminate ? "opacity-100" : "opacity-0"
       )}
     >
       {indeterminate
-        ? <FaMinus size={8} className="text-panel" />
-        : <FaCheck size={8} className="text-panel" />}
+        ? <IconMinus size={8} className="text-panel" />
+        : <IconCheck size={8} className="text-panel" />}
     </span>
   </button>
 );

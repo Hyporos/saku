@@ -1,4 +1,4 @@
-import { FaSearch, FaTimes } from "react-icons/fa";
+import { IconClose, IconSearch } from "../../../components/icons";
 import { Button } from "../../../components/Button";
 import { cn } from "../../../lib/utils";
 
@@ -20,7 +20,7 @@ export const SEARCH_BAR_RING =
  */
 export const SearchInput = ({ value, onChange, placeholder, inputClassName }: SearchInputProps) => (
   <>
-    <FaSearch size={12} className="text-tertiary/50 flex-shrink-0 mb-0.5" />
+    <IconSearch size="button" className="text-tertiary/50 flex-shrink-0" />
     <input
       type="text"
       placeholder={placeholder}
@@ -44,7 +44,7 @@ export const SearchInput = ({ value, onChange, placeholder, inputClassName }: Se
         onClick={() => onChange("")}
         aria-label="Clear search"
         title="Clear"
-        icon={<FaTimes size={12} />}
+        icon={<IconClose size="button" />}
         className="text-tertiary/50 hover:text-white shrink-0"
       />
     )}

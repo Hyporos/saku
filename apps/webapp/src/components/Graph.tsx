@@ -12,7 +12,8 @@ import {
   ValueType,
   NameType,
 } from "recharts/types/component/DefaultTooltipContent";
-import { formatWeekShort, type WeekScore } from "../lib/characterStats";
+import type { WeekScore } from "../lib/characterStats";
+import { formatWeek } from "../lib/culvertWeek";
 
 interface GraphProps {
   /** One character's scores, oldest first. */
@@ -22,7 +23,7 @@ interface GraphProps {
 const Graph = ({ scores }: GraphProps) => {
   // The last 8 weeks
   const graphData = scores.slice(-8).map((score) => ({
-    date: formatWeekShort(score.date),
+    date: formatWeek(score.date),
     score: score.score,
   }));
 
@@ -90,7 +91,9 @@ const Graph = ({ scores }: GraphProps) => {
             ) * 5000,
           ]}
         />
+        {/* The line and its fill draw in from the left as the scores land; with Reduce motion they just appear */}
         <Area
+          className="animate-draw"
           isAnimationActive={false}
           dataKey="score"
           stroke="#FFBDD599"

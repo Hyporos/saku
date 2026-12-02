@@ -11,3 +11,16 @@ export function getCulvertWednesday(weekOffset = 0): string {
   return new Date(thursdayMs - 24 * 60 * 60 * 1000 + weekOffset * 7 * 24 * 60 * 60 * 1000)
     .toISOString().slice(0, 10);
 }
+
+/** A stored YYYY-MM-DD week as people say it (decision 53): "Nov 25", with the year only when it is not
+ *  this year ("Dec 31, 2025"). Always in UTC, so it never shows a day early. */
+export function formatWeek(date: string, now = new Date()): string {
+  const d = new Date(date);
+  const sameYear = d.getUTCFullYear() === now.getUTCFullYear();
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  });
+}

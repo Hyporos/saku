@@ -4,6 +4,7 @@ const exceptionSchema = require("../../schemas/exceptionSchema.js");
 const { nameMatch } = require("../../domain/culvert/utils.js");
 const { clearScanCache } = require("../../api/scanCache.js");
 const { logAction } = require("../../lib/actionLog.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -40,7 +41,7 @@ module.exports = {
     const owner = await culvertSchema.findOne({ "characters.name": nameMatch(nameOption) }, { "characters.$": 1 }).lean();
     const linkedName = owner?.characters?.[0]?.name;
     if (!linkedName) {
-      return interaction.reply(`Error - The character **${nameOption}** is not linked to any user`);
+      return replyError(interaction, `Error - The character **${nameOption}** is not linked to any user`);
     }
 
     // Older records were stored as typed, so compare keys rather than query the raw text.
@@ -49,7 +50,7 @@ module.exports = {
     const exceptionExists = existing.some((e) => exceptionSchema.toKey(e.exception) === key);
 
     if (exceptionExists) {
-      return interaction.reply(
+      return replyError(interaction,
         `Error - The exception **${exceptionOption}** has already been made`
       );
     }

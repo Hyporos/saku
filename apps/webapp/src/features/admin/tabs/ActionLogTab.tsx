@@ -1,20 +1,21 @@
+import { SkeletonRows } from "../../../components/Skeleton";
+import { IconCheck, IconClose, IconEye, IconHistory, IconTrash } from "../../../components/icons";
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { FaHistory, FaTrash, FaTimes, FaCheck, FaEye } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
 import DatePicker from "../../../components/DatePicker";
 import Select from "../../../components/Select";
-import DialogPanel from "../../../components/DialogPanel";
+import DialogShell from "../../../components/DialogShell";
 import Badge, { type BadgeProps } from "../../../components/Badge";
 import { FilterSidebar, FilterTrigger } from "../components/FilterSidebar";
 import { Pagination } from "../components/Pagination";
 import { SectionHeader } from "../components/SectionHeader";
 import { SortableHead } from "../components/SortableHead";
 import { rowClass } from "../components/rows";
+import { PhoneDot, PhoneLine, PhoneList, PhoneListHead, PhoneRow, TABLE_ONLY } from "../components/PhoneList";
 import { SearchInput } from "../components/SearchInput";
 import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { SEARCH_BAR_RING } from "../components/SearchInput";
-import { usePresence } from "../../../hooks/usePresence";
 import { Button } from "../../../components/Button";
 import { useAdminContext } from "../context";
 import { useNotifications } from "../../../context/notifications";
@@ -24,6 +25,14 @@ import type { ActionLogCategory } from "../types";
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const LOG_PAGE_SIZE = 10;
+
+const LOG_SORT = [
+  { label: "User", value: "actor" },
+  { label: "Category", value: "category" },
+  { label: "Action", value: "action" },
+  { label: "Target", value: "target" },
+  { label: "Date & Time (EST)", value: "timestamp" },
+];
 
 // The cells of the tables inside the details dialog sit closer to its edge than a panel's
 const DETAIL_CELL = "px-4 md:px-4 py-2";
@@ -166,7 +175,6 @@ export const ActionLogTab = () => {
   const [page, setPage] = useState(1);
   const [selectedEntry, setSelectedEntry] = useState<(typeof actionLog)[number] | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const { mounted: detailsVisible, shown: detailsAnimating } = usePresence(detailsOpen, "dialog");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const openDetails = (entry: (typeof actionLog)[number]) => {
@@ -326,6 +334,20 @@ export const ActionLogTab = () => {
     return entry.action === "Unlink Character";
   };
 
+  // The eye that opens an entry's details, or a dash for an entry that has none
+  const detailsButton = (entry: (typeof actionLog)[number]) =>
+    entry.action === "Delete User" || (entry.action === "Unlink Character" && !entry.details) ? (
+      <span className="text-tertiary/50 leading-none select-none" style={{ fontSize: 14, lineHeight: 1 }}>—</span>
+    ) : (
+      <Button
+        variant="inline"
+        onClick={() => openDetails(entry)}
+        aria-label="View details"
+        icon={<IconEye size="row" />}
+        className="text-tertiary-icon hover:text-accent focus-visible:ring-accent/50 leading-none"
+      />
+    );
+
   return (
     <>
     <ListPanel
@@ -343,7 +365,7 @@ export const ActionLogTab = () => {
                 onClick={handleClear}
                 disabled={actionLog.length === 0}
                 className="md:h-[30px] md:w-auto md:px-3"
-                icon={<FaTrash size={12} />}
+                icon={<IconTrash size="button" />}
               >
                 <span className="max-md:sr-only">Clear Log</span>
               </Button>
@@ -357,7 +379,7 @@ export const ActionLogTab = () => {
       isEmpty={paged.length === 0}
       empty={
         <EmptyState
-          icon={<FaHistory size={24} />}
+          icon={<IconHistory size="state" />}
           message={actionLog.length === 0 ? "No actions recorded yet." : "No entries match your filters"}
         />
       }
@@ -426,7 +448,7 @@ export const ActionLogTab = () => {
         </>
       }
     >
-          <table className="w-full table-auto min-w-[700px]">
+          <table className={cn("w-full table-auto min-w-[700px]", TABLE_ONLY)}>
             <SortableHead
               theadClassName="sticky top-0 bg-panel z-sticky"
               cols={[
@@ -440,7 +462,7 @@ export const ActionLogTab = () => {
               onSort={toggleSort}
             />
             <tbody>
-              {paged.map((entry) => {
+              {actionLogLoading ? <SkeletonRows actions widths={[4.5, 4, 6, 5, 7]} cellClassName="py-[18px]" /> : paged.map((entry) => {
                 const dateTime = formatTimestamp(entry.timestamp);
                 return (
                   <tr key={entry.id} className={rowClass()}>
@@ -463,17 +485,7 @@ export const ActionLogTab = () => {
                     </td>
                     <td className="px-4 md:px-6 py-4 align-middle">
                       <div className="flex items-center justify-center w-[14px] ml-auto">
-                        {entry.action === "Delete User" || (entry.action === "Unlink Character" && !entry.details) ? (
-                          <span className="text-tertiary/50 leading-none select-none" style={{ fontSize: 14, lineHeight: 1 }}>—</span>
-                        ) : (
-                          <Button
-                            variant="inline"
-                            onClick={() => openDetails(entry)}
-                            aria-label="View details"
-                            icon={<FaEye size={14} />}
-                            className="text-tertiary-icon hover:text-accent focus-visible:ring-accent/50 leading-none"
-                          />
-                        )}
+                        {detailsButton(entry)}
                       </div>
                     </td>
                   </tr>
@@ -481,26 +493,41 @@ export const ActionLogTab = () => {
               })}
             </tbody>
           </table>
+          <PhoneList
+            head={
+              <PhoneListHead
+                sortOptions={LOG_SORT}
+                sort={sort}
+                onSort={(next) => { setSort(next); setPage(1); }}
+              />
+            }
+            loading={actionLogLoading}
+            loadingLines={2}
+            loadingLineHeights={["h-[22px]", "h-4"]}
+          >
+            {paged.map((entry) => (
+              <PhoneRow
+                key={entry.id}
+                actions={<div className="flex items-center justify-center w-[14px]">{detailsButton(entry)}</div>}
+              >
+                <span className="text-sm text-white truncate">{resolveActorName(entry.actorId)}</span>
+                <PhoneLine>
+                  <Badge variant={CATEGORY_BADGE_VARIANT[entry.category]}>{CATEGORY_LABEL[entry.category]}</Badge>
+                  <span className="text-tertiary">{entry.action}</span>
+                  <PhoneDot />
+                  <span className="truncate min-w-0">{entry.target}</span>
+                </PhoneLine>
+                <PhoneLine className="tabular-nums">{formatTimestamp(entry.timestamp)}</PhoneLine>
+              </PhoneRow>
+            ))}
+          </PhoneList>
     </ListPanel>
 
-      {detailsVisible && selectedEntry && (
-        <>
-          <div
-            className={cn(
-              "fixed inset-0 bg-black/40 backdrop-blur-[2px] z-dialog-scrim transition-opacity duration-dialog",
-              detailsAnimating ? "opacity-100" : "opacity-0"
-            )}
-            onClick={closeDetails}
-          />
-          <div className="fixed inset-0 flex items-center justify-center z-dialog pointer-events-none">
-            <DialogPanel
+      {selectedEntry && (
+            <DialogShell
               open={detailsOpen}
               onClose={closeDetails}
-              className={cn(
-                "bg-panel border border-tertiary/[8%] rounded-dialog p-6 w-[560px] max-w-[92vw] pointer-events-auto shadow-dialog transition-all duration-dialog",
-                detailsAnimating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-2"
-              )}
-              onClick={(e) => e.stopPropagation()}
+              className="p-6 pb-9 md:pb-6 md:w-[560px] md:max-w-[92vw]"
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
@@ -508,7 +535,7 @@ export const ActionLogTab = () => {
                     <Badge variant={CATEGORY_BADGE_VARIANT[selectedEntry.category]}>
                       {CATEGORY_LABEL[selectedEntry.category]}
                     </Badge>
-                    <h3 className="text-lg">{selectedEntry.action}</h3>
+                    <h3 className="text-lg font-medium">{selectedEntry.action}</h3>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-0.5 mt-1.5">
                     <p className="text-sm text-tertiary/50">User: <span className="text-white/40">{resolveActorName(selectedEntry.actorId)}</span></p>
@@ -516,7 +543,7 @@ export const ActionLogTab = () => {
                   </div>
                 </div>
                 <Button variant="tertiary" size="mobile" onClick={closeDetails} aria-label="Close">
-                  <FaTimes size={16} />
+                  <IconClose size="nav" />
                 </Button>
               </div>
 
@@ -558,7 +585,7 @@ export const ActionLogTab = () => {
                             <td className="px-4 py-2.5 text-sm tabular-nums text-white">{row.score}</td>
                             <td className="px-4 py-2.5 text-xs">
                               {row.status === "ok" ? (
-                                <FaCheck size={12} className="inline text-success" />
+                                <IconCheck size="button" className="inline text-success" />
                               ) : row.status === "Anomaly" ? (
                                 <span className="text-warn">Anomaly</span>
                               ) : row.status === "Sandbag" ? (
@@ -602,9 +629,7 @@ export const ActionLogTab = () => {
                   </div>
                 </div>
               )}
-            </DialogPanel>
-          </div>
-        </>
+            </DialogShell>
       )}
     <FilterSidebar isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} hasActiveFilters={!!(actorFilter || categoryFilter || dateFrom || dateTo)} onClear={() => resetPage(() => { setActorFilter(null); setCategoryFilter(null); setDateFrom(""); setDateTo(""); })}>
       <div className="flex flex-col gap-1.5">

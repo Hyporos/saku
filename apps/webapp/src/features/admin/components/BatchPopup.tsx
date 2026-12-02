@@ -1,4 +1,4 @@
-import { FaTrash, FaUnlink } from "react-icons/fa";
+import { IconTrash, IconUnlink } from "../../../components/icons";
 import { cn } from "../../../lib/utils";
 import { Button } from "../../../components/Button";
 import { usePresence } from "../../../hooks/usePresence";
@@ -12,6 +12,10 @@ interface BatchPopupProps {
   /** Characters unlink rather than delete. */
   unlink?: boolean;
 }
+
+// The bar's surface, shared with the save bar (decision 50): floating at the bottom centre, above the rows
+export const FLOATING_BAR =
+  "fixed bottom-5 z-batch bg-panel border border-tertiary/[8%] rounded-panel shadow-dialog transition-opacity duration-dialog";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -27,8 +31,9 @@ export const BatchPopup = ({ count, onDelete, onClear, unlink = false }: BatchPo
     <div
       data-batch-bar
       className={cn(
-        "fixed bottom-5 left-1/2 -translate-x-1/2 z-batch bg-panel border border-tertiary/[8%] rounded-panel px-6 py-3 shadow-dialog flex items-center gap-6 transition-all duration-dialog",
-        visible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-2 scale-95"
+        FLOATING_BAR,
+        "left-1/2 -translate-x-1/2 px-6 py-3 flex items-center gap-6",
+        visible ? "opacity-100" : "opacity-0"
       )}
     >
       <span className="text-sm text-accent font-medium tabular-nums">{count} selected</span>
@@ -36,7 +41,7 @@ export const BatchPopup = ({ count, onDelete, onClear, unlink = false }: BatchPo
       <Button
         variant="danger"
         onClick={onDelete}
-        icon={unlink ? <FaUnlink size={12} /> : <FaTrash size={12} />}
+        icon={unlink ? <IconUnlink size="button" /> : <IconTrash size="button" />}
         className="hit-area h-auto py-0 border-0 bg-transparent text-sm hover:bg-transparent"
       >
         {unlink ? "Unlink Selected" : "Delete Selected"}

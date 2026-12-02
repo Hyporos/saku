@@ -1,6 +1,6 @@
+import { IconChevronDown, IconChevronUp, IconEqual } from "./icons";
 import { cva, VariantProps } from "class-variance-authority";
 import { cn } from "../lib/utils";
-import { FaChevronUp, FaChevronDown, FaEquals } from "react-icons/fa";
 
 const previousScoreVariants = cva(
   "flex justify-between items-center bg-background text-sm font-light drop-shadow-[0_0_4px_rgba(0,0,0,0.25)] rounded px-4 py-2 mr-3",
@@ -23,9 +23,9 @@ interface PreviousScoreProps
 
 const PreviousScore = ({ state, date, score }: PreviousScoreProps) => {
   const getTrendIcon = () => {
-    if (state === "uptrend") return <FaChevronUp size={16} className="fill-success" />;
-    if (state === "downtrend") return <FaChevronDown size={16} className="fill-danger" />;
-    if (state === "invalid") return <FaEquals size={16} className="fill-tertiary/50" />;
+    if (state === "uptrend") return <IconChevronUp size="nav" className="text-success" />;
+    if (state === "downtrend") return <IconChevronDown size="nav" className="text-danger" />;
+    if (state === "invalid") return <IconEqual size="nav" className="text-tertiary/50" />;
   };
 
   return (

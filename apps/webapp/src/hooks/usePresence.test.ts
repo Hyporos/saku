@@ -14,8 +14,9 @@ describe("exitDelay", () => {
     expect(exitDelay("panel")).toBe(DURATION.panel + UNMOUNT_SLACK_MS);
   });
 
-  it("does not wait when motion is reduced", () => {
+  it("waits as long when motion is reduced, where the same transition runs as a fade", () => {
     withReducedMotion(true);
-    expect(exitDelay("panel")).toBe(0);
+    expect(exitDelay("panel")).toBe(DURATION.panel + UNMOUNT_SLACK_MS);
+    expect(exitDelay("message")).toBe(DURATION.message + UNMOUNT_SLACK_MS);
   });
 });

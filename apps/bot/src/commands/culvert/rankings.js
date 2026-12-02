@@ -11,7 +11,7 @@ const {
 } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const characterMetaSchema = require("../../schemas/characterMetaSchema.js");
-const { getAllCharacters, getResetDates, normalizeName } = require("../../domain/culvert/utils.js");
+const { getAllCharacters, getResetDates, normalizeName, formatWeek } = require("../../domain/culvert/utils.js");
 const { textPanel } = require("../../domain/culvert/chart.js");
 const { ACCENT } = require("../../config/brand.js");
 const { EMOJIS } = require("../../config/ids.js");
@@ -194,7 +194,7 @@ module.exports = {
         ? "-# That's everyone!"
         : null;
 
-      const context = state.metric === "weekly" ? `Week of ${thisWeek}` : "Last 52 weeks";
+      const context = state.metric === "weekly" ? `Week of ${formatWeek(thisWeek)}` : "Last 52 weeks";
       const footer = `Page ${state.page}/${maxPage} · Resets in ${updatesIn(nextReset)}`;
 
       const container = new ContainerBuilder()

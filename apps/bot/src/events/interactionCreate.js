@@ -1,6 +1,7 @@
-const { Events, MessageFlags } = require("discord.js");
+const { Events } = require("discord.js");
 const { buildChecklistMessage, parseCompletionsFromMessage } = require("../scheduling/checklist.js");
 const { ROLES, isBee, isOwner } = require("../config/ids.js");
+const { replyError } = require("../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -39,9 +40,7 @@ function refusal(command, interaction) {
 // Always answers the member: a command that throws after deferring used to leave "Saku is thinking..."
 // on screen for good, because the catch only logged.
 async function tellFailed(interaction) {
-  const say = interaction.deferred || interaction.replied ? "editReply" : "reply";
-  const payload = say === "reply" ? { content: FAILED, flags: MessageFlags.Ephemeral } : { content: FAILED };
-  await interaction[say](payload).catch(() => {});
+  await replyError(interaction, FAILED).catch(() => {});
 }
 
 module.exports = {
@@ -59,11 +58,9 @@ module.exports = {
         return;
       }
 
-      // Only the DM refusal is private; the role refusals stay as they always were.
       const why = refusal(command, interaction);
       if (why) {
-        const payload = interaction.inGuild() ? why : { content: why, flags: MessageFlags.Ephemeral };
-        await interaction.reply(payload).catch(() => {});
+        await replyError(interaction, why).catch(() => {});
         return;
       }
 

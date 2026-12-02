@@ -1,5 +1,5 @@
+import { IconChevronDown, IconChevronUp } from "../../../components/icons";
 import type { ReactNode } from "react";
-import { FaChevronUp, FaChevronDown } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
 import Checkbox from "../../../components/Checkbox";
 import type { SortState } from "../types";
@@ -63,8 +63,8 @@ export const SortableHead = ({
             )}
           >
             {active && sort?.dir === "asc"
-              ? <FaChevronUp size={10} />
-              : <FaChevronDown size={10} />}
+              ? <IconChevronUp size="chevron" />
+              : <IconChevronDown size="chevron" />}
           </span>
         );
         return (

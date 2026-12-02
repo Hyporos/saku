@@ -2,6 +2,7 @@ import axios from "axios";
 import { useNavigate } from "react-router";
 import { ARCHIVE_DAYS, BOT_API } from "../constants";
 import { toStoredDate } from "../utils";
+import { formatWeek } from "../../../lib/culvertWeek";
 import { useNotifications } from "../../../context/notifications";
 import { useNotifyError } from "./useNotifyError";
 import { usePendingDeletes } from "./usePendingDeletes";
@@ -58,7 +59,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   } = tabs;
   const {
     charDetail, setCharDetail, userDetail, setUserDetail, prevContext,
-    charEdits, charEditsDirty, setCharEditsDirty, setMemberSinceDirty, setGraphColorDirty,
+    charEdits, charDirty,
     scoreInlineEdit, setScoreInlineEdit, selDetailScores, setSelDetailScores, selUserDetailChars, setSelUserDetailChars,
   } = detail;
   const {
@@ -117,31 +118,9 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
   // Save actions (character / user detail)
 
-  const saveCharEdits = async () => {
-    if (!charDetail || !charEditsDirty) return;
-    try {
-      const memberSince = toStoredDate(charEdits.memberSince);
-      await axios.patch(`${BOT_API}/bot/api/admin/characters/${charDetail.userId}/${charDetail.name}`, { name: charDetail.name, memberSince, avatar: charEdits.avatar });
-      setCharEditsDirty(false);
-      setMemberSinceDirty(false);
-      await refreshUsers();
-      notify("success", "Profile saved");
-    } catch (e) { notifyError(e, "Failed to save profile"); }
-  };
-
-  const saveMemberSince = async () => {
-    if (!charDetail) return;
-    try {
-      const memberSince = toStoredDate(charEdits.memberSince);
-      await axios.patch(`${BOT_API}/bot/api/admin/characters/${charDetail.userId}/${charDetail.name}`, { name: charDetail.name, memberSince, avatar: charEdits.avatar });
-      setMemberSinceDirty(false);
-      await refreshUsers();
-      notify("success", "Member Since saved");
-    } catch (e) { notifyError(e, "Failed to update Member Since"); }
-  };
-
-  const saveGraphColor = async () => {
-    if (!charDetail) return;
+  // The save bar's Save (decision 50): Member Since and Graph Color go in one request
+  const saveCharacter = async () => {
+    if (!charDetail || !charDirty) return;
     try {
       const memberSince = toStoredDate(charEdits.memberSince);
       await axios.patch(`${BOT_API}/bot/api/admin/characters/${charDetail.userId}/${encodeURIComponent(charDetail.name)}`, {
@@ -150,10 +129,9 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
         avatar: charEdits.avatar,
         graphColor: charEdits.graphColor,
       });
-      setGraphColorDirty(false);
       await refreshUsers();
-      notify("success", "Graph Color saved");
-    } catch (e) { notifyError(e, "Failed to save graph color"); }
+      notify("success", "Character updated");
+    } catch (e) { notifyError(e, "Save failed"); }
   };
 
   const renameCharacter = async (newName: string) => {
@@ -265,7 +243,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
           } catch {
             setScoreInlineEdit(null);
             await refreshUsers();
-            notify("error", `Saved the score on ${dateValue}, but the one on ${origDate} is still there. Delete it by hand.`, 8000);
+            notify("error", `Saved the score on ${formatWeek(dateValue)}, but the one on ${formatWeek(origDate)} is still there. Delete it by hand.`, 8000);
             return;
           }
         } else {
@@ -302,7 +280,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
           } catch {
             setScoreTabInlineEdit(null);
             await refreshUsers();
-            notify("error", `Saved the score on ${dateValue}, but the one on ${origDate} is still there. Delete it by hand.`, 8000);
+            notify("error", `Saved the score on ${formatWeek(dateValue)}, but the one on ${formatWeek(origDate)} is still there. Delete it by hand.`, 8000);
             return;
           }
         } else {
@@ -346,7 +324,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
       variant: "sensitive",
       confirmWord: label,
       title: <span>{label === "delete" ? "Delete" : "Unlink"} <span className="text-danger-text">{name}</span>?</span>,
-      description: `This removes the character from its owner. It is kept under Characters, Archived, scores included, and can be restored there for ${ARCHIVE_DAYS} days.`,
+      description: `It moves to Archived with its scores. You can restore it there for ${ARCHIVE_DAYS} days.`,
       onConfirm: async () => {
         try {
           await axios.delete(`${BOT_API}/bot/api/admin/characters/${userId}/${name}`);
@@ -366,7 +344,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
       variant: "sensitive",
       title: <span>Delete <span className="text-danger-text">{username ?? userId}</span>?</span>,
       // The bot keeps a copy of each character first (Characters, Archived), so only the user record is gone for good
-      description: `This removes the user for good. Each of their characters, scores included, is kept under Characters, Archived, and can be restored there for ${ARCHIVE_DAYS} days.`,
+      description: `The user is gone for good. Their characters and scores go to Archived for ${ARCHIVE_DAYS} days.`,
       onConfirm: async () => {
         try {
           await axios.delete(`${BOT_API}/bot/api/admin/users/${userId}`, {
@@ -388,7 +366,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
     deleteWithUndo({
       ...scoreDelete([{ character, date, id: scoreId }]),
       done: "Score deleted",
-      failed: `The score for ${character} on ${date} could not be deleted, so it is back in the list.`,
+      failed: `The score for ${character} on ${formatWeek(date)} could not be deleted, so it is back in the list.`,
       refresh: refreshUsers,
     });
 
@@ -426,7 +404,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
     confirm({
       variant: "sensitive",
       title: `Delete ${selUsers.size} user${selUsers.size > 1 ? "s" : ""}`,
-      description: `This removes the selected users for good. Each of their characters, scores included, is kept under Characters, Archived, and can be restored there for ${ARCHIVE_DAYS} days.`,
+      description: `The users are gone for good. Their characters and scores go to Archived for ${ARCHIVE_DAYS} days.`,
       onConfirm: async () => {
         try {
           await Promise.all(
@@ -552,7 +530,7 @@ export function useAdminMutations({ fetched, tabs, detail, modals, buildCharPath
   };
 
   return {
-    handleSave, saveCharEdits, saveMemberSince, saveGraphColor,
+    handleSave, saveCharacter,
     renameCharacter, unlinkCharacter, transferCharacter,
     inlineSaveScore, inlineSaveScoreTab, inlineSaveException,
     deleteCharacter, deleteUser, deleteScore, deleteException,

@@ -73,3 +73,11 @@ export const zoneNote = (task: ZonedTask, tabZone: string | null): string | null
   const reset = own === "UTC" ? "Follows the game's reset" : "Runs";
   return `${reset} (${time} ${own}), so in ${tab} it moves by an hour between summer and winter.`;
 };
+
+/** The small tag beside a moving task's time (decision 56): "Reset" for a task on the game's reset,
+ *  otherwise its own zone ("Tokyo time"); null when the time does not move. Tapping it shows zoneNote. */
+export const zoneTag = (task: ZonedTask, tabZone: string | null): string | null => {
+  if (!hasOwnZone(task, tabZone)) return null;
+  const own = zoneLabel(task.timeZone as string);
+  return own === "UTC" ? "Reset" : own;
+};

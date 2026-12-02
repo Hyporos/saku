@@ -1,7 +1,8 @@
 const { SlashCommandBuilder, AttachmentBuilder } = require("discord.js");
-const { getResetDates } = require("../../domain/culvert/utils.js");
+const { getResetDates, formatWeek } = require("../../domain/culvert/utils.js");
 const { finalizeWeek } = require("../../domain/culvert/finalize.js");
 const { logAction } = require("../../lib/actionLog.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -56,19 +57,19 @@ module.exports = {
       });
     } catch (error) {
       console.error("Error - /finalize failed:", error);
-      return interaction.followUp("Error - Could not finalize the week. Try again");
+      return replyError(interaction, "Error - Could not finalize the week. Try again");
     }
 
     if (!result.finalized) {
-      return interaction.followUp(
-        `Error - The following characters have unsubmitted scores for the week of **${week}**: \n\n${result.missed.join(", ")}\n\nIf needed, use the optional parameter to override this step`
+      return replyError(interaction,
+        `Error - The following characters have unsubmitted scores for the week of **${formatWeek(week)}**: \n\n${result.missed.join(", ")}\n\nIf needed, use the optional parameter to override this step`
       );
     }
 
     await interaction.followUp({
       content: `${
         result.missed.length !== 0 ? `Submitted **${result.submitted}/${result.total}** scores` : "Submitted every score"
-      } for the week of **${week}**${result.overrideUsed ? " *(override used)*" : ""}\n\nJSON backup data:`,
+      } for the week of **${formatWeek(week)}**${result.overrideUsed ? " *(override used)*" : ""}\n\nJSON backup data:`,
       files: [attachment],
     });
   },

@@ -1,9 +1,10 @@
-import { FaClock, FaDownload } from "react-icons/fa";
+import { IconClock, IconDownload } from "../../../components/icons";
 import { cn } from "../../../lib/utils";
 import { useAdminData } from "../dataContext";
 import { Button } from "../../../components/Button";
 import { IssueCards } from "./IssueCards";
 import { SCANNER_PANEL } from "./layout";
+import { scanWeekRange } from "./logic";
 import type { ScanAggregate } from "../types";
 import type { ScannerState } from "./useScanner";
 
@@ -15,33 +16,6 @@ const SummaryCard = ({ label, value, color, className }: { label: string; value:
     <p className="text-xs text-tertiary/50 mt-1">{label}</p>
   </div>
 );
-
-const StatChip = ({ label, value, color }: { label: string; value: number; color: string }) => (
-  <div className="flex items-center gap-1.5">
-    <span className={cn("text-sm font-medium tabular-nums", color)}>{value}</span>
-    <span className="text-xs text-tertiary/50">{label}</span>
-  </div>
-);
-
-/** The strip above the results: the week's dates and the headline counts. */
-export const SummaryBar = ({ results }: { results: ScanAggregate }) => {
-  const weekStart = new Date(results.week);
-  const weekEnd = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  return (
-    <div className="bg-panel rounded-panel px-5 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-tertiary uppercase tracking-wide font-medium">Week</span>
-        <span className="text-sm text-white/80 tabular-nums">{fmt(weekStart)} – {fmt(weekEnd)}</span>
-      </div>
-      <div className="h-3.5 w-px bg-tertiary/15" />
-      <StatChip label="Scanned" value={results.totalScanned} color="text-white/70" />
-      <StatChip label="Matched" value={results.totalSuccess} color="text-success" />
-      <StatChip label="Not Found" value={results.totalFailure} color="text-danger-text" />
-      <StatChip label="Zero Scores" value={results.zeroScores.length} color="text-warn-yellow" />
-    </div>
-  );
-};
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -61,22 +35,27 @@ export const OverviewPanel = ({ scanner, results }: OverviewPanelProps) => {
   const eligibleChars = liveCharacters.filter(c => !c.memberSince || new Date(c.memberSince) < weekEnd);
 
   return (
-    <div className={cn("flex-1 flex flex-col min-w-0 bg-panel rounded-panel overflow-hidden", SCANNER_PANEL)}>
+    <div className={cn("md:flex-1 flex flex-col min-w-0 bg-panel rounded-panel overflow-hidden", SCANNER_PANEL)}>
 
       {/* Fixed top: Scan Overview summary cards */}
       <div className="flex flex-col gap-3 p-4 pb-3 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-medium text-tertiary-heading uppercase tracking-wide">
-            Scan Overview
-          </h3>
+        <div className="flex items-center justify-between gap-3">
+          {/* The week sits in the title (decision 51): the strip that repeated the counts is gone */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <h3 className="text-xs font-medium text-tertiary-heading uppercase tracking-wide flex-shrink-0">
+              Scan Overview
+            </h3>
+            <span className="text-sm text-white/80 tabular-nums whitespace-nowrap">{scanWeekRange(results.week)}</span>
+          </div>
           {scanDuration !== null && (
-            <span className="flex items-center gap-1.5 text-xs text-tertiary/50">
-              <FaClock size={10} />
+            <span className="flex items-center gap-1.5 text-xs text-tertiary/50 flex-shrink-0">
+              <IconClock size="chevron" />
               {scanDuration.toFixed(2)}s
             </span>
           )}
         </div>
-        <div className="flex gap-2.5">
+        {/* Two by two on a phone, one row on a computer */}
+        <div className="grid grid-cols-2 md:flex gap-2.5">
           <SummaryCard label="Total Scanned" value={results.totalScanned} color="text-white" className="flex-1" />
           <SummaryCard label="Matched" value={results.totalSuccess} color="text-success" className="flex-1" />
           <SummaryCard label="Not Found" value={results.totalFailure} color="text-danger-text" className="flex-1" />
@@ -84,8 +63,8 @@ export const OverviewPanel = ({ scanner, results }: OverviewPanelProps) => {
         </div>
       </div>
 
-      {/* Scrollable middle: anomaly / sandbag / not found cards */}
-      <div className="flex-1 overflow-y-auto px-4 space-y-3 min-h-0 py-2">
+      {/* Scrollable middle on a computer: anomaly / sandbag / not found cards. A phone's page scrolls instead */}
+      <div className="md:flex-1 md:overflow-y-auto px-4 space-y-3 md:min-h-0 py-2">
         <IssueCards scanner={scanner} results={results} />
       </div>
 
@@ -106,11 +85,12 @@ export const OverviewPanel = ({ scanner, results }: OverviewPanelProps) => {
         {!viewingLastScan && (
         <div className="flex items-center gap-1.5">
           <Button
-            variant="success"
+            variant="primary"
             size="sm"
-            icon={<FaDownload size={12} />}
+            icon={<IconDownload size="button" />}
             loading={finalizing}
             disabled={finalizing || rescanningSingle.size > 0}
+            className="hit-area"
             onClick={() => {
               const unresolvedNotFound = results.notFound.map(nf => nf.name);
               const unresolvedAnomalies = results.anomalies.map(a => a.name);

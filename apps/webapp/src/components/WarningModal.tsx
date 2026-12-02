@@ -1,33 +1,29 @@
+import { IconWarning } from "./icons";
 import { useState, useEffect, useId, type ReactNode } from "react";
-import { usePresence } from "../hooks/usePresence";
-import { FaExclamationTriangle } from "react-icons/fa";
 import { cn, FIELD_EDGE } from "../lib/utils";
 import { Button } from "./Button";
-import DialogPanel from "./DialogPanel";
+import DialogShell from "./DialogShell";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 // "red"     — destructive actions (delete, remove)
 // "primary" — miscellaneous confirmations
 // "owner"   — owner-only actions (clear log, etc.)
-// "success" — actions that finish a job (finalize a scan)
-type DialogColorVariant = "red" | "primary" | "owner" | "success";
+type DialogColorVariant = "red" | "primary" | "owner";
 
 const colorVariantStyles: Record<
   DialogColorVariant,
-  { iconBg: string; btnVariant: "danger" | "primary" | "owner" | "success" }
+  { iconBg: string; btnVariant: "danger" | "primary" | "owner" }
 > = {
   red:     { iconBg: "bg-danger/10", btnVariant: "danger"  },
   primary: { iconBg: "bg-accent/10",    btnVariant: "primary" },
   owner:   { iconBg: "bg-lavender/10",  btnVariant: "owner"   },
-  success: { iconBg: "bg-success/10",   btnVariant: "success" },
 };
 
 const defaultIconColor: Record<DialogColorVariant, string> = {
   red:     "text-danger",
   primary: "text-accent",
   owner:   "text-lavender",
-  success: "text-success",
 };
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -39,7 +35,7 @@ interface WarningModalProps {
   variant?: "confirm" | "sensitive";
   // Color scheme for the icon circle and confirm button.
   colorVariant?: DialogColorVariant;
-  // Custom icon node (defaults to FaExclamationTriangle styled per colorVariant).
+  // Custom icon node (defaults to IconWarning styled per colorVariant).
   icon?: ReactNode;
   title: ReactNode;
   description: string;
@@ -77,15 +73,12 @@ const WarningModal = ({
   onCancel,
 }: WarningModalProps) => {
   const [confirmInput, setConfirmInput] = useState("");
-  const { mounted: visible, shown: animating } = usePresence(isOpen, "dialog");
   const descId = useId();
   const inputId = useId();
 
   useEffect(() => {
     if (isOpen) setConfirmInput("");
   }, [isOpen]);
-
-  if (!visible) return null;
 
   const word = confirmWord ?? "delete";
   const canConfirm =
@@ -97,31 +90,16 @@ const WarningModal = ({
     colorVariant ?? ((confirmDanger || variant === "sensitive") ? "red" : "primary");
   const styles = colorVariantStyles[effectiveVariant];
   const resolvedIcon = icon ?? (
-    <FaExclamationTriangle size={16} className={defaultIconColor[effectiveVariant]} />
+    <IconWarning size="nav" className={defaultIconColor[effectiveVariant]} />
   );
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className={cn(
-          "fixed inset-0 bg-black/40 backdrop-blur-[2px] z-dialog-scrim transition-opacity duration-dialog",
-          animating ? "opacity-100" : "opacity-0"
-        )}
-        onClick={onCancel}
-      />
-
-      {/* Modal */}
-      <div className="fixed inset-0 flex items-center justify-center z-dialog pointer-events-none">
-        <DialogPanel
-          open={isOpen}
-          onClose={onCancel}
-          aria-describedby={descId}
-          className={cn(
-            "bg-panel border border-tertiary/[8%] rounded-dialog p-6 md:p-8 w-full md:w-[440px] mx-4 pointer-events-auto shadow-dialog flex flex-col gap-4 transition-all duration-dialog",
-            animating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-2"
-          )}
-        >
+    <DialogShell
+      open={isOpen}
+      onClose={onCancel}
+      aria-describedby={descId}
+      className="p-6 pb-9 md:p-8 md:w-[440px] flex flex-col gap-4"
+    >
           {/* Icon + title on one row */}
           <div className="flex items-center gap-3.5">
             <div className={cn(
@@ -130,7 +108,7 @@ const WarningModal = ({
             )}>
               {resolvedIcon}
             </div>
-            <h3 className="text-lg leading-tight">{title}</h3>
+            <h3 className="text-lg font-medium leading-tight">{title}</h3>
           </div>
 
           {/* Description — separate row, not grouped with title */}
@@ -160,14 +138,15 @@ const WarningModal = ({
           {children}
 
           {/* Actions */}
-          <div className="flex gap-3 mt-1">
+          {/* Side by side; on the narrowest phones a long label puts them one under the other */}
+          <div className="flex flex-wrap gap-3 mt-1">
             <Button
               variant={styles.btnVariant}
               onClick={onConfirm}
               disabled={!canConfirm}
               loading={confirmLoading}
               size="lg"
-              className="flex-1 transition-[opacity,color,background-color,border-color] duration-fast"
+              className="hit-area flex-1 min-w-fit whitespace-nowrap transition-[opacity,color,background-color,border-color] duration-fast"
             >
               {confirmLabel}
             </Button>
@@ -176,14 +155,12 @@ const WarningModal = ({
               onClick={onCancel}
               data-autofocus={variant === "confirm" || undefined}
               size="lg"
-              className="flex-1"
+              className="hit-area flex-1 min-w-fit whitespace-nowrap"
             >
               Cancel
             </Button>
           </div>
-        </DialogPanel>
-      </div>
-    </>
+    </DialogShell>
   );
 };
 

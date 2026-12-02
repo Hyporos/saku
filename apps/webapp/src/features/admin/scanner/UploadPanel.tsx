@@ -1,6 +1,7 @@
+import { IconCamera, IconClose, IconUpload } from "../../../components/icons";
 import { useRef, useState } from "react";
-import { FaCamera, FaCloudUploadAlt, FaTimes } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
+import { formatWeek } from "../../../lib/culvertWeek";
 import DatePicker from "../../../components/DatePicker";
 import Tooltip from "../../../components/Tooltip";
 import { Button } from "../../../components/Button";
@@ -38,10 +39,11 @@ export const UploadPanel = ({ scanner }: UploadPanelProps) => {
   };
 
   return (
-    <div className="flex-1 bg-panel rounded-panel p-6">
-      <div className="flex items-center justify-between mb-5">
-        <h3 className="text-sm font-medium text-white">Scanning for <span className="font-mono text-white/70">{week}</span></h3>
-        <DatePicker value={week} onChange={setWeek} allowedDays={[3]} compact align="right" />
+    <div className="md:flex-1 min-w-0 bg-panel rounded-panel p-4 md:p-6">
+      {/* On the narrowest phones the date drops under the title */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-5">
+        <h3 className="text-sm font-medium text-white whitespace-nowrap">Scanning for <span className="text-white/70">{formatWeek(week)}</span></h3>
+        <DatePicker value={week} onChange={setWeek} allowedDays={[3]} compact align="right" className="whitespace-nowrap" />
       </div>
 
       <input
@@ -66,11 +68,15 @@ export const UploadPanel = ({ scanner }: UploadPanelProps) => {
             dragOver ? "border-accent/40 bg-accent/5" : "border-tertiary/20 bg-background/30 hover:border-accent/40 hover:bg-accent/5"
           )}
         >
-          <FaCloudUploadAlt size={36} className={cn("mx-auto mb-3 transition-colors", dragOver ? "text-accent/70" : "text-tertiary/50 group-hover:text-accent/70")} />
+          <IconUpload size={36} className={cn("mx-auto mb-3 transition-colors", dragOver ? "text-accent/70" : "text-tertiary/50 group-hover:text-accent/70")} />
+          {/* A phone taps the box to choose from its photos: no dragging or pasting there */}
           <span className={cn("block text-sm transition-colors", dragOver ? "text-accent" : "text-tertiary group-hover:text-accent")}>
-            Drop culvert screenshots here or browse
+            <span className="md:hidden">Choose screenshots</span>
+            <span className="max-md:hidden">Drop culvert screenshots here or browse</span>
           </span>
-          <span className="block text-xs text-tertiary/50 mt-1">PNG, JPG or WEBP, or paste with Ctrl+V</span>
+          <span className="block text-xs text-tertiary/50 mt-1">
+            PNG, JPG or WEBP<span className="max-md:hidden">, or paste with Ctrl+V</span>
+          </span>
         </button>
       ) : (
         /* Images added — grid + add-more square */
@@ -80,19 +86,20 @@ export const UploadPanel = ({ scanner }: UploadPanelProps) => {
           onDragLeave={handleDragLeave}
           className={cn("mb-4 rounded-panel transition-colors", dragOver && "bg-accent/5")}
         >
-          <div className="flex flex-wrap gap-3">
+          {/* Two to a row on a phone */}
+          <div className="flex flex-wrap gap-2.5 md:gap-3">
             {images.map((img, i) => (
-              <div key={i} className="relative group">
-                <Tooltip text={img.file.name || `Screenshot ${i + 1}`}>
+              <div key={i} className="relative group w-[calc(50%-5px)] md:w-auto">
+                <Tooltip text={img.file.name || `Screenshot ${i + 1}`} desktopOnly className="block md:inline-block">
                   <button
                     type="button"
                     onClick={() => lightbox.openLightbox(i)}
-                    className="block rounded-control cursor-zoom-in focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/50"
+                    className="block w-full rounded-control cursor-zoom-in focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/50"
                   >
                     <img
                       src={img.preview}
                       alt={img.file.name || `Screenshot ${i + 1}`}
-                      className="w-40 h-28 object-cover rounded-control border border-tertiary/20 hover:border-accent/40 transition-colors"
+                      className="w-full h-[108px] md:w-40 md:h-28 object-cover rounded-control border border-tertiary/20 hover:border-accent/40 transition-colors"
                     />
                   </button>
                 </Tooltip>
@@ -102,9 +109,15 @@ export const UploadPanel = ({ scanner }: UploadPanelProps) => {
                     onClick={(e) => { e.stopPropagation(); setRemoveConfirmIdx(i); }}
                     aria-label="Remove image"
                     title="Remove"
-                    className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-background/80 flex items-center justify-center text-danger-light hover:text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 focus:outline-none focus-visible:ring-1 focus-visible:ring-danger/50 transition-[opacity,color] duration-fast"
+                    className={cn(
+                      "hit-area absolute w-6 h-6 rounded-full flex items-center justify-center focus:outline-none focus-visible:ring-1 transition-[opacity,color] duration-fast",
+                      // A phone always shows it, white on a dark circle (decision 51)
+                      "top-1 right-1 bg-black/60 text-white focus-visible:ring-white/50",
+                      "md:top-1.5 md:right-1.5 md:bg-background/80 md:text-danger-light md:hover:text-white md:focus-visible:ring-danger/50",
+                      "md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 md:[@media(hover:none)]:opacity-100"
+                    )}
                   >
-                    <FaTimes size={12} />
+                    <IconClose size="button" />
                   </button>
                 )}
               </div>
@@ -112,11 +125,11 @@ export const UploadPanel = ({ scanner }: UploadPanelProps) => {
             {phase === "idle" && (
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="w-40 h-28 border-2 border-dashed border-tertiary/20 rounded-control flex flex-col items-center justify-center gap-2 text-tertiary/50 hover:text-accent hover:border-accent/40 bg-background/30 transition-colors flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/50"
+                className="w-[calc(50%-5px)] h-[108px] md:w-40 md:h-28 border-2 border-dashed border-tertiary/20 rounded-control flex flex-col items-center justify-center gap-2 text-tertiary/50 hover:text-accent hover:border-accent/40 bg-background/30 transition-colors flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/50"
               >
-                <FaCloudUploadAlt size={30} />
+                <IconUpload size={30} />
                 <span className="text-sm font-medium leading-none text-center">Add more</span>
-                <span className="text-xs leading-none text-tertiary/50">or Ctrl+V to paste</span>
+                <span className="max-md:hidden text-xs leading-none text-tertiary/50">or Ctrl+V to paste</span>
               </button>
             )}
           </div>
@@ -130,13 +143,14 @@ export const UploadPanel = ({ scanner }: UploadPanelProps) => {
       )}
 
       {images.length > 0 && phase === "idle" && !scanFailed && (
-        <div className="flex border-t border-tertiary/[6%] pt-4 mt-6">
+        <div className="flex border-t border-tertiary/[6%] pt-4 mt-4 md:mt-6">
+          {/* Scan runs the full width on a phone */}
           <Button
             variant="primary"
             size="sm"
-            icon={<FaCamera size={12} />}
+            icon={<IconCamera size="button" />}
             onClick={startScan}
-            className="ml-auto"
+            className="hit-area w-full md:w-auto md:ml-auto"
           >
             Scan {images.length} Image{images.length !== 1 ? "s" : ""}
           </Button>

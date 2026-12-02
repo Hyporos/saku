@@ -1,10 +1,11 @@
 const { SlashCommandBuilder } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { EMOJI_IDS } = require("../../config/ids.js");
-const { getResetDates, MAX_SCORE } = require("../../domain/culvert/utils.js");
+const { getResetDates, formatWeek, MAX_SCORE } = require("../../domain/culvert/utils.js");
 const { setWeekScore, snapshotNote } = require("../../domain/culvert/scores.js");
 const { logAction } = require("../../lib/actionLog.js");
 const { clearScanCache } = require("../../api/scanCache.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -61,19 +62,19 @@ module.exports = {
     // is the character linked, does it belong to you, fetch it, and does it already have a score.
     const user = await culvertSchema.findById(interaction.user.id, "characters").lean();
     if (!user?.characters?.length) {
-      return interaction.reply("Error - You have no characters linked yet");
+      return replyError(interaction, "Error - You have no characters linked yet");
     }
 
     let character;
     if (characterOption) {
       character = user.characters.find((entry) => entry.name.toLowerCase() === characterOption.toLowerCase());
       if (!character) {
-        return interaction.reply(`Error - The character **${characterOption}** is not linked to you`);
+        return replyError(interaction, `Error - The character **${characterOption}** is not linked to you`);
       }
     } else {
       // If no character was specified, auto-select if the user only has one linked
       if (user.characters.length > 1) {
-        return interaction.reply(
+        return replyError(interaction,
           "Error - You have multiple characters linked. Please specify which character to log the score for"
         );
       }
@@ -109,8 +110,8 @@ module.exports = {
 
     await interaction.reply(
       created
-        ? `**${character.name}** has scored **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week (${reset})`
-        : `**${character.name}**'s score has been updated to **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week (${reset})`
+        ? `**${character.name}** has scored **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week (${formatWeek(reset)})`
+        : `**${character.name}**'s score has been updated to **${scoreOption}**${isNewPB ? " :trophy:" : ""} for this week (${formatWeek(reset)})`
     );
 
     // React to the message. A missing or renamed emote must not fail the command after the score has

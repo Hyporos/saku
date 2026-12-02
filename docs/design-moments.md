@@ -1,53 +1,26 @@
-# Every design moment in Saku
+# Design pass: what is left
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
-Working list for the whole-panel design pass Brian asked for on 2026-12-01: every important part of the panel and of Saku in Discord, so that the look, the brand, the type, the motion and each screen are consistent all the way through. Made with the `design-pass` skill from a walk of five areas and a reading of Farwand's rounds. Deleted when the pass is done; settled rows move into [webapp-theme.md](webapp-theme.md), [bot.md](bot.md) and a new motion doc.
+The working list of the whole-panel design pass Brian asked for on 2026-12-01, cut down to the rows that are still open. The pass walked every screen, state and control of the panel and of Saku in Discord (229 moments in all, made with the `design-pass` skill). Every other row is settled and has moved into the doc that now owns it:
 
-Sources: the panel's code (`apps/webapp/src`), the bot's code (`apps/bot/src`), [decisions.md](decisions.md) with decisions 24, 25, 28, 35 and 42, and the four rounds waiting in the Saku hub (Archived characters, Member dashboard, Small states, Words). Rows those rounds or decision 42 already answer are marked Decided and are not asked again.
+- Small inconsistent details and missing states were fixed or built to match ([decision 43](decisions/34-on.md#43-small-inconsistent-details-are-fixed-to-match-missing-states-are-built-to-match-and-only-what-changes-the-whole-look-is-asked-2026-12-01)).
+- The ten rounds and the four older ones were picked on 2026-12-02 ([decisions 44 to 50](decisions/44-on.md) and [51 to 57](decisions/51-on.md)). Their rows went into [webapp-theme.md](webapp-theme.md), [webapp.md](webapp.md), [webapp-screens.md](webapp-screens.md), [bot.md](bot.md) and the new [motion.md](motion.md).
+- Rows kept as built, rows a decision already answered and rows Discord or the browser draws needed no change.
 
-How to read the last column:
-- **Owner, round N**: more than one good answer and it matters; a live question on round N.
-- **Style**: one answer, kept as built or given by a round's pick; shown once as "Built like this".
-- **Decided**: a decision or a waiting round already says it (cited).
-- **Fix**: a small or inconsistent detail, changed to the value most of the panel uses, without asking. Where a later round sets that value (radii, shadows, edges, durations), the fix puts it in one token and the round changes the token.
-- **Build**: a missing state or moment whose form is obvious from its siblings; built to match them without asking.
-- **Platform**: Discord, the browser or the system draws it.
+The list is deleted when every row below is closed; then the pass is closed in the [handoff](handoff.md) and its row leaves [README.md](README.md).
 
-## Parts
+## Open rows
 
-1. [App-wide](design-moments/1-app-wide.md): colours, type, shape, buttons, fields, dialogs, toasts, loading, empty and error states
-2. [Page frame and screens](design-moments/2-frame-and-screens.md): header, login and brand, lists, detail pages, scanner, Action Log, Scheduled Tasks, member dashboard
-3. [Motion](design-moments/3-motion.md): every animation and timer
-4. [Saku in Discord](design-moments/4-discord.md): colours, graphs, cards, panels, controls, embeds, wording
-
-## Rounds
-
-Answered in this order: what everything else hangs on first.
-
-1. **The whole look** (Look and theme; `saku-look-2026-12`): The whole look (background, surfaces, edges, shadows, scrims); What 'it worked' looks like. Rows A1, A2, A3.
-2. **Saku's brand** (Brand; `saku-brand-2026-12`): Logo and name in the header; The login page; Link preview when sakubot.com is shared. Rows F1, F3, F6.
-3. **Type and icons** (Type and icons; `saku-type-2026-12`): The font, in the panel and on the level card; Icon set; Weight of titles; Icons in dialogs (in a tinted circle as built, a plain icon, or none: added after the walk, because he rejected icons in filled circles on Farwand). Rows A8, X11, A10, A22.
-4. **How things move** (Motion and feedback; `saku-motion-2026-12`): How the whole panel moves; What loading looks like. Rows N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N12, A51.
-5. **On a phone** (Shape and components; `saku-phone-2026-12`): A dialog on a phone; The header on a phone; Filters on a phone. Rows A43, F9, L33.
-6. **Lists and tables** (Each screen; `saku-lists-2026-12`): A table on a phone; The batch bar; Ticking all. Rows L14, L15, L16.
-7. **Detail pages** (Each screen; `saku-details-2026-12`): The header of a user and a character; Saving a change on a character; Names in tables. Rows P3, P4, L28.
-8. **The scanner** (Each screen; `saku-scanner-2026-12`): The scanner on a phone; The counts after a scan; Looking at a screenshot. Rows T2, T11, T19.
-9. **Saku in Discord** (Saku in Discord; `saku-discord-2026-12`): Colours of Saku's messages; The level card and leaderboard picture; The culvert graph picture; /profile. Rows X1, X5, X10, X26.
-10. **Discord replies** (Saku in Discord; `saku-replies-2026-12`): Who sees Saku's replies; How a week is written; Emoji and staff tags. Rows X16, X38, L32, X33.
+| # | Moment | Where | What is left |
+| --- | --- | --- | --- |
+| A15 | Small corner radii | Checkbox, skeleton bars, view switch thumb, date picker chips, PreviousScore | These still use stray small radii (4px and `rounded-md`). Round 1 kept the look as built and the dashboard round is built, so they can now take the control radius. Fix. |
+| L23 | Editing a row on a phone | ExceptionsTab, ScoreEditCells, the phone rows | Phone rows now exist ([decision 49](decisions/44-on.md#49-lists-on-a-phone-are-two-line-rows-ticking-all-can-take-every-matching-row-2026-12-02)). Editing a score's date on a phone is not checked: the drawer saves a score by its date, so it may need new save logic. Check, then build. |
+| T25 | Time zone of the Action Log | ActionLogTab `formatTimestamp` | Still America/New_York with the header saying EST all year. Fix: America/Toronto through the zone helper, header "Date & Time", a bar note "Times are Toronto time" as on Scheduled Tasks. |
+| M1 | Past scores and no character linked | Dashboard.tsx, PreviousScore.tsx | Not picked on the Member dashboard round ([decision 55](decisions/51-on.md#55-the-member-dashboard-leads-with-one-big-figure-and-the-name-is-the-picker-2026-12-02)); they stay as built, and so does the dashboard notice. Owner. |
+| M2 | Graph colour on the dashboard | Graph.tsx | Always the raw `#FFBDD5`; Discord draws the member's own colour. Fix: line and fill in the character's graph colour (Saku Pink 255,189,213 by default) as /graph does, grid and axis from tertiary, tooltip "Score: 12,345" with the popover shadow. |
+| X32 | Scheduled posts | scheduling/jobs.js, registry.js, checklist.js | Four shapes of post; their footers follow the embed footer rule of decision 43. Fix. |
 
 ## Totals
 
-Fixes and builds of 2026-12-01 are marked Done in the parts and recorded in [decision 43](decisions/34-on.md#43-small-inconsistent-details-are-fixed-to-match-missing-states-are-built-to-match-and-only-what-changes-the-whole-look-is-asked-2026-12-01). The rest wait on the ten rounds (owner rows), are kept as built (style), or are already decided; two rows are open for another reason (L23, N30), and a few done rows carry an "except" for a part that waits on a round.
-
-| Class | Rows | Done |
-| --- | --- | --- |
-| Owner | 43 | 0 |
-| Style | 29 | 0 |
-| Decided | 16 | 0 |
-| Fix | 107 | 104 |
-| Build | 31 | 29 |
-| Platform | 3 | 0 |
-| All | 229 | 133 |
-
-Open: 96 rows (43 owner, 29 style, 16 decided, 3 fix, 2 build, 3 platform).
+229 moments. Settled and moved: 223. Open: 6 (1 owner, 4 fix, 1 build or check).

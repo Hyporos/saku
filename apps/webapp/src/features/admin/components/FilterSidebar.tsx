@@ -1,6 +1,7 @@
+import { IconClose, IconFilter } from "../../../components/icons";
 import type { ReactNode } from "react";
-import { FaTimes, FaFilter } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
+import { rise } from "../../../lib/motion";
 import { Button } from "../../../components/Button";
 import DialogPanel from "../../../components/DialogPanel";
 import { usePresence } from "../../../hooks/usePresence";
@@ -20,8 +21,8 @@ interface FilterSidebarProps {
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-// Right-side sliding panel for mobile filter controls.
-// Sits on the side panel layer, with the drawers and the phone menus.
+// The filters on a phone (decision 48): a bottom sheet as tall as the filters need, rising from the bottom
+// edge. Sits on the side panel layer, with the drawers and the phone menus.
 export const FilterSidebar = ({
   isOpen,
   onClose,
@@ -50,36 +51,35 @@ export const FilterSidebar = ({
         open={isOpen}
         onClose={onClose}
         className={cn(
-          "fixed right-0 top-0 h-full w-[280px] bg-panel border-l border-tertiary/[8%] z-panel flex flex-col transition-transform duration-panel",
-          animating ? "translate-x-0" : "translate-x-full"
+          "fixed inset-x-0 bottom-0 max-h-[90dvh] bg-panel border-t border-tertiary/[8%] rounded-t-dialog shadow-dialog z-panel flex flex-col",
+          rise(animating)
         )}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 md:px-8 py-5 border-b border-tertiary/[8%] flex-shrink-0">
-          <div className="flex items-center gap-2.5">
-            <FaFilter size={16} className="text-tertiary-heading mb-0.5" />
-            <h2 className="text-xl">{title}</h2>
+        <div className="flex items-center justify-between px-5 py-5 border-b border-tertiary/[8%] flex-shrink-0">
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-medium">{title}</h2>
             {hasActiveFilters && (
               <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" />
             )}
           </div>
           <Button variant="tertiary" size="mobile" onClick={onClose} aria-label="Close filters">
-            <FaTimes size={16} />
+            <IconClose size="nav" />
           </Button>
         </div>
 
         {/* Filter controls — passed as children */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-5">
+        <div className="min-h-0 overflow-y-auto px-5 py-5 flex flex-col gap-5">
           {children}
         </div>
 
         {/* Clear Filters — pinned at bottom, same container style as Log out / Refresh */}
         {onClear && (
-          <div className="border-t border-tertiary/[8%] p-4 flex-shrink-0">
+          <div className="border-t border-tertiary/[8%] p-4 pb-8 flex-shrink-0">
             <Button
               variant="secondary"
               size="full"
-              icon={<FaTimes size={12} />}
+              icon={<IconClose size="button" />}
               onClick={() => { onClear!(); onClose(); }}
             >
               Clear Filters
@@ -112,7 +112,7 @@ export const FilterTrigger = ({
     aria-haspopup="dialog"
     className={cn("relative flex-shrink-0", className)}
   >
-    <FaFilter size={12} />
+    <IconFilter size="button" />
     {hasActiveFilters && (
       <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-accent" />
     )}

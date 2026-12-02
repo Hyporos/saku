@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
-import type { CharDetail, Section, SortState, ToolSection, UserDoc } from "./types";
+import type { CharDetail, CharEdits, Section, SortState, ToolSection, UserDoc } from "./types";
+import { DEFAULT_GRAPH_COLOR } from "./constants";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -118,6 +119,23 @@ export const toggleSel = (set: Set<string>, key: string, setter: (s: Set<string>
   setter(next);
 };
 
+/** The phone's Sort select (decision 49): a new field sorts ascending; the field already sorted by turns
+ *  its order around, never off, so the select always names what the list is sorted by. */
+export const pickSort = (current: SortState | null, field: string): SortState =>
+  current?.field === field ? { field, dir: current.dir === "asc" ? "desc" : "asc" } : { field, dir: "asc" };
+
+/** What the "select all" line offers (decision 49): nothing until every row on the page is ticked and
+ *  more rows match; then every matching row; once they are all ticked, the count and Clear. */
+export const selectAllOffer = (
+  pageKeys: string[],
+  matchingKeys: string[],
+  selected: Set<string>
+): "none" | "offer" | "all" => {
+  if (pageKeys.length === 0 || matchingKeys.length <= pageKeys.length) return "none";
+  if (!pageKeys.every((k) => selected.has(k))) return "none";
+  return matchingKeys.every((k) => selected.has(k)) ? "all" : "offer";
+};
+
 /** Selects every key, or clears the selection when every key is already selected. */
 export const toggleAll = (keys: string[], set: Set<string>, setter: (s: Set<string>) => void) => {
   setter(keys.every((k) => set.has(k)) && keys.length > 0 ? new Set() : new Set(keys));
@@ -130,4 +148,21 @@ export const zoneLabel = (timeZone: string): string => {
   if (/^(Etc\/)?(UTC|GMT)$/i.test(timeZone)) return "UTC";
   const city = timeZone.split("/").pop()?.replace(/_/g, " ").trim();
   return city ? `${city} time` : timeZone;
+};
+
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+
+/** The fields a character page edits, as they are saved now. */
+type SavedChar = { memberSince: string; avatar?: string | null; graphColor?: string | null };
+
+export const savedCharEdits = (char: SavedChar): CharEdits => ({
+  memberSince: toInputDate(char.memberSince),
+  avatar: char.avatar ?? "",
+  graphColor: char.graphColor ?? DEFAULT_GRAPH_COLOR,
+});
+
+/** Whether a character page holds a change not yet saved (decision 50): picking the saved value back is no change. */
+export const charEditsChanged = (edits: CharEdits, char: SavedChar) => {
+  const saved = savedCharEdits(char);
+  return edits.memberSince !== saved.memberSince || edits.graphColor !== saved.graphColor;
 };

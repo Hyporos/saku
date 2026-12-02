@@ -1,6 +1,6 @@
+import { IconDiscord, IconLoader } from "../components/icons";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { FaDiscord, FaSpinner } from "react-icons/fa";
 import { clearSignedOutNotice, hasSignedOutNotice, useAuth } from "../context/auth";
 import { buttonClasses } from "../components/buttonClasses";
 import { cn } from "../lib/utils";
@@ -92,12 +92,12 @@ const Login = () => {
           className={buttonClasses({ variant: "discord", size: "lg", className: cn("w-full gap-3", leaving && "pointer-events-none") })}
         >
           <span className={cn("inline-flex items-center justify-center gap-3 transition-opacity duration-fast", leaving ? "opacity-0" : "opacity-100")}>
-            <FaDiscord size={20} />
+            <IconDiscord size={20} />
             Login with Discord
           </span>
           {leaving && (
             <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <FaSpinner className="animate-spin" size={14} />
+              <IconLoader className="animate-spin" size="row" />
             </span>
           )}
         </a>

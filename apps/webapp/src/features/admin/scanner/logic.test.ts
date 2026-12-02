@@ -7,6 +7,7 @@ import {
   duplicateToast,
   mergeRescan,
   scanWeekLabel,
+  scanWeekRange,
   settleWithLimit,
   sortScanEntries,
 } from "./logic";
@@ -61,12 +62,20 @@ describe("week choice around the Thursday 00:00 UTC reset", () => {
     expect(getCulvertWednesday(-1)).toBe("2026-12-23");
   });
 
+  test("the Scan Overview title names the week as a range, with a year only when it is not this year", () => {
+    const now = new Date("2026-11-28T10:00:00Z");
+    expect(scanWeekRange("2026-11-18", now)).toBe("Nov 18 – Nov 25");
+    expect(scanWeekRange("2026-12-30", now)).toBe("Dec 30 – Jan 6, 2027");
+    expect(scanWeekRange("2025-12-31", now)).toBe("Dec 31, 2025 – Jan 7");
+  });
+
   test("the action log label names this week and last week", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-28T10:00:00Z"));
-    expect(scanWeekLabel("2026-11-25")).toBe("This Week (2026-11-25)");
-    expect(scanWeekLabel("2026-11-18")).toBe("Last Week (2026-11-18)");
-    expect(scanWeekLabel("2026-11-11")).toBe("Week of 2026-11-11");
+    expect(scanWeekLabel("2026-11-25")).toBe("This Week (Nov 25)");
+    expect(scanWeekLabel("2026-11-18")).toBe("Last Week (Nov 18)");
+    expect(scanWeekLabel("2026-11-11")).toBe("Week of Nov 11");
+    expect(scanWeekLabel("2025-12-31")).toBe("Week of Dec 31, 2025");
   });
 });
 

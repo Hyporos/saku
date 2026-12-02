@@ -1,4 +1,4 @@
-const { isBee, isOwner } = require("../../config/ids.js");
+const { EMOJIS, isBee, isOwner } = require("../../config/ids.js");
 const { ACCENT } = require("../../config/brand.js");
 const {
   SlashCommandBuilder,
@@ -10,14 +10,16 @@ const {
   ButtonStyle,
   StringSelectMenuBuilder,
   MessageFlags,
+  parseEmoji,
 } = require("discord.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const EPHEMERAL_V2 = MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral;
 
-const BEE_EMOJI = "🐝";
-const OWNER_EMOJI = "👮";
+// Saku's own images (decision 53): the bee tag is the cherry blossom, the owner tag sakuCop.
+const BEE_EMOJI = parseEmoji(EMOJIS.SAKU);
+const OWNER_EMOJI = parseEmoji(EMOJIS.SAKU_COP);
 
 // Category display order.
 const CATEGORIES = ["Culvert", "User", "Fun", "Utility"];
@@ -323,10 +325,10 @@ function render(state, owner, disabled = false) {
         .setDisabled(disabled)
         .addOptions(
           catCommands(state.cat, state.view).map((c) => {
-            // Tier emoji goes inline in the label (unicode) so no option uses the emoji field —
-            // that avoids Discord's phantom alignment padding on the emoji-less options.
-            const icon = c.owner ? `${OWNER_EMOJI} ` : c.bee ? `${BEE_EMOJI} ` : "";
-            return { label: `${icon}/${c.name}`, value: c.name, default: c.name === state.command };
+            // The tag goes in the option's emoji field, so the tags get their own column and Discord
+            // pads the untagged options to match: every name lines up.
+            const emoji = c.owner ? OWNER_EMOJI : c.bee ? BEE_EMOJI : undefined;
+            return { label: `/${c.name}`, value: c.name, default: c.name === state.command, ...(emoji && { emoji }) };
           })
         )
     )

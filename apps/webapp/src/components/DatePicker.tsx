@@ -1,9 +1,10 @@
+import { InvalidMark } from "./InvalidMark";
+import { IconArrowRight, IconCalendar, IconChevronLeft, IconChevronRight, IconClose } from "./icons";
 import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from "react";
 import dayjs from "dayjs";
 import { cn } from "../lib/utils";
 import { usePresence } from "../hooks/usePresence";
 import { DURATION } from "../lib/tokens";
-import { FaChevronLeft, FaChevronRight, FaRegCalendarAlt, FaArrowRight, FaTimes } from "react-icons/fa";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -288,7 +289,7 @@ const DatePicker = (props: DatePickerProps) => {
         className={cn(
           "group inline-flex items-center bg-transparent border border-tertiary-edge rounded-control text-sm",
           "text-tertiary hover:text-white hover:border-tertiary/60 active:bg-tertiary/[8%]",
-          "transition-colors has-[:focus-visible]:border-accent-edge has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-accent-edge",
+          "transition-colors has-[:focus-visible]:border-accent-edge has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-accent-edge",
           // When open: active/pressed effect
           open && "bg-tertiary/[8%] border-tertiary/60 text-white",
           invalid && "border-danger-text hover:border-danger-text has-[:focus-visible]:border-danger-text has-[:focus-visible]:ring-danger-text",
@@ -304,17 +305,18 @@ const DatePicker = (props: DatePickerProps) => {
           aria-expanded={open}
           aria-invalid={invalid || undefined}
           className={cn(
-            "inline-flex items-center gap-2 px-3 cursor-pointer focus:outline-none",
+            "hit-area relative inline-flex items-center gap-2 px-3 cursor-pointer focus:outline-none",
             props.compact ? "py-1" : "py-2",
             props.clearable && hasValue && "pr-0",
           )}
         >
-          <FaRegCalendarAlt
-            size={12}
+          <IconCalendar
+            size="button"
             aria-hidden
             className="flex-shrink-0 leading-none transition-colors mb-[2px] text-current opacity-50"
           />
           <span>{displayValue}</span>
+          {invalid && <InvalidMark />}
         </button>
         {props.clearable && hasValue && (
           <button
@@ -331,7 +333,7 @@ const DatePicker = (props: DatePickerProps) => {
             className="hit-area relative self-stretch inline-flex items-center justify-center pl-2.5 pr-3 text-tertiary/50 hover:text-white transition-colors focus:outline-none focus-visible:text-white"
             aria-label="Clear date"
           >
-            <FaTimes size={12} className="text-current transition-colors" />
+            <IconClose size="button" className="text-current transition-colors" />
           </button>
         )}
       </div>
@@ -342,11 +344,11 @@ const DatePicker = (props: DatePickerProps) => {
           role="dialog"
           aria-label={isRange ? "Choose a date range" : "Choose a date"}
           className={cn(
-            "fixed z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover p-4 transition-all duration-popover",
+            "fixed z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover p-4 transition-opacity duration-popover",
             popupSideY === "up"
               ? popupSideX === "right" ? "origin-bottom-right" : "origin-bottom-left"
               : popupSideX === "right" ? "origin-top-right" : "origin-top-left",
-            animating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-1"
+            animating ? "opacity-100" : "opacity-0"
           )}
           style={{ width: Math.min(264, window.innerWidth - 16), ...popupPos }}
         >
@@ -363,7 +365,7 @@ const DatePicker = (props: DatePickerProps) => {
                   ? dayjs((props as DatePickerRangeProps).from).format("MMM DD")
                   : "Start"}
               </span>
-              <FaArrowRight size={12} className="text-tertiary/50 flex-shrink-0 self-center" />
+              <IconArrowRight size="button" className="text-tertiary/50 flex-shrink-0 self-center" />
               <span className={cn(
                 "flex-1 text-center text-xs rounded-md py-1 border transition-colors",
                 picking === "to"
@@ -385,7 +387,7 @@ const DatePicker = (props: DatePickerProps) => {
               aria-label="Previous month"
               className="p-1.5 rounded-control text-tertiary hover:text-white hover:bg-background/60 transition-colors"
             >
-              <FaChevronLeft size={10} />
+              <IconChevronLeft size="chevron" />
             </button>
             <span className="text-sm font-medium select-none" aria-live="polite">
               {MONTHS[viewing.month()]} {viewing.year()}
@@ -396,7 +398,7 @@ const DatePicker = (props: DatePickerProps) => {
               aria-label="Next month"
               className="p-1.5 rounded-control text-tertiary hover:text-white hover:bg-background/60 transition-colors"
             >
-              <FaChevronRight size={10} />
+              <IconChevronRight size="chevron" />
             </button>
           </div>
 

@@ -1,13 +1,15 @@
+import { IconShield, IconTrash, IconUser } from "../../../components/icons";
 import { cn } from "../../../lib/utils";
 import dayjs from "dayjs";
-import { FaUserAlt, FaTrash, FaShieldAlt } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import CopyId from "../../../components/CopyId";
-import { Button } from "../../../components/Button";
+import { DetailHeader } from "../components/DetailHeader";
 import { SortableHead } from "../components/SortableHead";
 import { BatchPopup } from "../components/BatchPopup";
-import { RowActions } from "../components/RowActions";
+import { RowActionButtons, RowActions } from "../components/RowActions";
+import { PhoneDot, PhoneLine, PhoneList, PhoneListHead, PhoneRow, TABLE_ONLY } from "../components/PhoneList";
 import { useAdminContext } from "../context";
+import { plural } from "../archived";
 import Divider from "../../../components/Divider";
 import { SectionHeader } from "../components/SectionHeader";
 import { EmptyState } from "../components/EmptyState";
@@ -24,6 +26,14 @@ const InfoRow = ({ label, children }: { label: string; children: React.ReactNode
   </div>
 );
 
+// The Sort select on a phone names the columns the table sorts by
+const LINKED_SORT = [
+  { label: "Name", value: "name" },
+  { label: "Member Since", value: "memberSince" },
+  { label: "Participation", value: "participationRate" },
+  { label: "Scores", value: "scores" },
+];
+
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 export const UserDetail = () => {
@@ -37,7 +47,7 @@ export const UserDetail = () => {
     toggleSort, toggleSel, toggleAll,
   } = useAdminContext();
 
-  if (!userDetail) return <DetailFallback notFound={{ icon: <FaUserAlt size={24} />, message: "No user found" }} />;
+  if (!userDetail) return <DetailFallback notFound={{ icon: <IconUser size="state" />, message: "No user found" }} />;
 
   // Sort characters — derive participation rate per character
   const rawUserChars = userDetail.characters.map((c) => {
@@ -58,54 +68,43 @@ export const UserDetail = () => {
       })
     : rawUserChars;
 
+  type LinkedChar = (typeof userChars)[number];
+  const asDetail = (char: LinkedChar) => ({
+    ...char,
+    userId: userDetail._id,
+    scoreCount: char.scores.length,
+    participationRate: char.participationRate,
+  });
+  const openChar = (char: LinkedChar) => openCharDetail(asDetail(char), userDetail);
+  const unlinkChar = (char: LinkedChar) => setUnlinkModal({ isOpen: true, char: asDetail(char) });
+  const played = (char: LinkedChar) => char.scores.filter((s) => s.score > 0).length;
+  const allTicked = userChars.length > 0 && userChars.every((c) => selUserDetailChars.has(c.name));
+  const selectAllChars = () => toggleAll(userChars.map((c) => c.name), selUserDetailChars, setSelUserDetailChars);
+
   return (
     <div className="flex flex-col gap-6">
       <DetailBack onBack={() => { setUserDetail(null); goBackFromTrail(); }} />
 
-      {/* Header */}
-      <div className="bg-panel rounded-panel px-4 md:px-6 py-5 flex items-center gap-5">
-        {userDetail.avatarUrl ? (
-          <img
-            src={userDetail.avatarUrl}
-            alt={userDetail.username ?? ""}
-            className="w-14 h-14 rounded-full object-cover bg-background shrink-0"
-          />
-        ) : (
-          <div className="w-14 h-14 rounded-full bg-background flex items-center justify-center shrink-0">
-            <FaUserAlt size={20} className="text-tertiary/50" />
-          </div>
-        )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-xl">{userDetail.username ?? "Unknown User"}</h2>
-            {userDetail.nickname && (
-              <span className="text-sm text-tertiary-heading">{userDetail.nickname}</span>
-            )}
-          </div>
-          <div className="mt-0.5 text-xs text-tertiary/50">
-            <CopyId id={userDetail._id} hideText />
-          </div>
-        </div>
-        <Button
-          variant="danger"
-          size="mobile"
-          onClick={(e) => { e.stopPropagation(); deleteUser(userDetail._id, userDetail.username); }}
-          title="Delete user"
-          className="md:h-[30px] md:w-auto md:px-2.5 shrink-0"
-          icon={<FaTrash size={12} />}
-        >
-          <span className="max-md:sr-only"> Delete</span>
-        </Button>
-      </div>
+      <DetailHeader
+        picture={{ src: userDetail.avatarUrl ?? null, alt: userDetail.username ?? "", shape: "round" }}
+        name={<h2 className="text-xl font-medium truncate">{userDetail.username ?? "Unknown User"}</h2>}
+        line={userDetail.nickname}
+        actions={[
+          { label: "Delete", icon: <IconTrash size="button" />, danger: true, onClick: () => deleteUser(userDetail._id, userDetail.username) },
+        ]}
+      />
 
       {/* Condensed info */}
       <div className="bg-panel rounded-panel divide-y divide-tertiary/[6%]">
+        <InfoRow label="Discord ID">
+          <span className="text-xs text-tertiary/50"><CopyId id={userDetail._id} /></span>
+        </InfoRow>
         <InfoRow label="Role">
           <div className="flex items-center gap-1.5 text-sm text-tertiary">
             {(userMemberData?.role ?? userDetail.role) === "bee" ? (
-              <FaShieldAlt size={12} className="text-tertiary-heading mb-0.5" />
+              <IconShield size="button" className="text-tertiary-heading" />
             ) : (
-              <FaUserAlt size={12} className="text-tertiary-heading mb-0.5" />
+              <IconUser size="button" className="text-tertiary-heading" />
             )}
             <span className="capitalize">{userMemberData?.role ?? userDetail.role ?? "—"}</span>
           </div>
@@ -138,10 +137,11 @@ export const UserDetail = () => {
           onClear={() => setSelUserDetailChars(new Set())}
         />
         {userChars.length === 0 ? (
-          <EmptyState icon={<FaUserAlt size={24} />} message="No characters linked" className="py-12" />
+          <EmptyState icon={<IconUser size="state" />} message="No characters linked" className="py-12" />
         ) : (
           // The head sticks while the page scrolls where the table fits without its own sideways scroll
-          <div className="overflow-x-auto lg:overflow-visible">
+          <>
+          <div className={cn("overflow-x-auto lg:overflow-visible", TABLE_ONLY)}>
           <table className="w-full table-auto min-w-[600px]">
             <SortableHead
               theadClassName="sticky top-0 bg-panel z-sticky"
@@ -153,27 +153,13 @@ export const UserDetail = () => {
               ]}
               sort={userDetailCharSort}
               onSort={(f) => toggleSort(userDetailCharSort, f, setUserDetailCharSort)}
-              onSelectAll={() =>
-                toggleAll(userChars.map((c) => c.name), selUserDetailChars, setSelUserDetailChars)
-              }
-              allSelected={userChars.length > 0 && userChars.every((c) => selUserDetailChars.has(c.name))}
+              onSelectAll={selectAllChars}
+              allSelected={allTicked}
               someSelected={userChars.some((c) => selUserDetailChars.has(c.name))}
             />
             <tbody>
               {userChars.map((char) => {
-              const open = openRowProps(() => {
-                  const participatedCount = char.scores.filter((s) => s.score > 0).length;
-                  const totalCount = char.scores.length;
-                  openCharDetail(
-                    {
-                      ...char,
-                      userId: userDetail._id,
-                      scoreCount: totalCount,
-                      participationRate: totalCount > 0 ? Math.round((participatedCount / totalCount) * 100) : 0,
-                    },
-                    userDetail
-                  );
-              });
+              const open = openRowProps(() => openChar(char));
               return (
               <tr
                 key={char.name}
@@ -193,30 +179,50 @@ export const UserDetail = () => {
                     {char.participationRate}%
                   </span>
                   <span className="text-tertiary/50 ml-1 text-xs">
-                    ({char.scores.filter((s) => s.score > 0).length}/{char.scores.length})
+                    ({played(char)}/{char.scores.length})
                   </span>
                 </td>
                 <td className="px-4 md:px-6 py-4 text-sm">{char.scores.length}</td>
-                <RowActions
-                  deleteKind="unlink"
-                  onDelete={() => {
-                    setUnlinkModal({
-                      isOpen: true,
-                      char: {
-                        ...char,
-                        userId: userDetail._id,
-                        scoreCount: char.scores.length,
-                        participationRate: char.participationRate,
-                      },
-                    });
-                  }}
-                />
+                <RowActions deleteKind="unlink" onDelete={() => unlinkChar(char)} />
               </tr>
               );
               })}
             </tbody>
           </table>
           </div>
+          <PhoneList
+            head={
+              <PhoneListHead
+                select={{ checked: allTicked, indeterminate: !allTicked && userChars.some((c) => selUserDetailChars.has(c.name)), onChange: selectAllChars }}
+                sortOptions={LINKED_SORT}
+                sort={userDetailCharSort}
+                onSort={setUserDetailCharSort}
+              />
+            }
+          >
+            {userChars.map((char) => (
+              <PhoneRow
+                key={char.name}
+                ticked={selUserDetailChars.has(char.name)}
+                onOpen={() => openChar(char)}
+                lead={<Checkbox checked={selUserDetailChars.has(char.name)} onChange={() => toggleSel(selUserDetailChars, char.name, setSelUserDetailChars)} />}
+                actions={<RowActionButtons deleteKind="unlink" onDelete={() => unlinkChar(char)} />}
+              >
+                <span className="text-sm text-accent truncate">{char.name}</span>
+                <PhoneLine>
+                  <span>{char.memberSince}</span>
+                  <PhoneDot />
+                  <span>
+                    <span className={cn(char.participationRate === 100 && "text-accent")}>{char.participationRate}%</span>{" "}
+                    ({played(char)}/{char.scores.length})
+                  </span>
+                  <PhoneDot />
+                  <span>{plural(char.scores.length, "score")}</span>
+                </PhoneLine>
+              </PhoneRow>
+            ))}
+          </PhoneList>
+          </>
         )}
       </div>
     </div>

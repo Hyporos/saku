@@ -1,5 +1,5 @@
+import { IconWarning } from "../../../components/icons";
 import type { ReactNode } from "react";
-import { FaExclamationTriangle } from "react-icons/fa";
 import { Button } from "../../../components/Button";
 import { cn } from "../../../lib/utils";
 
@@ -26,7 +26,7 @@ export const EmptyState = ({ icon, message, action, role, className }: EmptyStat
 export const ErrorState = ({ message, onRetry, className }: { message: string; onRetry?: () => void; className?: string }) => (
   <EmptyState
     role="alert"
-    icon={<FaExclamationTriangle size={24} />}
+    icon={<IconWarning size="state" />}
     message={message}
     action={onRetry && <Button size="sm" onClick={onRetry}>Retry</Button>}
     className={className}

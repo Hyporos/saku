@@ -1,9 +1,10 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
-const { nameMatch, getResetDates, RANKINGS_PAGE } = require("../../domain/culvert/utils.js");
+const { nameMatch, getResetDates, formatWeek, RANKINGS_PAGE } = require("../../domain/culvert/utils.js");
 const { fetchRanking } = require("../../domain/culvert/characterMeta.js");
 const { ACCENT, SAKU_ICON } = require("../../config/brand.js");
 const dayjs = require("dayjs");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -54,7 +55,7 @@ function previousScores(scores, reset) {
 
   if (!recent.length) return "```No previous weeks yet```";
 
-  return `\`\`\`${recent.map((score) => `${score.date}: ${score.score.toLocaleString()}`).join("\n")}\`\`\``;
+  return `\`\`\`${recent.map((score) => `${formatWeek(score.date)}: ${score.score.toLocaleString()}`).join("\n")}\`\`\``;
 }
 
 module.exports = {
@@ -105,16 +106,16 @@ module.exports = {
         .findOne({ "characters.name": nameMatch(characterOption) }, { "characters.$": 1 })
         .lean();
       if (!doc) {
-        return interaction.editReply(`Error - The character **${characterOption}** is not linked to any user`);
+        return replyError(interaction, `Error - The character **${characterOption}** is not linked to any user`);
       }
       character = doc.characters[0];
     } else {
       const doc = await culvertSchema.findById(interaction.user.id, "characters").lean();
       if (!doc?.characters?.length) {
-        return interaction.editReply("Error - You have no characters linked yet");
+        return replyError(interaction, "Error - You have no characters linked yet");
       }
       if (doc.characters.length > 1) {
-        return interaction.editReply(
+        return replyError(interaction,
           "Error - You have multiple characters linked. Please specify which one to view"
         );
       }

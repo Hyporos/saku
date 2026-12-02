@@ -2,6 +2,7 @@ const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { matchScannedName, displayScannedName, loadScanRoster } = require("../../domain/culvert/scanMatch.js");
 const { readImage, fetchAttachment, attachmentProblem, CULVERTPING_PROMPT } = require("../../features/scan/ocr.js");
+const { replyError } = require("../../lib/replies.js");
 require("dotenv").config();
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -55,7 +56,7 @@ module.exports = {
       await interaction.editReply("Processing names…");
     } catch (error) {
       console.error("Error - OCR failed:", error);
-      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
+      return replyError(interaction, error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
     }
 
     // Array to store users who need to run culvert

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { cn } from "../../../lib/utils";
-import Spinner from "../../../components/Spinner";
 import Divider from "../../../components/Divider";
 import { SEARCH_BAR_RING } from "./SearchInput";
 import { ErrorState } from "./EmptyState";
@@ -23,6 +22,7 @@ interface ListPanelProps {
   filter?: ReactNode;
   /** Full custom filter bar, replacing the standard wrapper. Use for nonstandard layouts. */
   filterBar?: ReactNode;
+  /** The rows are on their way: the table shows with its head and grey rows (SkeletonRows in its tbody). */
   loading?: boolean;
   /** The fetch behind this list failed: shows a Retry state instead of the rows or the empty state. */
   error?: boolean;
@@ -68,13 +68,20 @@ export const ListPanel = ({
       ))}
 
     {loading ? (
-      <Spinner center />
+      <>
+        <div aria-busy className={cn(SCROLL_CLASSES)}>{children}</div>
+        {/* Held, unseen, so the panel is as tall as when the rows land */}
+        {pagination && <div aria-hidden className="invisible">{pagination}</div>}
+      </>
     ) : error ? (
       <ErrorState message="Couldn't load this list." onRetry={onRetry} className="flex-1 py-12" />
     ) : (
       <>
         {batchBar}
-        <div className={cn(SCROLL_CLASSES)}>{isEmpty ? empty : children}</div>
+        <div className={cn(SCROLL_CLASSES)}>
+          {/* An empty list is given room, centred with space around it (decision 54) */}
+          {isEmpty ? <div className="h-full px-6 py-12">{empty}</div> : children}
+        </div>
         {pagination}
       </>
     )}

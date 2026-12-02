@@ -1,5 +1,5 @@
+import { IconCheck, IconEye, IconPlus, IconRefresh, IconTrash } from "../components/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { FaPlus, FaTrash, FaSyncAlt, FaCheck, FaStar, FaEye } from "react-icons/fa";
 import { Button } from "../components/Button";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -12,14 +12,14 @@ const meta: Meta<typeof Button> = {
     docs: {
       description: {
         component:
-          "General-purpose button. Variants: `secondary` (default) | `primary` | `danger` | `owner` | `tertiary` (ghost) | `success` | `inline` (no chrome). Sizes: `sm` | `md` (default) | `lg` | `full` | `mobile` (icon-only square). Pass icons via the `icon` prop — the Button wraps them with proper baseline alignment. Disabled state suppresses all hover and click interactions.",
+          "General-purpose button. Variants: `secondary` (default) | `primary` | `danger` | `owner` | `tertiary` (ghost) | `inline` (no chrome). Sizes: `sm` | `md` (default) | `lg` | `full` | `mobile` (icon-only square). Pass icons via the `icon` prop — the Button wraps them with proper baseline alignment. Disabled state suppresses all hover and click interactions.",
       },
     },
   },
   argTypes: {
     variant: {
       control: "select",
-      options: ["secondary", "primary", "danger", "owner", "tertiary", "success", "inline"],
+      options: ["secondary", "primary", "danger", "owner", "tertiary", "inline"],
       description: "Visual style",
     },
     size: {
@@ -63,12 +63,12 @@ export const Secondary: Story = {
 
 /** Accent-pink fill. Reserved for the primary CTA in a view. */
 export const Primary: Story = {
-  args: { variant: "primary", children: "Save Changes", icon: <FaCheck size={10} /> },
+  args: { variant: "primary", children: "Save Changes", icon: <IconCheck size="chevron" /> },
 };
 
 /** Destructive actions. Hover darkens rather than lightening — stays in red family. */
 export const Danger: Story = {
-  args: { variant: "danger", children: "Delete", icon: <FaTrash size={10} /> },
+  args: { variant: "danger", children: "Delete", icon: <IconTrash size="chevron" /> },
 };
 
 /** Lavender palette. Owner-only controls (e.g. Clear Log, admin-only actions). */
@@ -80,11 +80,6 @@ export const Owner: Story = {
 export const Ghost: Story = {
   name: "Tertiary (Ghost)",
   args: { variant: "tertiary", children: "Cancel" },
-};
-
-/** Green palette. Confirmation or positive outcome actions. */
-export const Success: Story = {
-  args: { variant: "success", children: "Confirm", icon: <FaStar size={10} /> },
 };
 
 /**
@@ -102,7 +97,7 @@ export const Inline: Story = {
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Gallery — visual audit of all variants × states in one place
 
-type BtnRow = { label: string; variant: "secondary" | "primary" | "danger" | "owner" | "tertiary" | "success" };
+type BtnRow = { label: string; variant: "secondary" | "primary" | "danger" | "owner" | "tertiary" };
 
 const ROWS: BtnRow[] = [
   { label: "Secondary", variant: "secondary" },
@@ -110,7 +105,6 @@ const ROWS: BtnRow[] = [
   { label: "Danger",    variant: "danger"     },
   { label: "Owner",     variant: "owner"      },
   { label: "Ghost",     variant: "tertiary"   },
-  { label: "Success",   variant: "success"    },
 ];
 
 /**
@@ -138,10 +132,10 @@ export const Gallery: Story = {
               <tr key={variant}>
                 <td className="text-xs text-tertiary/50 pr-3 whitespace-nowrap">{label}</td>
                 <td><Button variant={variant} size="sm">{label}</Button></td>
-                <td><Button variant={variant} size="sm" icon={<FaPlus size={9} />}>{label}</Button></td>
+                <td><Button variant={variant} size="sm" icon={<IconPlus size="chevron" />}>{label}</Button></td>
                 <td><Button variant={variant} size="sm" loading>Loading</Button></td>
                 <td><Button variant={variant} size="sm" disabled>{label}</Button></td>
-                <td><Button variant={variant} size="mobile"><FaEye size={11} /></Button></td>
+                <td><Button variant={variant} size="mobile"><IconEye size="button" /></Button></td>
               </tr>
             ))}
             <tr>
@@ -164,10 +158,10 @@ export const Gallery: Story = {
           <Button variant="secondary" size="sm">Small</Button>
           <Button variant="secondary" size="md">Medium</Button>
           <Button variant="secondary" size="lg">Large</Button>
-          <Button variant="secondary" size="mobile"><FaSyncAlt size={11} /></Button>
+          <Button variant="secondary" size="mobile"><IconRefresh size="button" /></Button>
         </div>
         <div className="w-48 mt-2">
-          <Button variant="secondary" size="full" icon={<FaSyncAlt size={11} />}>Full Width</Button>
+          <Button variant="secondary" size="full" icon={<IconRefresh size="button" />}>Full Width</Button>
         </div>
       </div>
 

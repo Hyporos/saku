@@ -89,6 +89,8 @@ export type ModalPayload =
       title: ReactNode;
       description: string;
       onConfirm: () => void;
+      /** Runs when the dialog is dismissed without confirming. */
+      onCancel?: () => void;
       confirmLabel?: string;
       confirmDanger?: boolean;
       colorVariant?: DialogColorVariant;

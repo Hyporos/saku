@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   byWeek,
-  formatWeek,
-  formatWeekShort,
   lifetimeScore,
   participation,
   personalBest,
@@ -43,10 +41,5 @@ describe("characterStats", () => {
   it("marks each week against the one before", () => {
     const sorted = byWeek(scores);
     expect(sorted.map((_, i) => trend(sorted, i))).toEqual(["uptrend", "downtrend", "invalid", "uptrend"]);
-  });
-
-  it("shows week dates in UTC, never a day early", () => {
-    expect(formatWeek("2026-11-25")).toBe("Nov 25, 2026");
-    expect(formatWeekShort("2026-11-25")).toBe("11/25");
   });
 });

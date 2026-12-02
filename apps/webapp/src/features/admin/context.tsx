@@ -1,3 +1,4 @@
+import { type Icon, IconAlertCircle, IconCalendar, IconCamera, IconChartBar, IconHistory, IconUser, IconUsers } from "../../components/icons";
 import {
   createContext,
   useCallback,
@@ -8,15 +9,6 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import {
-  FaUsers,
-  FaUserAlt,
-  FaChartBar,
-  FaExclamationCircle,
-  FaHistory,
-  FaCamera,
-  FaCalendarAlt,
-} from "react-icons/fa";
 import { toggleAll, toggleSel, toggleSort } from "./utils";
 import { useDataFetching } from "./hooks/useDataFetching";
 import { useTabState } from "./hooks/useTabState";
@@ -27,6 +19,7 @@ import { useScheduledTasks } from "./hooks/useScheduledTasks";
 import { useArchivedCharacters } from "./hooks/useArchivedCharacters";
 import { useRouteSync, type BackTrailEntry } from "./hooks/useRouteSync";
 import { useAdminMutations } from "./hooks/useAdminMutations";
+import { useLeaveGuard } from "./hooks/useLeaveGuard";
 import { AdminDataContext, type AdminDataValue } from "./dataContext";
 import type {
   Section,
@@ -174,12 +167,11 @@ interface AdminContextValue {
   // Character detail — inline edits
   charEdits: CharEdits;
   setCharEdits: SetState<CharEdits>;
-  charEditsDirty: boolean;
-  setCharEditsDirty: SetState<boolean>;
-  memberSinceDirty: boolean;
-  setMemberSinceDirty: SetState<boolean>;
-  graphColorDirty: boolean;
-  setGraphColorDirty: SetState<boolean>;
+  /** A change on the open character not saved yet: the save bar shows, and leaving asks first. */
+  charDirty: boolean;
+  discardCharEdits: () => void;
+  /** Runs a move off the page, asking first while the character has unsaved changes. */
+  guardLeave: (leave: () => void) => void;
 
   // Character detail — score view
   detailScoreSort: SortState | null;
@@ -252,9 +244,7 @@ interface AdminContextValue {
   refreshAllData: () => Promise<void>;
 
   // Save actions
-  saveCharEdits: () => Promise<void>;
-  saveMemberSince: () => Promise<void>;
-  saveGraphColor: () => Promise<void>;
+  saveCharacter: () => Promise<void>;
 
   // Delete / mutation actions
   deleteCharacter: (userId: string, name: string, label?: "unlink" | "delete") => void;
@@ -277,9 +267,9 @@ interface AdminContextValue {
   toggleSort: (current: SortState | null, field: string, setter: (s: SortState | null) => void) => void;
 
   // Sidebar nav items
-  navItems: Array<{ id: Section; label: string; icon: React.ElementType }>;
-  monitoringItems: Array<{ id: ToolSection; label: string; icon: React.ElementType }>;
-  toolItems: Array<{ id: ToolSection; label: string; icon: React.ElementType }>;
+  navItems: Array<{ id: Section; label: string; icon: Icon }>;
+  monitoringItems: Array<{ id: ToolSection; label: string; icon: Icon }>;
+  toolItems: Array<{ id: ToolSection; label: string; icon: Icon }>;
   activeToolSection: ToolSection | null;
   navigateToToolSection: (id: ToolSection) => void;
 
@@ -312,20 +302,20 @@ export const useAdminContext = () => {
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Navigation / sidebar constants (module-level — no component closure needed)
 
-const navItems: Array<{ id: Section; label: string; icon: React.ElementType }> = [
-  { id: "users",      label: "Users",      icon: FaUsers },
-  { id: "characters", label: "Characters", icon: FaUserAlt },
-  { id: "scores",     label: "Scores",     icon: FaChartBar },
-  { id: "exceptions", label: "Exceptions", icon: FaExclamationCircle },
+const navItems: Array<{ id: Section; label: string; icon: Icon }> = [
+  { id: "users",      label: "Users",      icon: IconUsers },
+  { id: "characters", label: "Characters", icon: IconUser },
+  { id: "scores",     label: "Scores",     icon: IconChartBar },
+  { id: "exceptions", label: "Exceptions", icon: IconAlertCircle },
 ];
 
-const monitoringItems: Array<{ id: ToolSection; label: string; icon: React.ElementType }> = [
-  { id: "action-log",       label: "Action Log",       icon: FaHistory },
-  { id: "scheduled-tasks", label: "Scheduled Tasks", icon: FaCalendarAlt },
+const monitoringItems: Array<{ id: ToolSection; label: string; icon: Icon }> = [
+  { id: "action-log",       label: "Action Log",       icon: IconHistory },
+  { id: "scheduled-tasks", label: "Scheduled Tasks", icon: IconCalendar },
 ];
 
-const toolItems: Array<{ id: ToolSection; label: string; icon: React.ElementType }> = [
-  { id: "scanner", label: "Culvert Scanner", icon: FaCamera },
+const toolItems: Array<{ id: ToolSection; label: string; icon: Icon }> = [
+  { id: "scanner", label: "Culvert Scanner", icon: IconCamera },
 ];
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -344,6 +334,23 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const route = useRouteSync({ userData, usersLoading, refreshActionLog, tabs, detail, setDrawer: modals.setDrawer });
   const { activeSection, activeToolSection, openCharDetail } = route;
   const mutations = useAdminMutations({ fetched, tabs, detail, modals, buildCharPath: route.buildCharPath, refreshArchived });
+  const { charDetail, charDirty, discardCharEdits } = detail;
+  const { confirm, closeModal } = modals;
+  const guardLeave = useLeaveGuard({
+    dirty: charDirty,
+    owner: charDetail ? `${charDetail.userId}|${charDetail.name}` : "",
+    discard: discardCharEdits,
+    ask: (onLeave, onStay) =>
+      confirm({
+        variant: "confirm",
+        colorVariant: "red",
+        title: "Unsaved changes",
+        description: "Discard them and leave this page?",
+        confirmLabel: "Discard",
+        onConfirm: () => { closeModal(); onLeave(); },
+        onCancel: onStay,
+      }),
+  });
 
   // Load data when active section changes
   useEffect(() => {
@@ -381,6 +388,10 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     ...scheduled,
     ...archived,
     refreshActionLog, refreshAllData,
+    guardLeave,
+    // The side menu leaves a character page only after asking, while it has unsaved changes
+    navigateToSection: (id) => guardLeave(() => route.navigateToSection(id)),
+    navigateToToolSection: (id) => guardLeave(() => route.navigateToToolSection(id)),
     toggleSel, toggleAll, toggleSort,
     navItems, monitoringItems, toolItems,
     actionLog, actionLogLoading, actionLogError, clearActionLog,

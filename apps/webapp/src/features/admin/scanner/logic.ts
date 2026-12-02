@@ -1,4 +1,4 @@
-import { getCulvertWednesday } from "../../../lib/culvertWeek";
+import { formatWeek, getCulvertWednesday } from "../../../lib/culvertWeek";
 import type {
   ScanAggregate,
   ScanAnomaly,
@@ -70,10 +70,16 @@ export function sortScanEntries(entries: ScanResultEntry[], sort: ScanTableSort,
   });
 }
 
+/** The scanned week as a range, Wednesday to the next ("Nov 18 – Nov 25"), for the Scan Overview title. */
+export function scanWeekRange(week: string, now = new Date()) {
+  const end = new Date(new Date(week).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return `${formatWeek(week, now)} – ${formatWeek(end, now)}`;
+}
+
 export function scanWeekLabel(week: string) {
-  if (week === getCulvertWednesday(0)) return `This Week (${week})`;
-  if (week === getCulvertWednesday(-1)) return `Last Week (${week})`;
-  return `Week of ${week}`;
+  if (week === getCulvertWednesday(0)) return `This Week (${formatWeek(week)})`;
+  if (week === getCulvertWednesday(-1)) return `Last Week (${formatWeek(week)})`;
+  return `Week of ${formatWeek(week)}`;
 }
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //

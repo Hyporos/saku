@@ -1,24 +1,25 @@
+import { IconCheck, IconClose, IconInfo } from "./icons";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { FaCheck, FaTimes, FaInfoCircle } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { useNotificationList, useNotifications, type NotificationItem, type NotificationType } from "../context/notifications";
 import { Button } from "./Button";
-import { DURATION } from "../lib/tokens";
+import { DURATION, EASING } from "../lib/tokens";
 import { prefersReducedMotion } from "../hooks/usePresence";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const ICON: Record<NotificationType, React.ElementType> = {
-  success: FaCheck,
-  error:   FaTimes,
-  info:    FaInfoCircle,
+  success: IconCheck,
+  error:   IconClose,
+  info:    IconInfo,
 };
 
 const STYLES: Record<NotificationType, { icon: string; bar: string; ring: string }> = {
+  // Green means done (decision 44): the tick, its ring and the time line
   success: {
-    icon: "text-accent",
-    bar:  "bg-accent",
-    ring: "bg-accent/10",
+    icon: "text-success",
+    bar:  "bg-success",
+    ring: "bg-success/[12%]",
   },
   error: {
     icon: "text-danger-light",
@@ -61,11 +62,9 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
       onFocus={() => hold(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hold(false); }}
       className={cn(
-        "relative flex items-start gap-3 w-[320px] max-w-[calc(100vw-2rem)] bg-panel border border-tertiary/[8%] rounded-panel px-4 py-3.5 shadow-dialog overflow-hidden",
-        "transition-all duration-panel ease-out",
-        isOut
-          ? "opacity-0 translate-x-4 pointer-events-none"
-          : "opacity-100 translate-x-0"
+        "relative flex items-start max-md:items-center gap-3 w-full md:w-[320px] bg-panel border border-tertiary/[8%] rounded-panel px-4 py-3.5 shadow-dialog overflow-hidden",
+        "transition-opacity duration-message",
+        isOut ? "opacity-0 pointer-events-none" : "opacity-100"
       )}
     >
       {/* Progress bar */}
@@ -78,12 +77,12 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
       )}
 
       {/* Icon */}
-      <div className={cn("flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center mt-0.5", style.ring)}>
+      <div className={cn("flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center md:mt-0.5", style.ring)}>
         <Icon size={12} className={style.icon} />
       </div>
 
       {/* Message */}
-      <p className="text-sm text-white/90 leading-relaxed flex-1 pt-0.5 pr-4">{item.message}</p>
+      <p className="text-sm text-white/90 leading-relaxed flex-1 md:pt-0.5 pr-4">{item.message}</p>
 
       {item.action && (
         <Button size="sm" variant="primary" onClick={item.action.onClick} className="self-center flex-shrink-0 mr-4">
@@ -98,7 +97,7 @@ const Toast = ({ item, onDismiss }: { item: NotificationItem; onDismiss: () => v
         aria-label="Dismiss"
         className="hit-area absolute top-3 right-3 h-auto w-auto p-0 border-0 text-tertiary/50 hover:text-white"
       >
-        <FaTimes size={12} />
+        <IconClose size="button" />
       </Button>
     </div>
   );
@@ -131,7 +130,7 @@ const ProgressBar = ({
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-/** Renders all active notifications stacked in the bottom-right corner. */
+/** Renders all active notifications stacked in the bottom-right corner; on a phone across the width (decision 56). */
 const Notifications = () => {
   const notifications = useNotificationList();
   const { dismiss } = useNotifications();
@@ -159,7 +158,7 @@ const Notifications = () => {
       el.style.transform = `translateY(${deltaY}px)`;
 
       requestAnimationFrame(() => {
-        el.style.transition = `transform ${DURATION.panel}ms ease-out`;
+        el.style.transition = `transform ${DURATION.message}ms ${EASING}`;
         el.style.transform = "translateY(0)";
       });
     });
@@ -178,7 +177,7 @@ const Notifications = () => {
     <div className="sr-only" aria-live="assertive">
       {live.filter((n) => n.type === "error").map((n) => <p key={n.id}>{n.message}</p>)}
     </div>
-    <div className="toast-stack fixed bottom-5 right-5 z-toast flex flex-col gap-3 pointer-events-none">
+    <div className="toast-stack fixed bottom-5 right-4 left-4 md:left-auto md:right-5 z-toast flex flex-col gap-3 pointer-events-none">
       {notifications.map((item) => (
         <div
           key={item.id}

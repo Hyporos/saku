@@ -1,8 +1,10 @@
+import { Bar } from "../../../components/Skeleton";
+import { FieldBox } from "../../../components/InvalidMark";
+import { IconChevronDown } from "../../../components/icons";
 import { useState, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import dayjs from "dayjs";
 import { cn } from "../../../lib/utils";
-import { FaChevronDown } from "react-icons/fa";
 import { useAdminContext } from "../context";
 import { inputCls, BOT_API } from "../constants";
 import { useNotifications } from "../../../context/notifications";
@@ -248,11 +250,11 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
                 ) : (
                   <span className="flex-1 text-left">Select user...</span>
                 )}
-                <FaChevronDown
-                  size={10}
+                <IconChevronDown
+                  size="chevron"
                   aria-hidden
                   className={cn(
-                    "flex-shrink-0 ml-auto text-current opacity-50 transition-all duration-fast",
+                    "flex-shrink-0 ml-auto text-current opacity-50 transition-[transform,opacity] duration-fast motion-reduce:transition-none",
                     dropdownOpen && "rotate-180 opacity-80"
                   )}
                 />
@@ -261,10 +263,10 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
               <div
                 className={cn(
                   "absolute top-full left-0 right-0 mt-1 bg-panel border border-tertiary/[8%] rounded-panel shadow-popover z-popover overflow-hidden flex flex-col max-h-[240px] origin-top",
-                  "transition-all duration-popover",
+                  "transition-opacity duration-popover",
                   picker.shown
-                    ? "opacity-100 scale-100 translate-y-0"
-                    : "opacity-0 scale-95 -translate-y-1 pointer-events-none"
+                    ? "opacity-100"
+                    : "opacity-0 pointer-events-none"
                 )}
               >
                 <div className="px-3 py-2 border-b border-tertiary/[6%]">
@@ -279,7 +281,14 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
                 </div>
                 <div className="overflow-y-auto flex-1">
                   {membersLoading ? (
-                    <p className="px-3 py-4 text-sm text-tertiary/50 text-center">Loading members...</p>
+                    <div role="status" aria-label="Loading members">
+                      {[5, 4.25, 5.5, 3.75, 4.75].map((w, i) => (
+                        <div key={i} className="flex items-center gap-2.5 px-3 py-2">
+                          <Bar className="w-5 h-5 rounded-full flex-shrink-0" />
+                          <span className="flex items-center h-5"><Bar className="h-2.5" style={{ width: `${w}rem` }} /></span>
+                        </div>
+                      ))}
+                    </div>
                   ) : membersError ? (
                     <div className="px-3 py-4 text-center">
                       <p className="text-sm text-danger-text mb-2">Failed to load members</p>
@@ -323,6 +332,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
 
           {/* Character name input */}
           <Field label="Character Name">
+            <FieldBox invalid={verifyState === "error"}>
             <input
               className={cn(inputCls)}
               placeholder="Character name..."
@@ -336,6 +346,7 @@ export const LinkCharacterModal = ({ isOpen, onClose }: Props) => {
                 }
               }}
             />
+            </FieldBox>
             {verifyState === "error" && (
               <p className="text-xs text-danger-text">{errorMsg}</p>
             )}

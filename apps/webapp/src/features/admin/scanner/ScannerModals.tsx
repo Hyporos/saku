@@ -1,4 +1,5 @@
-import { FaEdit, FaPlus, FaTrash } from "react-icons/fa";
+import { FieldBox } from "../../../components/InvalidMark";
+import { IconEdit, IconPlus, IconTrash } from "../../../components/icons";
 import { useAdminData } from "../dataContext";
 import AutocompleteInput from "../../../components/AutocompleteInput";
 import Badge, { type BadgeVariant } from "../../../components/Badge";
@@ -58,7 +59,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
     <WarningModal
       isOpen={!!exceptionModal}
       colorVariant="primary"
-      icon={<FaPlus size={16} className="text-accent" />}
+      icon={<IconPlus size="nav" className="text-accent" />}
       title="Add Exception"
       description="Create an exception for the misread character name"
       confirmLabel="Save"
@@ -89,7 +90,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
     <WarningModal
       isOpen={!!correctModal}
       colorVariant="primary"
-      icon={<FaEdit size={16} className="text-accent" />}
+      icon={<IconEdit size="nav" className="text-accent" />}
       title="Correct Score"
       description="Correct misread score for the character"
       confirmLabel="Save"
@@ -102,6 +103,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
         <input type="text" value={correct?.name ?? ""} readOnly disabled className={inputCls} />
       </Field>
       <Field label="New Score">
+        <FieldBox invalid={!!correctError}>
         <input
           type="number"
           min={0}
@@ -112,6 +114,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
           aria-invalid={!!correctError || undefined}
           className={cn(inputCls, "appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none")}
         />
+        </FieldBox>
         {correctError && <p className="text-xs text-danger-text">{correctError}</p>}
       </Field>
     </WarningModal>
@@ -119,7 +122,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
     {/* Finalize with open issues */}
     <WarningModal
       isOpen={!!finalizeWarnModal}
-      colorVariant="success"
+      colorVariant="primary"
       title="Unresolved Issues"
       description="Some issues need attention. Finalize anyway?"
       confirmLabel="Finalize Anyway"
@@ -143,7 +146,7 @@ export const ScannerModals = ({ scanner }: ScannerModalsProps) => {
     <WarningModal
       isOpen={removing !== null}
       colorVariant="red"
-      icon={<FaTrash size={16} className="text-danger" />}
+      icon={<IconTrash size="nav" className="text-danger" />}
       title={
         <>
           Remove Image?

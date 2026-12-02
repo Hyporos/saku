@@ -1,7 +1,8 @@
+import { PageSkeleton } from "../components/Skeleton";
+import { AdminPhoneBar } from "../components/Header";
 import { lazy, Suspense, useState } from "react";
 import { AdminProvider, useAdminContext } from "../features/admin/context";
 import { useMatch } from "react-router";
-import { FaBars } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { AdminSidebar } from "../features/admin/components/AdminSidebar";
 import { DrawerPanel } from "../features/admin/components/DrawerPanel";
@@ -17,8 +18,6 @@ import { UserDetail } from "../features/admin/tabs/UserDetail";
 import { ActionLogTab } from "../features/admin/tabs/ActionLogTab";
 import { ScheduledTasksTab } from "../features/admin/tabs/ScheduledTasksTab";
 import WarningModal from "../components/WarningModal";
-import { Button } from "../components/Button";
-import Spinner from "../components/Spinner";
 import { usePageTitle } from "../hooks/usePageTitle";
 
 // The scanner is the biggest tab and most visits never open it
@@ -72,21 +71,12 @@ const AdminPanelLayout = () => {
   return (
     <section className="flex flex-1 min-h-0 flex-col md:flex-row overflow-hidden">
 
-      {/* Mobile topbar */}
-      <div className="md:hidden flex items-center gap-3 px-4 h-14 bg-panel border-b border-tertiary/[8%] flex-shrink-0">
-        <Button
-          variant="tertiary"
-          size="mobile"
-          onClick={() => setSidebarOpen(true)}
-          aria-label="Open menu"
-          aria-expanded={sidebarOpen}
-          aria-controls="admin-sidebar"
-          className="p-1 -ml-1"
-        >
-          <FaBars size={16} />
-        </Button>
-        <span className="text-sm font-medium truncate">{mobileLabel}</span>
-      </div>
+      <AdminPhoneBar
+        label={mobileLabel}
+        onMenu={() => setSidebarOpen(true)}
+        menuOpen={sidebarOpen}
+        menuId="admin-sidebar"
+      />
 
       {/* Mobile sidebar backdrop */}
       <div
@@ -105,7 +95,7 @@ const AdminPanelLayout = () => {
             display:none hides it (but keeps it alive in the tree) when inactive. */}
         {scannerMounted && (
           <div className={activeToolSection === "scanner" ? "contents" : "hidden"}>
-            <Suspense fallback={<Spinner center />}>
+            <Suspense fallback={<PageSkeleton />}>
               <ScannerTab />
             </Suspense>
           </div>
@@ -122,7 +112,10 @@ const AdminPanelLayout = () => {
           title={modal.title}
           description={modal.description}
           onConfirm={modal.onConfirm}
-          onCancel={closeModal}
+          onCancel={() => {
+            if (modal.variant === "confirm") modal.onCancel?.();
+            closeModal();
+          }}
           confirmLabel={modal.variant === "confirm" ? modal.confirmLabel : undefined}
           confirmDanger={modal.variant === "confirm" ? modal.confirmDanger : undefined}
           confirmWord={modal.variant === "sensitive" ? modal.confirmWord : undefined}

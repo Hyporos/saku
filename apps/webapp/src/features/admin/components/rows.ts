@@ -14,7 +14,7 @@ export const rowClass = ({ ticked = false, editing = false }: { ticked?: boolean
 export const openRowProps = (open: () => void) => ({
   tabIndex: 0,
   onClick: open,
-  onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => {
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === "Enter" && e.target === e.currentTarget) open();
   },
   className: "cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent/50",

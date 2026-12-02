@@ -1,8 +1,9 @@
-const { SlashCommandBuilder, EmbedBuilder, ComponentType, MessageFlags } = require("discord.js");
+const { SlashCommandBuilder, EmbedBuilder, ComponentType } = require("discord.js");
 const eventSchema = require("../../schemas/eventSchema.js");
 const { CHANNELS, EMOJIS, isBee } = require("../../config/ids.js");
 const { ACCENT, SAKU_ICON } = require("../../config/brand.js");
 const { createPaginationRow, nextPage } = require("../../lib/pagination.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // All four subcommands live here. They used to be sibling files, which the command loader reads as
@@ -26,10 +27,7 @@ async function add(interaction) {
   // Adding to someone else's total is a bee action. This used to test the bee role alone, so the
   // owner was refused unless they happened to hold it too.
   if (!isSelf && !isBee(interaction.member, interaction.user.id)) {
-    return interaction.reply({
-      content: "Error - You do not have permission to add mob count for other users",
-      flags: MessageFlags.Ephemeral,
-    });
+    return replyError(interaction, "Error - You do not have permission to add mob count for other users");
   }
 
   // One atomic write: reading, adding and saving lost one of two adds that landed together.
@@ -50,7 +48,7 @@ async function subtract(interaction) {
   const count = interaction.options.getInteger("count");
 
   if (!targetUser) {
-    return interaction.reply("Error - Please specify a valid user");
+    return replyError(interaction, "Error - Please specify a valid user");
   }
 
   // Floored at zero: subtracting more than someone has should empty their count, not owe them mobs.
@@ -61,7 +59,7 @@ async function subtract(interaction) {
     { new: true }
   );
   if (!user) {
-    return interaction.reply("Error - User not found in the event database");
+    return replyError(interaction, "Error - User not found in the event database");
   }
 
   await interaction.reply(
@@ -231,24 +229,14 @@ module.exports = {
 
   async execute(interaction) {
     if (!ALLOWED_CHANNELS.includes(interaction.channelId)) {
-      return interaction.reply({
-        content: "Error - You can only use this command in the designated event channels",
-        flags: MessageFlags.Ephemeral,
-      });
+      return replyError(interaction, "Error - You can only use this command in the designated event channels");
     }
 
     try {
       await SUBCOMMANDS[interaction.options.getSubcommand()](interaction);
     } catch (error) {
       console.error("Error - /event failed:", error);
-      // Only reply if nothing has been sent yet: /event leaderboard defers, and replying to a
-      // deferred interaction throws a second error on top of the first.
-      const notice = "Error - Could not execute event command";
-      if (interaction.deferred || interaction.replied) {
-        await interaction.editReply(notice).catch(() => {});
-      } else {
-        await interaction.reply({ content: notice, flags: MessageFlags.Ephemeral }).catch(() => {});
-      }
+      await replyError(interaction, "Error - Could not execute event command").catch(() => {});
     }
   },
 };

@@ -521,7 +521,7 @@ export function useScanner() {
     scanFailed,
     mainBusy, finalizeWarnModal, setFinalizeWarnModal, lastScan, viewingLastScan, lightbox,
     addImages, removeImage, startScan, rescanSingle, linkMain, undoLearned,
-    handleCreateException, handleCorrect, handleFinalize, resetAll, viewLastScan, toggleTableSort,
+    handleCreateException, handleCorrect, handleFinalize, resetAll, viewLastScan, toggleTableSort, setTableSort,
     anomalyNames, sortedSuccess, extras,
   };
 }

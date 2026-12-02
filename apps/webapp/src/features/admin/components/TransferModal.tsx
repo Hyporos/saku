@@ -1,5 +1,5 @@
+import { IconTransfer } from "../../../components/icons";
 import { useState, useEffect } from "react";
-import { FaExchangeAlt } from "react-icons/fa";
 import { cn } from "../../../lib/utils";
 import AutocompleteInput from "../../../components/AutocompleteInput";
 import Checkbox from "../../../components/Checkbox";
@@ -34,7 +34,7 @@ export const TransferModal = () => {
     <WarningModal
       isOpen={transferModal.isOpen}
       colorVariant="primary"
-      icon={<FaExchangeAlt size={16} className="text-accent" />}
+      icon={<IconTransfer size="nav" className="text-accent" />}
       title={char ? <span>Transfer <span className="text-accent">{char.name}</span>?</span> : "Transfer?"}
       description="Select a Discord user to transfer this character to."
       confirmLabel="Transfer"

@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const { askSaku, startTurn, isBee, canChat, collectImages, onCooldown, NOT_MEMBER_NOTICE } = require("../../features/chat/index.js");
+const { replyError } = require("../../lib/replies.js");
+const { EMOJIS } = require("../../config/ids.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -23,7 +25,7 @@ module.exports = {
 
     if (onCooldown(interaction.user.id)) {
       return interaction.reply({
-        content: "Slow down. Give Saku a few seconds to think! 🐝",
+        content: `Slow down. Give Saku a few seconds to think! ${EMOJIS.SAKU}`,
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -34,10 +36,7 @@ module.exports = {
     // Rejected up front rather than dropped quietly: collectImages filters out anything it can't read,
     // and without this a PDF or a video came back as an answer that ignored the attachment entirely.
     if (attachment && !String(attachment.contentType).startsWith("image/")) {
-      return interaction.reply({
-        content: "Error - That attachment isn't an image Saku can look at",
-        flags: MessageFlags.Ephemeral,
-      });
+      return replyError(interaction, "Error - That attachment isn't an image Saku can look at");
     }
 
     // Deferred before startTurn, which can wait on the database: Discord drops an interaction that is not
@@ -71,7 +70,7 @@ module.exports = {
       console.error("Error - /chat failed:", err);
       // Guarded: if the failure was the interaction itself timing out, the edit throws too, and that
       // second throw is what actually reached the console as an unhandled rejection.
-      await interaction.editReply("Error - Saku's brain short-circuited. Try again in a moment.").catch(() => {});
+      await replyError(interaction, "Error - Saku's brain short-circuited. Try again in a moment.").catch(() => {});
     } finally {
       gate.release();
     }

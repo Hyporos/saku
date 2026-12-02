@@ -14,6 +14,7 @@ const TESTS = [
   "apiGate.js",
   "birthdayOnce.js",
   "birthdayTiming.js",
+  "brand.js",
   "canvas.js",
   "characterMeta.js",
   "characterRestore.js",
@@ -27,6 +28,7 @@ const TESTS = [
   "clearOldChatMemory.js",
   "culvertWrites.js",
   "emoteRepair.js",
+  "errorReplies.js",
   "event.js",
   "guardUnit.js",
   "hosting.js",
@@ -41,6 +43,7 @@ const TESTS = [
   "starboardPublic.js",
   "starboardRace.js",
   "undefinedSymbols.js",
+  "weekLabel.js",
   "weekSnapshot.js",
 ];
 

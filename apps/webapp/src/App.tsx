@@ -1,11 +1,12 @@
+import { Bar, PageSkeleton } from "./components/Skeleton";
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router";
 import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import Notifications from "./components/Notifications";
 import { useAuth } from "./context/auth";
 import Footer from "./components/Footer";
-import Header from "./components/Header";
+import Header, { AdminPhoneBar } from "./components/Header";
 import BeesOnly from "./pages/BeesOnly";
 import { CrashBoundary, NotFound } from "./components/StatusCard";
 
@@ -39,11 +40,18 @@ const ProtectedRoute = ({
   requireBee?: boolean;
 }) => {
   const { user, isLoading } = useAuth();
+  const isAdmin = useLocation().pathname.startsWith("/admin");
 
+  // While the session check answers: the header (an admin screen's one bar on a phone), and the page as
+  // grey bars in its own box
   if (isLoading) {
     return (
-      <div role="status" className="flex flex-1 items-center justify-center text-tertiary-heading text-sm">
-        Loading...
+      <div className="flex flex-col h-dvh">
+        <Header />
+        {isAdmin && <AdminPhoneBar label={<Bar className="h-2.5 w-24" />} />}
+        <div role="status" aria-label="Loading" className="flex flex-1 min-h-0 p-4 md:p-8">
+          <PageSkeleton />
+        </div>
       </div>
     );
   }

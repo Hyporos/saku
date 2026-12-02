@@ -237,7 +237,24 @@ function validWeek(date, now = undefined) {
   return { valid: true };
 }
 
+/**
+ * A week as people say it: "Nov 25", with the year only when it is not this year ("Dec 31, 2025").
+ * Read and written in UTC, so a week never shifts a day in a zone west of UTC (decision 53).
+ * Only for what Saku writes for people; week options and stored dates stay YYYY-MM-DD.
+ *
+ * @param {string|Date|Object} week - The week's Wednesday, usually as stored ("YYYY-MM-DD").
+ * @param {Date|string|Object} [now] - The moment "this year" is read from; defaults to now.
+ * @returns {string}
+ */
+
+function formatWeek(week, now = undefined) {
+  const day = dayjs.utc(week);
+  if (!day.isValid()) return String(week ?? "");
+  return day.year() === dayjs.utc(now).year() ? day.format("MMM D") : day.format("MMM D, YYYY");
+}
+
 module.exports = {
+  formatWeek,
   MAX_SCORE,
   escapeRegex,
   lookupRankings,

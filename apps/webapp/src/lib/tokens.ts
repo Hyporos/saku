@@ -3,18 +3,21 @@
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-// Milliseconds: fast for colour and small state changes, then popovers, dialogs and side panels
+// Milliseconds (Crisp, decision 47): colour and small state changes, then menus, dialogs, messages,
+// side panels, and the dashboard graph drawing in from the left
 export const DURATION = {
-  fast: 150,
-  popover: 180,
-  dialog: 200,
-  panel: 300,
+  fast: 120,
+  popover: 150,
+  dialog: 150,
+  message: 150,
+  panel: 200,
+  draw: 300,
 } as const;
 
 export type DurationName = keyof typeof DURATION;
 
-// The one easing every transition uses unless it names another
-export const EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
+// The one curve every transition uses: quick out of the gate, slowing as it lands
+export const EASING = "cubic-bezier(0.2, 0, 0, 1)";
 
 // An overlay stays mounted this long after its exit transition ends, so the last frame is painted
 export const UNMOUNT_SLACK_MS = 20;
@@ -42,3 +45,16 @@ export const LAYER = {
   toast: 90,
   tooltip: 100,
 } as const;
+
+// Icons (Lucide, decision 46): one line weight, and a size per role
+export const ICON_STROKE = 1.75;
+
+export const ICON_SIZE = {
+  state: 24, // empty and error states
+  nav: 16, // the side menu, dialog and panel headers
+  row: 14, // row actions
+  button: 12, // inside buttons and beside small text
+  chevron: 10, // chevrons, sort arrows, small marks
+} as const;
+
+export type IconSizeName = keyof typeof ICON_SIZE;

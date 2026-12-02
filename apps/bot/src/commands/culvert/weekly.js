@@ -11,7 +11,7 @@ const {
   MessageFlags,
 } = require("discord.js");
 const weekSchema = require("../../schemas/weekSchema.js");
-const { getResetDates } = require("../../domain/culvert/utils.js");
+const { getResetDates, formatWeek } = require("../../domain/culvert/utils.js");
 const { ACCENT } = require("../../config/brand.js");
 const {
   GRAPH_COLOR,
@@ -24,8 +24,8 @@ const {
   textPanel,
   promptWeekCount,
 } = require("../../domain/culvert/chart.js");
-const dayjs = require("dayjs");
 const { isBee, EMOJIS } = require("../../config/ids.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -60,7 +60,7 @@ function buildStatsPanel({ week, stats, prev, submitted, total, index, count, di
 
   const container = new ContainerBuilder()
     .setAccentColor(ACCENT)
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## Guild Culvert Stats\n-# Week of ${week}`))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## Guild Culvert Stats\n-# Week of ${formatWeek(week)}`))
     .addSeparatorComponents(new SeparatorBuilder())
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(rows.join("\n")))
     .addSeparatorComponents(new SeparatorBuilder())
@@ -105,7 +105,7 @@ async function renderWeeklyGraph({ weeks, metric }, weeksAsc, scoreIndex) {
     return { error: "Error - Not enough finalized weeks in this range to render a graph (at least 2 are required)" };
   }
 
-  const labels = selected.map((w) => dayjs(w).format("MM/DD"));
+  const labels = selected.map((w) => formatWeek(w));
   const scoresPerWeek = selected.map((w) => scoreIndex.get(w) ?? []);
 
   let url;
@@ -175,10 +175,7 @@ module.exports = {
   async execute(interaction) {
     // Restrict to bees and owner only
     if (!isBee(interaction.member, interaction.user.id)) {
-      return interaction.reply({
-        content: "Error - You do not have permission to use this command",
-        ephemeral: true,
-      });
+      return replyError(interaction, "Error - You do not have permission to use this command");
     }
 
     const sub = interaction.options.getSubcommand();
@@ -198,7 +195,7 @@ module.exports = {
         .lean();
 
       if (records.length === 0) {
-        return interaction.editReply("Error - No finalized weeks found");
+        return replyError(interaction, "Error - No finalized weeks found");
       }
 
       let cursor = records.length - 1;
@@ -224,8 +221,8 @@ module.exports = {
 
       const first = viewAt(cursor);
       if (!first) {
-        return interaction.editReply(
-          `Error - No submitted scores found for the week of **${records[cursor].week}**`
+        return replyError(interaction,
+          `Error - No submitted scores found for the week of **${formatWeek(records[cursor].week)}**`
         );
       }
 
@@ -247,7 +244,7 @@ module.exports = {
 
           const view = viewAt(cursor);
           if (!view) {
-            return i.followUp({ content: `Error - No scores recorded for **${records[cursor].week}**`, flags: MessageFlags.Ephemeral }).catch(() => {});
+            return replyError(i, `Error - No scores recorded for **${formatWeek(records[cursor].week)}**`).catch(() => {});
           }
           await i.editReply(buildStatsPanel(view));
         } catch (err) {
@@ -279,16 +276,14 @@ module.exports = {
       const maxWeeks = weeksAsc.length;
 
       if (maxWeeks < 2) {
-        return interaction.editReply(
-          textPanel("Error - Not enough finalized weeks to render a graph (at least 2 are required)")
-        );
+        return replyError(interaction, "Error - Not enough finalized weeks to render a graph (at least 2 are required)");
       }
 
       const scoreIndex = await loadScoreIndex();
 
       const state = { metric: "total", weeks: Math.min(8, maxWeeks), weeksSet: false };
       const first = await renderWeeklyGraph(state, weeksAsc, scoreIndex);
-      if (first.error) return interaction.editReply(textPanel(first.error));
+      if (first.error) return replyError(interaction, first.error);
 
       let lastUrl = first.url;
       const message = await interaction.editReply(buildGraphPanel({ ...state, imageUrl: lastUrl }));
@@ -311,13 +306,13 @@ module.exports = {
               current: state.weeks,
             });
             if (!res) return;
-            if (res.error) return res.submit.followUp({ content: res.error, flags: MessageFlags.Ephemeral }).catch(() => {});
+            if (res.error) return replyError(res.submit, res.error).catch(() => {});
 
             state.weeks = res.value;
             state.weeksSet = true;
 
             const rendered = await renderWeeklyGraph(state, weeksAsc, scoreIndex);
-            if (rendered.error) return res.submit.followUp({ content: rendered.error, flags: MessageFlags.Ephemeral }).catch(() => {});
+            if (rendered.error) return replyError(res.submit, rendered.error).catch(() => {});
             lastUrl = rendered.url;
             return res.submit.editReply(buildGraphPanel({ ...state, imageUrl: lastUrl }));
           }
@@ -327,7 +322,7 @@ module.exports = {
 
           const rendered = await renderWeeklyGraph(state, weeksAsc, scoreIndex);
           if (rendered.error) {
-            return i.followUp({ content: rendered.error, flags: MessageFlags.Ephemeral }).catch(() => {});
+            return replyError(i, rendered.error).catch(() => {});
           }
           lastUrl = rendered.url;
           await i.editReply(buildGraphPanel({ ...state, imageUrl: lastUrl }));

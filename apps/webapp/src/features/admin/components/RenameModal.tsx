@@ -1,7 +1,8 @@
+import { FieldBox } from "../../../components/InvalidMark";
+import { IconPencil } from "../../../components/icons";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { cn } from "../../../lib/utils";
-import { FaPencilAlt } from "react-icons/fa";
 import WarningModal from "../../../components/WarningModal";
 import { useAdminContext } from "../context";
 import { inputCls, BOT_API } from "../constants";
@@ -88,7 +89,7 @@ export const RenameModal = () => {
     <WarningModal
       isOpen={renameModal.isOpen}
       colorVariant="primary"
-      icon={<FaPencilAlt size={16} className="text-accent" />}
+      icon={<IconPencil size="nav" className="text-accent" />}
       title={char ? <span>Rename <span className="text-accent">{char.name}</span>?</span> : "Rename?"}
       description="Enter the new character name and verify it exists on the MapleStory rankings."
       confirmLabel={isVerified ? "Rename" : "Verify Name"}
@@ -98,6 +99,7 @@ export const RenameModal = () => {
       onCancel={closeRenameModal}
     >
       <div className="flex flex-col gap-1.5">
+        <FieldBox invalid={verifyState === "error"}>
         <input
           className={cn(inputCls)}
           placeholder="New character name..."
@@ -112,6 +114,7 @@ export const RenameModal = () => {
           }}
           autoFocus
         />
+        </FieldBox>
         {verifyState === "error" && (
           <p className="text-xs text-danger-text">{errorMsg}</p>
         )}

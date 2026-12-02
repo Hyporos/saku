@@ -24,8 +24,8 @@ const {
   rgbToInt,
   promptWeekCount,
 } = require("../../domain/culvert/chart.js");
-const { nameMatch } = require("../../domain/culvert/utils.js");
-const dayjs = require("dayjs");
+const { nameMatch, formatWeek } = require("../../domain/culvert/utils.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Interactive per-character culvert progression graph (Components V2).
@@ -99,7 +99,7 @@ async function renderCharGraph(state, char, getScoreIndex) {
     return { error: `**${char.name}** needs at least 2 scores${state.omit ? " (with missed weeks hidden)" : ""} to graph.` };
   }
 
-  const labels = selected.map((s) => dayjs(s.date).format("MM/DD"));
+  const labels = selected.map((s) => formatWeek(s.date));
   const color = char.graphColor || GRAPH_COLOR;
 
   // Placement among all non-zero submitted scores that week (1 = top). Axis reversed so the
@@ -115,7 +115,7 @@ async function renderCharGraph(state, char, getScoreIndex) {
       return { error: `**${char.name}** needs at least 2 scores in finalized weeks to show rank.` };
     }
 
-    const rankLabels = ranked.map((s) => dayjs(s.date).format("MM/DD"));
+    const rankLabels = ranked.map((s) => formatWeek(s.date));
     const perWeek = ranked.map((s) => {
       if (s.score <= 0) return null;
       const guild = (scoreIndex.get(s.date) ?? []).filter((x) => x > 0).sort((a, b) => b - a);
@@ -150,7 +150,7 @@ async function renderCharGraph(state, char, getScoreIndex) {
     if (usable.length < 2) {
       return { error: `**${char.name}** needs at least 2 scores in weeks with guild data to show the median.` };
     }
-    const medianLabels = usable.map((s) => dayjs(s.date).format("MM/DD"));
+    const medianLabels = usable.map((s) => formatWeek(s.date));
     const medianSeries = [
       { label: char.name, data: usable.map((s) => s.score), color, fill: true },
       {
@@ -291,21 +291,21 @@ module.exports = {
         .findOne({ "characters.name": nameMatch(charOption) }, { characters: 1 })
         .lean();
       if (!doc) {
-        return interaction.reply({ content: `Error - No character named **${charOption}** was found`, ephemeral: true });
+        return replyError(interaction, `Error - No character named **${charOption}** was found`);
       }
       characters = doc.characters;
       startIndex = Math.max(0, characters.findIndex((c) => c.name.toLowerCase() === charOption.toLowerCase()));
     } else {
       const doc = await culvertSchema.findById(interaction.user.id, "characters").lean();
       if (!doc || !doc.characters || doc.characters.length === 0) {
-        return interaction.reply({ content: "Error - You have no characters linked yet", ephemeral: true });
+        return replyError(interaction, "Error - You have no characters linked yet");
       }
       characters = doc.characters;
     }
 
     const startChar = characters[startIndex];
     if ((startChar.scores?.length ?? 0) < 2) {
-      return interaction.reply({ content: `Error - **${startChar.name}** needs at least 2 scores to graph`, ephemeral: true });
+      return replyError(interaction, `Error - **${startChar.name}** needs at least 2 scores to graph`);
     }
 
     await interaction.reply(textPanel("Rendering graph…"));
@@ -364,7 +364,7 @@ module.exports = {
             current: state.weeks,
           });
           if (!res) return;
-          if (res.error) return res.submit.followUp({ content: res.error, flags: MessageFlags.Ephemeral }).catch(() => {});
+          if (res.error) return replyError(res.submit, res.error).catch(() => {});
 
           state.weeks = res.value;
           state.weeksSet = true;

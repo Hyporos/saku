@@ -69,6 +69,8 @@ export const useDialog = <T extends HTMLElement = HTMLDivElement>(open: boolean,
       if (node.contains(document.activeElement)) return;
       const target = node.querySelector<HTMLElement>("[data-autofocus]") ?? focusableIn(node)[0];
       (target ?? node).focus({ preventScroll: true });
+      // A sheet that starts hidden (Reduce motion fades it in from invisible) takes focus a few frames later
+      if (!node.contains(document.activeElement) && tries++ < 10) frame = requestAnimationFrame(focusIn);
     };
     frame = requestAnimationFrame(focusIn);
 

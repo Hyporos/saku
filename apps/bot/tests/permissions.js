@@ -1,3 +1,4 @@
+const { MessageFlags } = require("discord.js");
 const { loadCommands } = require("../src/lib/loadCommands.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -110,17 +111,20 @@ for (const entry of HELP) {
 check("/help covers every command with the right tier", failures === failuresBeforeHelp);
 
 // ⎯⎯ A failing command still answers ⎯⎯ //
-const runThrowing = async ({ deferred }) => {
+const runThrowing = async ({ deferred, ephemeral = false }) => {
   const calls = [];
   const interaction = {
     ...fakeInteraction({ bee: true }),
     commandName: "boom",
     deferred,
+    ephemeral,
     replied: false,
     isChatInputCommand: () => true,
     client: { commands: new Map([["boom", { tier: "bee", execute: async () => { throw new Error("boom"); } }]]) },
     reply: async (p) => calls.push(["reply", p]),
     editReply: async (p) => calls.push(["editReply", p]),
+    deleteReply: async () => calls.push(["deleteReply"]),
+    followUp: async (p) => calls.push(["followUp", p]),
   };
   const error = console.error;
   console.error = () => {};
@@ -152,10 +156,16 @@ for (const [name, command] of commands) {
 check("every [BEE]/[OWNER] tag matches the enforced tier", true);
 
 (async () => {
-  const deferred = await runThrowing({ deferred: true });
-  check("a command that throws after deferring edits the reply", deferred.length === 1 && deferred[0][0] === "editReply");
+  const only = (p) => Boolean(p.flags & MessageFlags.Ephemeral);
+  const quiet = await runThrowing({ deferred: true, ephemeral: true });
+  check("a command that throws after deferring only-you edits the reply", quiet.length === 1 && quiet[0][0] === "editReply");
+  const loud = await runThrowing({ deferred: true });
+  check(
+    "...after deferring in public, the placeholder goes and the error is only-you",
+    loud.map((c) => c[0]).join(",") === "deleteReply,followUp" && only(loud[1][1])
+  );
   const fresh = await runThrowing({ deferred: false });
-  check("...and one that throws before replying replies", fresh.length === 1 && fresh[0][0] === "reply");
+  check("...and one that throws before replying replies only-you", fresh.length === 1 && fresh[0][0] === "reply" && only(fresh[0][1]));
 
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");
   process.exit(failures ? 1 : 0);

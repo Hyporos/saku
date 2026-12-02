@@ -1,5 +1,5 @@
+import { IconLoader } from "./icons";
 import { type ReactNode, type ButtonHTMLAttributes } from "react";
-import { FaSpinner } from "react-icons/fa";
 import { cn } from "../lib/utils";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "./buttonClasses";
 
@@ -19,7 +19,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 /**
  * General-purpose button.
  *
- * Variants:  secondary (default) | primary | danger | owner | tertiary (ghost) | success | warn | info | discord | inline (no chrome)
+ * Variants:  secondary (default) | primary | danger | owner | tertiary (ghost) | warn | info | discord | inline (no chrome)
  * Sizes:     sm | md (default) | lg | full | mobile (icon-only square)
  * Props:     icon — node rendered left of label
  *            loading — shows spinner, disables interaction
@@ -56,7 +56,7 @@ export const Button = ({
 
     {loading && (
       <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <FaSpinner className="animate-spin" size={14} />
+        <IconLoader className="animate-spin" size="row" />
       </span>
     )}
   </button>

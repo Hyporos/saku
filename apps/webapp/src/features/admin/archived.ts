@@ -27,7 +27,7 @@ export const filterArchived = (rows: ArchivedRow[], search: string): ArchivedRow
   );
 };
 
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** Who a row belonged to, in words: the username, else the Discord ID. */
 export const ownerLabel = (row: Pick<ArchivedRow, "ownerId" | "ownerName">) =>

@@ -1,6 +1,6 @@
 # Docs
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 Every Saku doc, what it covers, and when to read and update it. Start with [AGENTS.md](../AGENTS.md). When you add, rename or remove a doc, change its row here in the same commit.
 
@@ -18,7 +18,8 @@ Every Saku doc, what it covers, and when to read and update it. Start with [AGEN
 | [artifacts.md](artifacts.md) | The Saku hub and the Master Index rows | Making a page for Brian | The filing protocol changes |
 | [taste.md](taste.md) | Brian's picks and corrections that a first draft should already follow | Before drawing any pick round or building UI | A pick or correction shows a lasting preference |
 | [backlog.md](backlog.md) | Half-built features and the major upgrades | Planning work | Something is finished or found half built |
-| [design-moments.md](design-moments.md) | The working list of the design pass, with its parts in `docs/design-moments/`: every screen, control, state and movement, and whether it is a round question, a fix, a build or already decided | During the design pass, before drawing a round or fixing a detail | A round is picked or a fix ships; the list is deleted when the pass closes |
+| [design-moments.md](design-moments.md) | What is left of the design pass: the open rows only | Before drawing a round or fixing a detail | A row closes; the list is deleted when none is left |
+| [motion.md](motion.md) | Every animation in the panel: what triggers it, what moves, how long, its Reduce motion row, and the loading rule | Adding or changing anything that moves | An animation or duration changes |
 
 ## The product
 
@@ -28,7 +29,8 @@ Every Saku doc, what it covers, and when to read and update it. Start with [AGEN
 | [apps/bot/ARCHITECTURE.md](../apps/bot/ARCHITECTURE.md) | The bot's layout and why, access tiers, the API, chat, screenshot matching, testing, deliberate oddities, where ids live | Before moving a bot file or adding a folder | The layout or a reason changes |
 | [bot.md](bot.md) | Writing a command, `/help`, how a reply is written, schemas, scheduled jobs | Touching a command, schema or job | Those conventions change |
 | [webapp.md](webapp.md) | The webapp's stack, auth server, admin panel and its rules | Touching the webapp | It changes |
-| [webapp-theme.md](webapp-theme.md) | Every token (colour, contrast, shape, depth, motion), the rule that components use them and the shared parts, how overlays mount and unmount | Changing how the panel looks or moves | A token, shared part or the overlay hook changes |
+| [webapp-theme.md](webapp-theme.md) | Every token (colour, contrast, shape, depth, motion), icons, the rule that components use them and the shared parts, how overlays mount and unmount, the phone patterns | Changing how the panel looks or moves | A token, shared part or the overlay hook changes |
+| [webapp-screens.md](webapp-screens.md) | How each admin screen and the member dashboard look on a phone and a computer: lists, detail pages, the scanner, the dashboard | Building or changing a screen | A screen's layout changes |
 | [deploy.md](deploy.md) | Where each app runs (together on Sparked Host, or apart), the Discord portal, every env var, the tunnel | Deploying or adding an env var | Hosting, portal settings or env vars change |
 | [backups.md](backups.md) | The weekly database dump and how to test a restore | Setting up or checking backups | The backup steps change |
 | [privacy.md](privacy.md) | What Saku stores about people, where it goes, how long | Touching stored or sent personal data | That changes |

@@ -1,4 +1,4 @@
-import { FaSpinner } from "react-icons/fa";
+import { IconLoader } from "./icons";
 import { cn } from "../lib/utils";
 
 interface SpinnerProps {
@@ -11,7 +11,7 @@ interface SpinnerProps {
 export const Spinner = ({ size = 20, className, center }: SpinnerProps) => {
   const spinner = (
     <span role="status" className="inline-flex items-center gap-2 text-tertiary/50">
-      <FaSpinner size={size} aria-hidden className={cn("animate-spin", className)} />
+      <IconLoader size={size} aria-hidden className={cn("animate-spin", className)} />
       {/* With motion reduced the icon stands still, so the word says it is loading */}
       <span className="sr-only motion-reduce:not-sr-only motion-reduce:text-sm">Loading</span>
     </span>

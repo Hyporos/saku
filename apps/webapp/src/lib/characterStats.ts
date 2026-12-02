@@ -34,11 +34,3 @@ export const trend = (scores: WeekScore[], index: number): ScoreTrend => {
   if (scores[index].score === 0) return "invalid";
   return index === 0 || scores[index].score > scores[index - 1].score ? "uptrend" : "downtrend";
 };
-
-/** A stored YYYY-MM-DD week as "Nov 25, 2026", in UTC so it never shows a day early. */
-export const formatWeek = (date: string): string =>
-  new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
-/** A stored YYYY-MM-DD week as "11/25" for the graph's axis, in UTC. */
-export const formatWeekShort = (date: string): string =>
-  new Date(date).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", timeZone: "UTC" });

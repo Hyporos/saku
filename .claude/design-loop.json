@@ -24,9 +24,9 @@
     "tokens": "design/page-lib/tokens.css",
     "lib": "design/page-lib",
     "icons": {
-      "set": "Font Awesome",
-      "stroke": null,
-      "package": "react-icons"
+      "set": "Lucide",
+      "stroke": 1.75,
+      "package": "react-icons/lu"
     },
     "phone": {
       "width": 390,

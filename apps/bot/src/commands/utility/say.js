@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, ChannelType, MessageFlags, PermissionFlagsBits } = require("discord.js");
 const actionLogSchema = require("../../schemas/actionLogSchema.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -99,8 +100,7 @@ module.exports = {
       // The old version swallowed this entirely, so a permission problem in the target channel looked
       // identical to a message Discord rejected.
       console.error("Error - /say could not send:", error?.message ?? error);
-      await interaction
-        .reply({ content: "Error - Message could not be sent", flags: MessageFlags.Ephemeral })
+      await replyError(interaction, "Error - Message could not be sent")
         .catch(() => {});
     }
   },

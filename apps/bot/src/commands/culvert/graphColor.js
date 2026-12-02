@@ -14,6 +14,7 @@ const {
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { GRAPH_COLOR, buildLineChart, textPanel, rgbToInt } = require("../../domain/culvert/chart.js");
 const dayjs = require("dayjs");
+const { getResetDates, formatWeek } = require("../../domain/culvert/utils.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -52,14 +53,14 @@ function buildPreviewData(characters) {
     const selected = [...graphable.scores].sort((a, b) => a.date.localeCompare(b.date)).slice(-8);
     return {
       name: graphable.name,
-      labels: selected.map((s) => dayjs(s.date).format("MM/DD")),
+      labels: selected.map((s) => formatWeek(s.date)),
       data: selected.map((s) => s.score),
     };
   }
   const sample = [41250, 47800, 45300, 52100, 58600, 56200, 64900, 71500];
   return {
     name: "Sample",
-    labels: sample.map((_, i) => dayjs().subtract(7 - i, "week").format("MM/DD")),
+    labels: sample.map((_, i) => formatWeek(dayjs(getResetDates().reset).subtract(7 - i, "week").format("YYYY-MM-DD"))),
     data: sample,
   };
 }

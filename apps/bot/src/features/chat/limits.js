@@ -1,5 +1,5 @@
 const { CHAT_DAILY_TURNS, CHAT_DAILY_USD } = require("../../config/chat.js");
-const { USERS, isOwner } = require("../../config/ids.js");
+const { USERS, EMOJIS, isOwner } = require("../../config/ids.js");
 const { loadUsage, perModelUsage, memberTurns, claimPauseNotice } = require("./usage.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -7,9 +7,9 @@ const { loadUsage, perModelUsage, memberTurns, claimPauseNotice } = require("./u
 // member. Checked by /chat and the mention handler after the cooldown, before a turn runs. The numbers
 // live in config/chat.js; the day and the spend are the usage ledger's own.
 
-const CAPPED_NOTICE = "That's all the chatting I've got in me for you today. Catch me again tomorrow! 🐝";
-const PAUSED_NOTICE = "I'm taking the rest of the day off. Try me again tomorrow! 🐝";
-const BUSY_NOTICE = "Hang on, I'm still answering your last one! 🐝";
+const CAPPED_NOTICE = `That's all the chatting I've got in me for you today. Catch me again tomorrow! ${EMOJIS.SAKU}`;
+const PAUSED_NOTICE = `I'm taking the rest of the day off. Try me again tomorrow! ${EMOJIS.SAKU}`;
+const BUSY_NOTICE = `Hang on, I'm still answering your last one! ${EMOJIS.SAKU}`;
 
 const inFlight = new Set();
 

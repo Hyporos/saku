@@ -6,10 +6,9 @@ import { DURATION, UNMOUNT_SLACK_MS, type DurationName } from "../lib/tokens";
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-// How long a closing overlay stays mounted: its transition plus a frame, or nothing when motion is reduced,
-// so nothing waits on an animation that does not run
-export const exitDelay = (duration: DurationName) =>
-  prefersReducedMotion() ? 0 : DURATION[duration] + UNMOUNT_SLACK_MS;
+// How long a closing overlay stays mounted: its transition plus a frame. With Reduce motion the same
+// transition still runs, as a fade in place, so the wait is the same.
+export const exitDelay = (duration: DurationName) => DURATION[duration] + UNMOUNT_SLACK_MS;
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 

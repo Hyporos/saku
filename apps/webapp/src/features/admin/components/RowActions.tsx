@@ -1,4 +1,4 @@
-import { FaCheck, FaEdit, FaTimes, FaTrash, FaUnlink } from "react-icons/fa";
+import { IconCheck, IconClose, IconEdit, IconTrash, IconUnlink } from "../../../components/icons";
 import { cn } from "../../../lib/utils";
 import { Button } from "../../../components/Button";
 
@@ -27,7 +27,7 @@ export const EditActions = ({ onSave, onCancel, canSave, saving, saveLabel, clas
       loading={saving}
       title="Confirm"
       aria-label={`Save ${saveLabel}`}
-      icon={<FaCheck size={14} />}
+      icon={<IconCheck size="row" />}
       className="text-success hover:text-white focus-visible:ring-success/50"
     />
     <Button
@@ -35,7 +35,7 @@ export const EditActions = ({ onSave, onCancel, canSave, saving, saveLabel, clas
       onClick={onCancel}
       title="Cancel"
       aria-label="Cancel edit"
-      icon={<FaTimes size={16} />}
+      icon={<IconClose size="nav" />}
       className="text-danger hover:text-white focus-visible:ring-danger/50"
     />
   </div>
@@ -52,10 +52,17 @@ interface RowActionsProps {
 }
 
 /** Renders as a <td> — must be placed inside a <tr> */
-export const RowActions = ({ onEdit, onDelete, deleteKind = "delete", editing, className }: RowActionsProps) => {
+export const RowActions = ({ className, ...actions }: RowActionsProps) => (
+  <td className={cn("px-4 md:px-6 py-4", className)} onClick={(e) => e.stopPropagation()}>
+    <RowActionButtons {...actions} />
+  </td>
+);
+
+/** The same buttons outside a table: at the end of a row on a phone. */
+export const RowActionButtons = ({ onEdit, onDelete, deleteKind = "delete", editing, className }: RowActionsProps) => {
   const deleteLabel = deleteKind === "unlink" ? "Unlink" : "Delete";
   return (
-    <td className={cn("px-4 md:px-6 py-4", className)} onClick={(e) => e.stopPropagation()}>
+    <div className={className}>
       {editing ? (
         <EditActions {...editing} />
       ) : (
@@ -66,7 +73,7 @@ export const RowActions = ({ onEdit, onDelete, deleteKind = "delete", editing, c
               onClick={(e) => { e.stopPropagation(); onEdit(); }}
               title="Edit"
               aria-label="Edit"
-              icon={<FaEdit size={14} />}
+              icon={<IconEdit size="row" />}
               className="text-tertiary-icon hover:text-accent focus-visible:ring-accent/50"
             />
           )}
@@ -75,11 +82,11 @@ export const RowActions = ({ onEdit, onDelete, deleteKind = "delete", editing, c
             onClick={(e) => { e.stopPropagation(); onDelete(); }}
             title={deleteLabel}
             aria-label={deleteLabel}
-            icon={deleteKind === "unlink" ? <FaUnlink size={14} /> : <FaTrash size={14} />}
+            icon={deleteKind === "unlink" ? <IconUnlink size="row" /> : <IconTrash size="row" />}
             className="text-danger-icon hover:text-danger focus-visible:ring-danger/50"
           />
         </div>
       )}
-    </td>
+    </div>
   );
 };

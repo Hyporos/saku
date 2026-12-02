@@ -1,11 +1,15 @@
 import { describe, expect, test, vi } from "vitest";
 import {
   charDetailForSlug,
+  charEditsChanged,
   charSlug,
   normalizeCharName,
+  pickSort,
   rgbCss,
+  savedCharEdits,
   sectionForPath,
   sectionForUrl,
+  selectAllOffer,
   toInputDate,
   toStoredDate,
   toggleAll,
@@ -105,6 +109,24 @@ describe("admin routes", () => {
 });
 
 describe("selection and sort", () => {
+  test("the phone's Sort select turns the order around on the same field, and starts ascending on a new one", () => {
+    expect(pickSort(null, "name")).toEqual({ field: "name", dir: "asc" });
+    expect(pickSort({ field: "name", dir: "asc" }, "name")).toEqual({ field: "name", dir: "desc" });
+    expect(pickSort({ field: "name", dir: "desc" }, "name")).toEqual({ field: "name", dir: "asc" });
+    expect(pickSort({ field: "name", dir: "desc" }, "date")).toEqual({ field: "date", dir: "asc" });
+  });
+
+  test("the select all line offers every match only once the whole page is ticked and more rows match", () => {
+    const page = ["a", "b"];
+    const matching = ["a", "b", "c"];
+    expect(selectAllOffer(page, matching, new Set(["a"]))).toBe("none");
+    expect(selectAllOffer(page, matching, new Set(["a", "b"]))).toBe("offer");
+    expect(selectAllOffer(page, matching, new Set(["a", "b", "c"]))).toBe("all");
+    // One page holds every match: the head box already ticks them all
+    expect(selectAllOffer(page, page, new Set(page))).toBe("none");
+    expect(selectAllOffer([], [], new Set())).toBe("none");
+  });
+
   test("sort cycles ascending, descending, off, and restarts on a new column", () => {
     const setter = vi.fn();
     toggleSort(null, "score", setter);
@@ -147,5 +169,27 @@ describe("zoneLabel", () => {
   test("UTC stays UTC", () => {
     expect(zoneLabel("UTC")).toBe("UTC");
     expect(zoneLabel("Etc/UTC")).toBe("UTC");
+  });
+});
+
+describe("a character page's unsaved changes", () => {
+  const saved = { memberSince: "Mar 05, 2025", avatar: "", graphColor: "173,235,179" };
+
+  test("the edits start as the saved values", () => {
+    expect(savedCharEdits(saved)).toEqual({ memberSince: "2025-03-05", avatar: "", graphColor: "173,235,179" });
+    expect(charEditsChanged(savedCharEdits(saved), saved)).toBe(false);
+  });
+
+  test("a new date or colour is a change; picking the saved one back is not", () => {
+    const edits = savedCharEdits(saved);
+    expect(charEditsChanged({ ...edits, memberSince: "2025-03-12" }, saved)).toBe(true);
+    expect(charEditsChanged({ ...edits, graphColor: "255,189,213" }, saved)).toBe(true);
+    expect(charEditsChanged({ ...edits, graphColor: "173,235,179" }, saved)).toBe(false);
+  });
+
+  test("a character with no colour yet has the default one", () => {
+    const plain = { memberSince: "Mar 05, 2025", avatar: "" };
+    expect(savedCharEdits(plain).graphColor).toBe("255,189,213");
+    expect(charEditsChanged({ ...savedCharEdits(plain), graphColor: "255,189,213" }, plain)).toBe(false);
   });
 });

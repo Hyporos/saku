@@ -12,7 +12,7 @@ const culvertSchema = require("../../schemas/culvertSchema.js");
 const actionLogSchema = require("../../schemas/actionLogSchema.js");
 const userSchema = require("../../schemas/userSchema.js");
 const starboardSchema = require("../../schemas/starboardSchema.js");
-const { nameMatch, getResetDates, validWeek, lookupRankings, MAX_SCORE } = require("../../domain/culvert/utils.js");
+const { nameMatch, getResetDates, validWeek, lookupRankings, formatWeek, MAX_SCORE } = require("../../domain/culvert/utils.js");
 const {
   VALID_NAME,
   UNLINK_ACTION,
@@ -30,6 +30,7 @@ const { readImage, fetchAttachment, attachmentProblem, GROUP_LIST_PROMPT } = req
 const { CHANNELS, isBee } = require("../../config/ids.js");
 const { clearScanCache } = require("../../api/scanCache.js");
 const { logAction } = require("../../lib/actionLog.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Every operation that edits the roster, in one place: they all resolve a character the same way, all
@@ -59,14 +60,14 @@ async function resolveName(interaction, name, override, label, canOverride = tru
   try {
     const found = await lookupOnRankings(name);
     if (found) return found;
-    await interaction.editReply(
+    await replyError(interaction,
       `Error - The character **${name}** could not be found on the rankings. ${
         canOverride ? "Use `override` if the name is correct" : "Check the spelling"
       }`
     );
   } catch (error) {
     console.error(`Error - /character ${label} could not reach the rankings:`, error?.message ?? error);
-    await interaction.editReply(
+    await replyError(interaction,
       `Error - The rankings could not be reached right now. Try again shortly${canOverride ? ", or use `override`" : ""}`
     );
   }
@@ -169,22 +170,22 @@ async function link(interaction) {
   const override = interaction.options.getBoolean("override") ?? false;
 
   if (!VALID_NAME.test(nameOption)) {
-    return interaction.reply(
+    return replyError(interaction,
       `Error - **${nameOption}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
     );
   }
 
   const { date: joinDate, reason } = memberSinceFrom(memberSinceOption);
   if (reason === "invalid") {
-    return interaction.reply(
+    return replyError(interaction,
       `Error - The date **${memberSinceOption}** is not valid. Make sure that it is properly formatted (ex: April 28 2023 or 04-28-2023)`
     );
   }
   if (reason === "future") {
-    return interaction.reply(`Error - The date **${memberSinceOption}** is in the future`);
+    return replyError(interaction, `Error - The date **${memberSinceOption}** is in the future`);
   }
   if (reason === "tooEarly") {
-    return interaction.reply(`Error - The date **${memberSinceOption}** is before MapleStory existed`);
+    return replyError(interaction, `Error - The date **${memberSinceOption}** is before MapleStory existed`);
   }
 
   // Deferred because the rankings lookup below is an external call to Nexon, and a slow one used to
@@ -199,7 +200,7 @@ async function link(interaction) {
   // A link always starts the character from scratch. Putting an old history back is `/character
   // restore`'s job, so it stays there rather than being offered as a side effect of linking.
   if (!(await linkCharacter({ discordId: userOption.id, name: resolvedName, memberSince: joinDate }))) {
-    return interaction.editReply(`Error - The character **${resolvedName}** is already linked to a user`);
+    return replyError(interaction, `Error - The character **${resolvedName}** is already linked to a user`);
   }
 
   await logAction({
@@ -239,7 +240,7 @@ async function unlink(interaction) {
   const owner = await findOwner(nameOption);
 
   if (!owner) {
-    return interaction.reply(`Error - The character **${nameOption}** is not linked to any user`);
+    return replyError(interaction, `Error - The character **${nameOption}** is not linked to any user`);
   }
 
   // Already a plain object: findOwner reads lean, so this goes into the snapshot as-is.
@@ -257,7 +258,7 @@ async function unlink(interaction) {
 
   const unlinked = await unlinkCharacter({ ownerId: owner._id, name: character.name, actorId: interaction.user.id });
   if (!unlinked) {
-    return interaction.editReply({ content: `Error - The character **${character.name}** is not linked to any user`, components: [] });
+    return replyError(interaction, { content: `Error - The character **${character.name}** is not linked to any user`, components: [] });
   }
   clearScanCache();
 
@@ -276,12 +277,12 @@ async function restore(interaction) {
   const found = await findRestorable(nameOption);
 
   if (found.refusal === "missing") {
-    return interaction.reply(
+    return replyError(interaction,
       `Error - No restorable record of **${nameOption}**. Unlinks are only kept for ${RESTORE_WINDOW_DAYS} days, and anything unlinked before restore existed has no snapshot`
     );
   }
   if (found.refusal === "linked") {
-    return interaction.reply(`Error - **${found.name}** is already linked, so there is nothing to restore`);
+    return replyError(interaction, `Error - **${found.name}** is already linked, so there is nothing to restore`);
   }
 
   const { entry } = found;
@@ -302,7 +303,7 @@ async function restore(interaction) {
 
   const restored = await restoreSnapshot(entry, interaction.user.id);
   if (restored.refusal) {
-    return interaction.editReply({
+    return replyError(interaction, {
       content: `Error - **${restored.name}** is already linked, so there is nothing to restore`,
       components: [],
     });
@@ -323,7 +324,7 @@ async function rename(interaction) {
   const override = interaction.options.getBoolean("override") ?? false;
 
   if (!VALID_NAME.test(newNameOption)) {
-    return interaction.reply(
+    return replyError(interaction,
       `Error - **${newNameOption}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
     );
   }
@@ -332,21 +333,21 @@ async function rename(interaction) {
   // separate queries all matching the same character.
   const owner = await findOwner(oldNameOption);
   if (!owner) {
-    return interaction.reply(`Error - The character **${oldNameOption}** is not linked to any user`);
+    return replyError(interaction, `Error - The character **${oldNameOption}** is not linked to any user`);
   }
   const oldName = owner.characters[0].name;
 
   // Renaming a character to the name it already has matched the "already linked" check against itself
   // and then reported a successful rename that changed nothing.
   if (oldName === newNameOption) {
-    return interaction.reply(`Error - **${oldName}** is already their name`);
+    return replyError(interaction, `Error - **${oldName}** is already their name`);
   }
 
   // Somebody else holding the name is a conflict; the character holding its own name is not, which is
   // what makes a capitalisation fix possible.
   const taken = await findOwner(newNameOption);
   if (taken && taken.characters[0].name.toLowerCase() !== oldName.toLowerCase()) {
-    return interaction.reply(`Error - The character **${newNameOption}** is already linked to a user`);
+    return replyError(interaction, `Error - The character **${newNameOption}** is already linked to a user`);
   }
 
   await interaction.deferReply();
@@ -358,7 +359,7 @@ async function rename(interaction) {
   // real capitalisation back from the rankings, which lands on the name it already had — so the write
   // changed nothing and it still announced a successful rename.
   if (resolvedName === oldName) {
-    return interaction.editReply(`Error - **${oldName}** is already their name`);
+    return replyError(interaction, `Error - **${oldName}** is already their name`);
   }
 
   // The scan exceptions, declared groups and finalized week snapshots follow the name too.
@@ -385,7 +386,7 @@ async function changeid(interaction) {
   const newUser = interaction.options.getUser("new_user");
 
   if (oldUser.id === newUser.id) {
-    return interaction.reply("Error - Those are the same user");
+    return replyError(interaction, "Error - Those are the same user");
   }
 
   const [oldCulvert, oldLevels] = await Promise.all([
@@ -394,11 +395,11 @@ async function changeid(interaction) {
   ]);
 
   if (!oldCulvert && !oldLevels) {
-    return interaction.reply(`Error - The user **${oldUser.username}** does not have any data to move`);
+    return replyError(interaction, `Error - The user **${oldUser.username}** does not have any data to move`);
   }
 
   if (oldCulvert && (await culvertSchema.exists({ _id: newUser.id }))) {
-    return interaction.reply(
+    return replyError(interaction,
       `Error - The user **${newUser.username}** already has culvert data. Please unlink their characters first or choose a different user`
     );
   }
@@ -481,7 +482,7 @@ async function changeid(interaction) {
     });
   } catch (error) {
     console.error("Error - Could not change user ID:", error);
-    await interaction.editReply({
+    await replyError(interaction, {
       content:
         `Error - The move failed part way through. Nothing was lost: a full copy of **${oldUser.username}**'s data ` +
         "was written to the action log before anything was touched, so it can be put back by hand",
@@ -499,10 +500,10 @@ async function correct(interaction) {
   const scoreOption = interaction.options.getInteger("score");
 
   if (!dateOption && !weekOption) {
-    return interaction.reply("Error - Pick a `week`, or give an exact `date`");
+    return replyError(interaction, "Error - Pick a `week`, or give an exact `date`");
   }
   if (dateOption && weekOption) {
-    return interaction.reply("Error - Pick either a `week` or a `date`, not both");
+    return replyError(interaction, "Error - Pick either a `week` or a `date`, not both");
   }
 
   // Choosing the week saves working out which Wednesday it was, which is where most of the
@@ -513,17 +514,17 @@ async function correct(interaction) {
   if (dateOption) {
     const { reason } = validWeek(dateOption);
     if (reason === "format") {
-      return interaction.reply(
+      return replyError(interaction,
         `Error - The date **${dateOption}** is not valid. Make sure that it follows the 'YYYY-MM-DD' format`
       );
     }
     if (reason === "weekday") {
-      return interaction.reply(
+      return replyError(interaction,
         `Error - The date **${dateOption}** is not valid. Make sure that the day lands on a Wednesday`
       );
     }
     if (reason === "future") {
-      return interaction.reply(`Error - The week of **${dateOption}** hasn't happened yet`);
+      return replyError(interaction, `Error - The week of **${formatWeek(dateOption)}** hasn't happened yet`);
     }
   }
 
@@ -532,7 +533,7 @@ async function correct(interaction) {
   // already in hand.
   const owner = await findOwner(nameOption);
   if (!owner) {
-    return interaction.reply(`Error - The character **${nameOption}** is not linked to any user`);
+    return replyError(interaction, `Error - The character **${nameOption}** is not linked to any user`);
   }
 
   const character = owner.characters[0];
@@ -555,8 +556,8 @@ async function correct(interaction) {
 
   await interaction.reply(
     existing
-      ? `${characterNameCased}'s score has been updated to **${scoreOption}** for the week of ${date}`
-      : `${characterNameCased}'s score of **${scoreOption}** has been created for the week of ${date}`
+      ? `${characterNameCased}'s score has been updated to **${scoreOption}** for the week of ${formatWeek(date)}`
+      : `${characterNameCased}'s score of **${scoreOption}** has been created for the week of ${formatWeek(date)}`
   );
 }
 
@@ -606,7 +607,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
   const linked = (roster.find((user) => String(user._id) === target.id)?.characters ?? []).map((c) => c.name);
   if (linked.length === 0) {
     const { error } = planGroup({ discordId: target.id, main: "", roster });
-    return interaction.editReply({ content: `Error - ${error}`, ...quiet });
+    return replyError(interaction, { content: `Error - ${error}`, ...quiet });
   }
 
   let read;
@@ -615,7 +616,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
     read = parseGroupList(await readImage({ prompt: GROUP_LIST_PROMPT, ...image }));
   } catch (error) {
     console.error("Error - /character group could not read the screenshot:", error);
-    return interaction.editReply(error.quotaExhausted ? "Error - The image reader is busy right now. Give it a minute and try again" : "Error - Failed to read the screenshot");
+    return replyError(interaction, error.quotaExhausted ? "Error - The image reader is busy right now. Give it a minute and try again" : "Error - Failed to read the screenshot");
   }
 
   const seen = new Set(typed.map((name) => name.toLowerCase()));
@@ -633,7 +634,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
       found = await lookupOnRankings(name);
     } catch (error) {
       console.error("Error - /character group could not reach the rankings:", error?.message ?? error);
-      return interaction.editReply("Error - The rankings could not be reached right now. Try again shortly");
+      return replyError(interaction, "Error - The rankings could not be reached right now. Try again shortly");
     }
     if (!found) dropped.push(`**${name}** (not on the rankings)`);
     else if (!names.some((other) => other.toLowerCase() === found.toLowerCase())) names.push(found);
@@ -641,7 +642,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
   const droppedLine = dropped.length ? `\nLeft out: ${dropped.join(", ")}` : "";
 
   if (names.length === 0) {
-    return interaction.editReply({
+    return replyError(interaction, {
       content: `Error - No name in the screenshot was found on the rankings. Attach the Group List window, or type the names instead${droppedLine}`,
       ...quiet,
     });
@@ -649,7 +650,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
 
   // Checked now, so a name that belongs to someone else is reported before anyone picks a main.
   const check = planGroup({ discordId: target.id, main: names[0], alts: names.slice(1), scoresTo: scoresToOption, roster });
-  if (check.error) return interaction.editReply({ content: `Error - ${check.error}${droppedLine}`, ...quiet });
+  if (check.error) return replyError(interaction, { content: `Error - ${check.error}${droppedLine}`, ...quiet });
 
   const same = (a) => (b) => a.toLowerCase() === b.toLowerCase();
   let main =
@@ -703,13 +704,13 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
         scoresTo: scoresToOption,
         roster: fresh,
       });
-      if (plan.error) return await interaction.editReply({ content: `Error - ${plan.error}`, components: [], ...quiet });
+      if (plan.error) return await replyError(interaction, { content: `Error - ${plan.error}`, components: [], ...quiet });
 
       const previous = fresh.find((user) => String(user._id) === target.id)?.group ?? null;
       await saveGroup(interaction, { target, plan, previous, whose, quiet });
     } catch (error) {
       console.error("Error - /character group could not save from the screenshot:", error);
-      await interaction.editReply({ content: "Error - Could not save the group", components: [] }).catch(() => {});
+      await replyError(interaction, { content: "Error - Could not save the group", components: [] }).catch(() => {});
     }
   });
 
@@ -732,10 +733,7 @@ async function group(interaction) {
   const quiet = { allowedMentions: { parse: [] } };
 
   if (userOption && userOption.id !== interaction.user.id && !isBee(interaction.member, interaction.user.id)) {
-    return interaction.reply({
-      content: "Error - Only bees can set someone else's group. Leave `user` empty to set your own",
-      flags: MessageFlags.Ephemeral,
-    });
+    return replyError(interaction, "Error - Only bees can set someone else's group. Leave `user` empty to set your own");
   }
 
   const target = userOption ?? interaction.user;
@@ -743,10 +741,10 @@ async function group(interaction) {
   const whose = own ? "your" : `${target}'s`;
 
   if (clear && (mainOption || altOptions.length || scoresToOption || screenshot)) {
-    return interaction.reply("Error - Use `clear` on its own, without a main, other characters or a screenshot");
+    return replyError(interaction, "Error - Use `clear` on its own, without a main, other characters or a screenshot");
   }
   if (!mainOption && !screenshot && (altOptions.length || scoresToOption)) {
-    return interaction.reply("Error - Give the group's `main` or a `screenshot` too. Setting a group replaces the whole thing");
+    return replyError(interaction, "Error - Give the group's `main` or a `screenshot` too. Setting a group replaces the whole thing");
   }
 
   // ⎯⎯ View ⎯⎯ //
@@ -788,12 +786,12 @@ async function group(interaction) {
   const typed = [mainOption, ...altOptions].filter(Boolean);
   const invalid = typed.find((name) => !VALID_NAME.test(name));
   if (invalid) {
-    return interaction.reply(
+    return replyError(interaction,
       `Error - **${invalid}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
     );
   }
   const twice = typed.find((name, i) => typed.findIndex((other) => other.toLowerCase() === name.toLowerCase()) !== i);
-  if (twice) return interaction.reply(`Error - **${twice}** is in the group twice`);
+  if (twice) return replyError(interaction, `Error - **${twice}** is in the group twice`);
 
   if (screenshot) {
     return groupFromScreenshot(interaction, { screenshot, typed, mainOption, scoresToOption, target, whose, quiet });
@@ -806,7 +804,7 @@ async function group(interaction) {
   const linked = roster.find((user) => String(user._id) === target.id)?.characters ?? [];
   if (linked.length === 0) {
     const { error } = planGroup({ discordId: target.id, main: mainOption, roster });
-    return interaction.editReply({ content: `Error - ${error}`, ...quiet });
+    return replyError(interaction, { content: `Error - ${error}`, ...quiet });
   }
 
   // One at a time: resolveName answers the interaction itself on a miss, and two misses must not race.
@@ -824,7 +822,7 @@ async function group(interaction) {
     scoresTo: scoresToOption,
     roster,
   });
-  if (plan.error) return interaction.editReply({ content: `Error - ${plan.error}`, ...quiet });
+  if (plan.error) return replyError(interaction, { content: `Error - ${plan.error}`, ...quiet });
 
   const previous = roster.find((user) => String(user._id) === target.id)?.group ?? null;
   await saveGroup(interaction, { target, plan, previous, whose, quiet });
@@ -996,11 +994,7 @@ module.exports = {
       return await SUBCOMMANDS[sub](interaction);
     } catch (error) {
       console.error(`Error - /character ${sub} failed:`, error);
-      const notice = { content: `Error - Could not complete \`/character ${sub}\``, flags: MessageFlags.Ephemeral };
-      await (interaction.deferred || interaction.replied
-        ? interaction.followUp(notice)
-        : interaction.reply(notice)
-      ).catch(() => {});
+      await replyError(interaction, `Error - Could not complete \`/character ${sub}\``).catch(() => {});
     }
   },
 };

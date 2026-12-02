@@ -3,6 +3,7 @@ const dayjs = require("dayjs");
 const relativeTime = require("dayjs/plugin/relativeTime");
 dayjs.extend(relativeTime);
 const { CHANNELS, ROLES } = require("../config/ids.js");
+const { DANGER } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -31,7 +32,7 @@ module.exports = {
     const tenure = member.joinedAt ? `Saku member for ${dayjs().from(dayjs(member.joinedAt), true)}` : "Join date unknown";
 
     const log = new EmbedBuilder()
-      .setColor(0xff8585)
+      .setColor(DANGER)
       .setAuthor({
         name: `${member.user.username}`,
         iconURL: `${member.displayAvatarURL()}`,

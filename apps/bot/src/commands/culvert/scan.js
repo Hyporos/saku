@@ -1,13 +1,14 @@
 const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const exceptionSchema = require("../../schemas/exceptionSchema.js");
-const { getResetDates } = require("../../domain/culvert/utils.js");
+const { getResetDates, formatWeek } = require("../../domain/culvert/utils.js");
 const { resolveScan, parseScanEntries, displayScannedName, saveLearned, undoMainMappings } = require("../../domain/culvert/scanMatch.js");
 const { setWeekScores, snapshotNote } = require("../../domain/culvert/scores.js");
 const { readImage, fetchAttachment, attachmentProblem, CULVERT_SCAN_PROMPT } = require("../../features/scan/ocr.js");
 const { logAction } = require("../../lib/actionLog.js");
 const { isBee } = require("../../config/ids.js");
 const { clearScanCache } = require("../../api/scanCache.js");
+const { replyError } = require("../../lib/replies.js");
 require("dotenv").config();
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -116,7 +117,7 @@ module.exports = {
 
     const { lastReset, reset } = getResetDates();
     const selectedWeek = weekOption === "this_week" ? reset : lastReset;
-    const weekLabel = weekOption === "this_week" ? `this week (${reset})` : `last week (${lastReset})`;
+    const weekLabel = weekOption === "this_week" ? `this week (${formatWeek(reset)})` : `last week (${formatWeek(lastReset)})`;
 
     // Read once: the whole scan is decided from this snapshot.
     const [roster, mappings] = await Promise.all([
@@ -138,7 +139,7 @@ module.exports = {
       lines = text.trim().split(/\r?\n/);
     } catch (error) {
       console.error("Error - OCR failed:", error);
-      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
+      return replyError(interaction, error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
     }
 
     await updateProgress(80, "Submitting scores…");

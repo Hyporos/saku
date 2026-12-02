@@ -19,7 +19,6 @@ export default {
           heading: "rgb(194 194 194 / 0.65)", // table headers, side menu section names, secondary lines, card titles
           icon: "rgb(194 194 194 / 0.5)", // resting edit icon
           edge: "rgb(194 194 194 / 0.35)", // text field and date button edge (Brian's pick, under 3 to 1)
-          "edge-off": "rgb(194 194 194 / 0.1)", // disabled field edge
         },
         // The same pink as every Saku message and card in Discord
         accent: {
@@ -59,15 +58,20 @@ export default {
       transitionTimingFunction: {
         DEFAULT: EASING,
       },
-      // A toast's time left: the bar shrinks toward its left end
+      // A toast's time left: the bar shrinks toward its left end. The dashboard graph draws in from the left.
       keyframes: {
         countdown: {
           from: { transform: "scaleX(1)" },
           to: { transform: "scaleX(0)" },
         },
+        draw: {
+          from: { clipPath: "inset(0 100% 0 0)" },
+          to: { clipPath: "inset(0 0 0 0)" },
+        },
       },
       animation: {
         countdown: "countdown linear forwards",
+        draw: `draw ${ms(DURATION.draw)} ${EASING} backwards`,
       },
     },
   },

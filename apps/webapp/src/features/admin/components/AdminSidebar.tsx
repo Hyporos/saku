@@ -1,7 +1,8 @@
+import { IconRefresh } from "../../../components/icons";
 import { useEffect, useState } from "react";
 import { cn } from "../../../lib/utils";
+import { slide } from "../../../lib/motion";
 import { dialogProps, useDialog } from "../../../hooks/useDialog";
-import { FaSyncAlt } from "react-icons/fa";
 import { useAdminContext } from "../context";
 import { Button } from "../../../components/Button";
 import Divider from "../../../components/Divider";
@@ -51,10 +52,10 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
       {...(isDrawer ? dialogProps : {})}
       className={cn(
       "bg-panel flex flex-col gap-1 p-4 w-[220px] flex-shrink-0 border-r border-tertiary/[6%]",
-      "fixed top-0 left-0 h-full z-panel transition-transform duration-panel",
-      "md:static md:z-auto md:h-auto md:translate-x-0 md:transition-none",
-      "focus:outline-none",
-      isOpen ? "translate-x-0" : "-translate-x-full"
+      "fixed top-0 left-0 h-full z-panel",
+      slide(isOpen, "left"),
+      "md:static md:z-auto md:h-auto md:translate-x-0 md:opacity-100 md:visible md:transition-none",
+      "focus:outline-none"
     )}>
 
       <p className="text-xs text-tertiary-heading uppercase tracking-wide px-4 pt-3 pb-2 font-medium">
@@ -72,7 +73,7 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
               : "text-tertiary hover:text-white hover:bg-background/40"
           )}
         >
-          <Icon size={16} className="flex-shrink-0 mb-0.5" />
+          <Icon size="nav" className="flex-shrink-0" />
           {label}
         </button>
       ))}
@@ -94,7 +95,7 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
               : "text-tertiary hover:text-white hover:bg-background/40"
           )}
         >
-          <Icon size={16} className="flex-shrink-0 mb-0.5" />
+          <Icon size="nav" className="flex-shrink-0" />
           {label}
         </button>
       ))}
@@ -116,7 +117,7 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
               : "text-tertiary hover:text-white hover:bg-background/40"
           )}
         >
-          <Icon size={16} className="flex-shrink-0 mb-0.5" />
+          <Icon size="nav" className="flex-shrink-0" />
           {label}
         </button>
       ))}
@@ -125,7 +126,7 @@ export const AdminSidebar = ({ panelId, isOpen, onClose }: AdminSidebarProps) =>
         <Button
           variant="secondary"
           size="full"
-          icon={<FaSyncAlt size={12} />}
+          icon={<IconRefresh size="button" />}
           loading={refreshing}
           onClick={() => runRefresh(refreshAllData)}
         >

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displaySchedule, hasOwnZone, zoneNote } from "./scheduleZone";
+import { displaySchedule, hasOwnZone, zoneNote, zoneTag } from "./scheduleZone";
 
 const TORONTO = "America/Toronto";
 
@@ -52,5 +52,17 @@ describe("zoneNote", () => {
     expect(zoneNote(checklist(null), TORONTO)).toBe(
       "Follows the game's reset (00:00 UTC), so in Toronto time it moves by an hour between summer and winter."
     );
+  });
+});
+
+describe("zoneTag", () => {
+  it("tags a task on the game's reset, and nothing whose time does not move", () => {
+    expect(zoneTag(checklist(null), TORONTO)).toBe("Reset");
+    expect(zoneTag({ days: [], effectiveHour: 8, nextRun: null }, TORONTO)).toBeNull();
+    expect(zoneTag({ days: [], effectiveHour: 8, nextRun: null, timeZone: TORONTO }, TORONTO)).toBeNull();
+  });
+
+  it("names another zone a task keeps", () => {
+    expect(zoneTag({ days: [], effectiveHour: 8, nextRun: null, timeZone: "Asia/Tokyo" }, TORONTO)).toBe("Tokyo time");
   });
 });

@@ -1,30 +1,25 @@
-import { useState, useRef, useEffect } from "react";
+import { Bar } from "../../../components/Skeleton";
+import { IconExternal, IconHistory, IconPencil, IconTransfer, IconUnlink, IconUser, IconWarning } from "../../../components/icons";
+import { useState } from "react";
 import { cn } from "../../../lib/utils";
-import {
-  FaExternalLinkAlt, FaHistory, FaUserAlt, FaExclamationTriangle,
-  FaExchangeAlt, FaUnlink, FaPencilAlt, FaEllipsisV,
-} from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import DatePicker from "../../../components/DatePicker";
 import CopyId from "../../../components/CopyId";
 import Select from "../../../components/Select";
-import { Button } from "../../../components/Button";
 import { SortableHead } from "../components/SortableHead";
 import { BatchPopup } from "../components/BatchPopup";
 import { ScoreEditCells } from "../components/ScoreEditCells";
 import { Pagination } from "../components/Pagination";
 import { useAdminContext } from "../context";
 import { FilterSidebar, FilterTrigger } from "../components/FilterSidebar";
-import { toInputDate } from "../utils";
 import { GRAPH_COLORS, SCORE_DETAIL_PAGE_SIZE } from "../constants";
 import { rgbCss } from "../utils";
 import type { UserDoc } from "../types";
 import Divider from "../../../components/Divider";
-import { usePresence } from "../../../hooks/usePresence";
-import { useMenuKeys } from "../../../hooks/useMenuKeys";
 import { SectionHeader } from "../components/SectionHeader";
 import { EmptyState } from "../components/EmptyState";
-import { EditActions } from "../components/RowActions";
+import { DetailHeader } from "../components/DetailHeader";
+import { SaveBar } from "../components/SaveBar";
 import { DetailBack, DetailFallback } from "../components/DetailFallback";
 import { rowClass } from "../components/rows";
 
@@ -33,50 +28,22 @@ import { rowClass } from "../components/rows";
 export const CharacterDetail = () => {
   const {
     charDetail, setCharDetail, userData, ownerData, charApiData, charApiDataFor, charApiLoading, charApiError,
-    charEdits, setCharEdits, charEditsDirty,
-    memberSinceDirty, setMemberSinceDirty, graphColorDirty, setGraphColorDirty,
+    charEdits, setCharEdits, charDirty, discardCharEdits, guardLeave,
     detailScoreSort, setDetailScoreSort, detailScorePage, setDetailScorePage,
     detailDateFrom, setDetailDateFrom, detailDateTo, setDetailDateTo,
     scoreInlineEdit, setScoreInlineEdit, selDetailScores, setSelDetailScores,
     setDrawer, setTransferModal, setRenameModal, setUnlinkModal,
     liveScores,
     openUserDetail, goBackFromTrail,
-    saveCharEdits, saveMemberSince, saveGraphColor,
+    saveCharacter, modal, drawer, renameModal, transferModal, unlinkModal,
     deleteScore, batchDeleteDetailScores,
     inlineSaveScore, toggleSel, toggleAll, toggleSort,
   } = useAdminContext();
 
-  // Actions dropdown state (hooks must be before any conditional return)
-  const [actionsOpen, setActionsOpen] = useState(false);
-  const { mounted: actionsMounted, shown: actionsAnimating } = usePresence(actionsOpen, "popover");
-  const actionsRef = useRef<HTMLDivElement>(null);
-  const actionsMenuRef = useRef<HTMLDivElement>(null);
-
   // Score history filter panel state
   const [scoreFilterOpen, setScoreFilterOpen] = useState(false);
 
-  const openActions = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (actionsOpen) {
-      closeActions();
-      return;
-    }
-    setActionsOpen(true);
-  };
-  const closeActions = () => setActionsOpen(false);
-
-  useEffect(() => {
-    if (!actionsOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (actionsRef.current && !actionsRef.current.contains(e.target as Node)) closeActions();
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [actionsOpen]);
-
-  useMenuKeys({ open: actionsMounted && actionsOpen, menuRef: actionsMenuRef, onClose: closeActions, triggerRef: actionsRef });
-
-  if (!charDetail) return <DetailFallback notFound={{ icon: <FaUserAlt size={24} />, message: "No character found" }} />;
+  if (!charDetail) return <DetailFallback notFound={{ icon: <IconUser size="state" />, message: "No character found" }} />;
 
   // Sort score history
   let detailScores = [...charDetail.scores];
@@ -111,9 +78,10 @@ export const CharacterDetail = () => {
 
   // Only use API data once confirmed for this exact character to prevent stale-data flash
   const apiReady = !!charApiData && charApiDataFor === charDetail.name;
+  const apiLoading = !apiReady && charApiLoading;
   const levelLine =
-    !apiReady && charApiLoading
-      ? "…"
+    apiLoading
+      ? ""
       : apiReady
         ? `Level ${charApiData!.level} ${charApiData!.characterClassName ?? ""}`
         : "";
@@ -123,142 +91,49 @@ export const CharacterDetail = () => {
 
   const rankingsUrl = `https://www.nexon.com/maplestory/rankings/north-america/overall-ranking/legendary?world_type=heroic&search_type=character-name&search=${encodeURIComponent(charDetail.name)}`;
 
-  const handleBack = () => {
-    setCharDetail(null);
-    goBackFromTrail();
-  };
+  const handleBack = () =>
+    guardLeave(() => {
+      setCharDetail(null);
+      goBackFromTrail();
+    });
 
   return (
     <>
     <div className="flex flex-col gap-6">
       <DetailBack onBack={handleBack} />
 
-      {/* Header — avatar panel */}
-      <div className="bg-panel rounded-panel flex" style={{ minHeight: "110px" }}>
-        <div className="w-28 rounded-l-panel bg-panel flex items-center justify-center shrink-0 p-3">
-          {avatarSrc ? (
-            <img
-              src={avatarSrc}
-              alt={charDetail.name}
-              className="h-full w-full object-contain"
-              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-            />
+      <DetailHeader
+        picture={{ src: avatarSrc, alt: charDetail.name, shape: "square", loading: apiLoading }}
+        name={
+          <a
+            href={rankingsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center gap-2.5 min-w-0 text-xl font-medium hover:text-accent transition-colors"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="truncate">{charDetail.name}</span>
+            <IconExternal size="button" className="text-tertiary/50 flex-shrink-0 group-hover:text-white transition-colors" />
+          </a>
+        }
+        line={
+          !apiReady && !charApiLoading && charApiError ? (
+            <span className="text-danger-text flex items-center gap-1.5">
+              <IconWarning size="button" className="shrink-0" aria-hidden />
+              Couldn't load the ranking
+            </span>
+          ) : apiLoading ? (
+            <span className="flex items-center h-5"><Bar className="h-2.5 w-28" /></span>
           ) : (
-            <FaUserAlt size={36} className="text-tertiary/50" />
-          )}
-        </div>
-        <div className="flex-1 px-4 md:px-6 py-4 md:py-5 flex flex-wrap items-center gap-x-4 gap-y-3 min-w-0">
-          <div className="min-w-0 flex-1">
-            <a
-              href={rankingsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group inline-flex items-center gap-2 text-xl hover:text-accent transition-colors"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {charDetail.name}
-              <FaExternalLinkAlt size={12} className="text-tertiary/50 flex-shrink-0 group-hover:text-white transition-colors" />
-            </a>
-            {!apiReady && !charApiLoading && charApiError ? (
-              <p className="text-danger-text text-sm mt-0.5 flex items-center gap-1.5">
-                <FaExclamationTriangle size={12} className="mb-0.5 shrink-0" aria-hidden />
-                Couldn't load the ranking
-              </p>
-            ) : (
-              <p className="text-tertiary text-sm mt-0.5">{levelLine}</p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {charEditsDirty && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={saveCharEdits}
-              >
-                Save
-              </Button>
-            )}
-            {/* Desktop: individual action buttons — no dropdown needed */}
-            <div className="hidden md:flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<FaPencilAlt size={10} />}
-                onClick={(e) => { e.stopPropagation(); setRenameModal({ isOpen: true, char: charDetail }); }}
-              >
-                Rename
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<FaExchangeAlt size={10} />}
-                onClick={(e) => { e.stopPropagation(); setTransferModal({ isOpen: true, char: charDetail }); }}
-              >
-                Transfer
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                icon={<FaUnlink size={10} />}
-                onClick={(e) => { e.stopPropagation(); setUnlinkModal({ isOpen: true, char: charDetail }); }}
-              >
-                Unlink
-              </Button>
-            </div>
-            {/* Mobile: three-dots dropdown */}
-            <div ref={actionsRef} className="relative md:hidden">
-              <Button
-                variant="secondary"
-                size="mobile"
-                onClick={openActions}
-                title="Actions"
-                aria-label="Actions"
-                aria-haspopup="menu"
-                aria-expanded={actionsOpen}
-                className={cn(actionsOpen && "bg-tertiary/[8%] border-tertiary/40 text-white")}
-              >
-                <FaEllipsisV size={12} />
-              </Button>
-              {actionsMounted && (
-                <div
-                  ref={actionsMenuRef}
-                  role="menu"
-                  className={cn(
-                    "absolute right-0 top-full mt-1.5 z-popover bg-panel border border-tertiary/[8%] rounded-panel shadow-popover p-1 min-w-[150px] transition-all duration-popover origin-top-right",
-                    actionsAnimating ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-1 pointer-events-none"
-                  )}
-                >
-                  <Button
-                    variant="tertiary"
-                    onClick={(e) => { e.stopPropagation(); closeActions(); setRenameModal({ isOpen: true, char: charDetail }); }}
-                    role="menuitem"
-                    className="w-full justify-start h-auto px-4 py-2 text-sm gap-2.5"
-                  >
-                    <FaPencilAlt size={12} className="text-tertiary-heading flex-shrink-0" /> Rename
-                  </Button>
-                  <Button
-                    variant="tertiary"
-                    onClick={(e) => { e.stopPropagation(); closeActions(); setTransferModal({ isOpen: true, char: charDetail }); }}
-                    role="menuitem"
-                    className="w-full justify-start h-auto px-4 py-2 text-sm gap-2.5"
-                  >
-                    <FaExchangeAlt size={12} className="text-tertiary-heading flex-shrink-0" /> Transfer
-                  </Button>
-                  <div className="mx-3 h-px bg-tertiary/[8%] my-1" />
-                  <Button
-                    variant="danger"
-                    onClick={(e) => { e.stopPropagation(); closeActions(); setUnlinkModal({ isOpen: true, char: charDetail }); }}
-                    role="menuitem"
-                    className="w-full justify-start h-auto px-4 py-2 text-sm gap-2.5 bg-transparent hover:bg-danger/10 border-transparent"
-                  >
-                    <FaUnlink size={12} className="flex-shrink-0" /> Unlink
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+            levelLine
+          )
+        }
+        actions={[
+          { label: "Rename", icon: <IconPencil size="button" />, onClick: () => setRenameModal({ isOpen: true, char: charDetail }) },
+          { label: "Transfer", icon: <IconTransfer size="button" />, onClick: () => setTransferModal({ isOpen: true, char: charDetail }) },
+          { label: "Unlink", icon: <IconUnlink size="button" />, danger: true, onClick: () => setUnlinkModal({ isOpen: true, char: charDetail }) },
+        ]}
+      />
 
       {/* Info rows */}
       <div className="bg-panel rounded-panel divide-y divide-tertiary/[6%]">
@@ -266,7 +141,7 @@ export const CharacterDetail = () => {
         <div className="px-4 md:px-6 py-3.5 flex flex-wrap items-center gap-3">
           <span className="text-xs text-tertiary uppercase tracking-wide font-medium w-32 shrink-0">User</span>
           <button
-            onClick={() => {
+            onClick={() => guardLeave(() => {
               const found = userData.find((u) => String(u._id) === String(charDetail.userId));
               if (found) {
                 setCharDetail(null);
@@ -280,8 +155,8 @@ export const CharacterDetail = () => {
                   role: (ownerData.role as UserDoc["role"]) ?? null,
                 });
               }
-            }}
-            className="flex items-center gap-2 min-w-0 hover:text-accent transition-colors text-left"
+            })}
+            className="flex items-center gap-2 min-w-0 text-accent hover:text-white transition-colors text-left"
           >
             {ownerData?.avatarUrl && (
               <img src={ownerData.avatarUrl} alt="" className="w-5 h-5 rounded-full shrink-0" />
@@ -302,23 +177,8 @@ export const CharacterDetail = () => {
             subtle
             compact
             value={charEdits.memberSince}
-            onChange={(v) => {
-              setCharEdits((p) => ({ ...p, memberSince: v }));
-              setMemberSinceDirty(true);
-            }}
+            onChange={(v) => setCharEdits((p) => ({ ...p, memberSince: v }))}
           />
-          {memberSinceDirty && (
-            <EditActions
-              onSave={saveMemberSince}
-              onCancel={() => {
-                setCharEdits((p) => ({ ...p, memberSince: toInputDate(charDetail.memberSince) }));
-                setMemberSinceDirty(false);
-              }}
-              canSave
-              saveLabel="member since"
-              className="justify-start"
-            />
-          )}
         </div>
 
         {/* Graph Color */}
@@ -330,20 +190,8 @@ export const CharacterDetail = () => {
             className="min-w-[126px] flex-shrink-0"
             options={GRAPH_COLORS.map((c) => ({ label: c.name, value: c.value, color: rgbCss(c.value) }))}
             value={charEdits.graphColor}
-            onChange={(v) => { setCharEdits((p) => ({ ...p, graphColor: v })); setGraphColorDirty(true); }}
+            onChange={(v) => setCharEdits((p) => ({ ...p, graphColor: v }))}
           />
-          {graphColorDirty && (
-            <EditActions
-              onSave={saveGraphColor}
-              onCancel={() => {
-                setCharEdits((p) => ({ ...p, graphColor: charDetail!.graphColor ?? "255,189,213" }));
-                setGraphColorDirty(false);
-              }}
-              canSave
-              saveLabel="graph color"
-              className="justify-start"
-            />
-          )}
         </div>
 
         {/* Personal Best */}
@@ -410,7 +258,7 @@ export const CharacterDetail = () => {
         />
         <Divider />
         {charDetail.scores.length === 0 ? (
-          <EmptyState icon={<FaHistory size={24} />} message="No scores recorded" className="py-12" />
+          <EmptyState icon={<IconHistory size="state" />} message="No scores recorded" className="py-12" />
         ) : (
           <>
             <BatchPopup
@@ -441,7 +289,7 @@ export const CharacterDetail = () => {
                 {pagedDetailScores.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="py-12">
-                      <EmptyState icon={<FaHistory size={24} />} message="No scores in selected range" />
+                      <EmptyState icon={<IconHistory size="state" />} message="No scores in selected range" />
                     </td>
                   </tr>
                 ) : (
@@ -489,6 +337,10 @@ export const CharacterDetail = () => {
         )}
       </div>
     </div>
+    {/* Out of the way while a dialog or the side panel is open over the page */}
+    <SaveBar
+      open={charDirty && !modal?.isOpen && !drawer.isOpen && !renameModal.isOpen && !transferModal.isOpen && !unlinkModal.isOpen}
+      onDiscard={discardCharEdits} onSave={saveCharacter} />
     <FilterSidebar
       isOpen={scoreFilterOpen}
       onClose={() => setScoreFilterOpen(false)}

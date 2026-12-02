@@ -1,5 +1,6 @@
+import { SkeletonRows } from "../../../components/Skeleton";
+import { IconCalendar } from "../../../components/icons";
 import { useState } from "react";
-import { FaCalendarAlt } from "react-icons/fa";
 import { Pagination } from "../components/Pagination";
 import { SectionHeader } from "../components/SectionHeader";
 import { SortableHead } from "../components/SortableHead";
@@ -9,12 +10,22 @@ import { EmptyState } from "../components/EmptyState";
 import { ListPanel } from "../components/ListPanel";
 import { useAdminContext } from "../context";
 import { zoneLabel } from "../utils";
-import { displaySchedule, zoneNote } from "../scheduleZone";
+import { cn } from "../../../lib/utils";
+import { displaySchedule, zoneNote, zoneTag } from "../scheduleZone";
+import { ResetTag } from "../components/ResetTag";
+import { PhoneDot, PhoneLine, PhoneList, PhoneListHead, PhoneRow, TABLE_ONLY } from "../components/PhoneList";
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const PAGE_SIZE = 7;
+
+const TASK_SORT = [
+  { label: "Job", value: "name" },
+  { label: "Channel", value: "channelName" },
+  { label: "Schedule", value: "effectiveHour" },
+  { label: "Next Run", value: "nextRun" },
+];
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -99,6 +110,15 @@ export const ScheduledTasksTab = () => {
   const pageCount = Math.ceil(filteredTasks.length / PAGE_SIZE);
   const pagedTasks = sortedTasks.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  // The schedule in words, with the Reset tag beside it when its time moves with the seasons
+  const schedule = (task: (typeof tasks)[number]) => {
+    const shown = displaySchedule(task, timeZone);
+    const text = formatSchedule(shown.hour, shown.minute, shown.days);
+    const note = zoneNote(task, timeZone);
+    const tag = zoneTag(task, timeZone);
+    return note && tag ? <ResetTag label={tag} note={note}>{text}</ResetTag> : text;
+  };
+
   const handleSort = (field: string) => {
     setSort((prev) => {
       if (!prev || prev.field !== field) return { field, dir: "asc" };
@@ -136,7 +156,7 @@ export const ScheduledTasksTab = () => {
       isEmpty={filteredTasks.length === 0}
       empty={
         <EmptyState
-          icon={<FaCalendarAlt size={24} />}
+          icon={<IconCalendar size="state" />}
           message={search ? `No tasks matching "${search}"` : "No scheduled tasks found"}
         />
       }
@@ -150,7 +170,7 @@ export const ScheduledTasksTab = () => {
         />
       }
     >
-          <table className="w-full text-sm min-w-[600px]">
+          <table className={cn("w-full text-sm min-w-[600px]", TABLE_ONLY)}>
             <SortableHead
               theadClassName="sticky top-0 bg-panel z-sticky"
               actionsColumn={false}
@@ -164,9 +184,7 @@ export const ScheduledTasksTab = () => {
               onSort={handleSort}
             />
             <tbody>
-              {pagedTasks.map((task) => {
-                const shown = displaySchedule(task, timeZone);
-                const note = zoneNote(task, timeZone);
+              {loading && tasks.length === 0 ? <SkeletonRows widths={[[7, 14], 5, [6, 0], [7, 3]]} /> : pagedTasks.map((task) => {
                 return (
                   <tr key={task.id} className={rowClass()}>
                     <td className="px-4 md:px-6 py-4 align-top">
@@ -181,10 +199,7 @@ export const ScheduledTasksTab = () => {
                       </span>
                     </td>
                     <td className="px-4 md:px-6 py-4 align-top">
-                      <span className="text-sm text-tertiary">
-                        {formatSchedule(shown.hour, shown.minute, shown.days)}
-                      </span>
-                      {note && <p className="text-xs text-tertiary/70 mt-1 max-w-[200px] leading-relaxed">{note}</p>}
+                      <div className="text-sm text-tertiary">{schedule(task)}</div>
                     </td>
                     <td className="px-4 md:px-6 py-4 align-top">
                       <p className="text-sm text-tertiary">{formatNextRun(task.nextRun, timeZone)}</p>
@@ -195,6 +210,35 @@ export const ScheduledTasksTab = () => {
               })}
             </tbody>
           </table>
+          <PhoneList
+            head={
+              <PhoneListHead
+                sortOptions={TASK_SORT}
+                sort={sort}
+                onSort={(next) => { setSort(next); setPage(1); }}
+              />
+            }
+            loading={loading && tasks.length === 0}
+            loadingLines={2}
+          >
+            {pagedTasks.map((task) => (
+              <PhoneRow key={task.id}>
+                <span className="text-sm text-white/90 font-medium">{task.name}</span>
+                <div className="text-xs text-tertiary">{schedule(task)}</div>
+                <PhoneLine>
+                  <span className="font-mono">#{task.channelName}</span>
+                  <PhoneDot />
+                  <span>{formatNextRun(task.nextRun, timeZone)}</span>
+                  {task.nextRun && timeUntil(task.nextRun) && (
+                    <>
+                      <PhoneDot />
+                      <span>{timeUntil(task.nextRun)}</span>
+                    </>
+                  )}
+                </PhoneLine>
+              </PhoneRow>
+            ))}
+          </PhoneList>
     </ListPanel>
   );
 };

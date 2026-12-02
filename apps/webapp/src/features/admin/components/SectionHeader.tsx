@@ -1,5 +1,6 @@
+import { cn } from "../../../lib/utils";
+import { IconPlus } from "../../../components/icons";
 import type { ReactNode } from "react";
-import { FaPlus, FaSpinner } from "react-icons/fa";
 import Badge from "../../../components/Badge";
 import type { Section } from "../types";
 import { useAdminContext } from "../context";
@@ -8,7 +9,7 @@ import { Button } from "../../../components/Button";
 interface SectionHeaderProps {
   title: string;
   count: number;
-  /** The count is not known yet: the pill shows "…" and a spinner sits beside it. */
+  /** The count is not known yet: the pill shows "…". */
   loading?: boolean;
   canCreate?: boolean;
   createSection?: Section;
@@ -40,9 +41,8 @@ export const SectionHeader = ({
   return (
     <div className="flex justify-between items-center gap-3 px-4 md:px-6 h-18 flex-shrink-0">
       <div className="flex items-center gap-3 min-w-0">
-        <Heading className="text-xl truncate">{title}</Heading>
-        <Badge variant="neutral" className="tabular-nums">{loading ? "…" : count}</Badge>
-        {loading && <FaSpinner size={14} aria-hidden className="animate-spin text-tertiary/50" />}
+        <Heading className="text-xl font-medium truncate">{title}</Heading>
+        <Badge variant="neutral" className={cn("tabular-nums", loading && "min-w-[1.5em] justify-center")}>{loading ? "…" : count}</Badge>
       </div>
       <div className="flex items-center gap-2 shrink-0">
         {extra}
@@ -52,7 +52,7 @@ export const SectionHeader = ({
             size="mobile"
             onClick={create}
             className="md:h-[30px] md:w-auto md:px-3"
-            icon={<FaPlus size={12} />}
+            icon={<IconPlus size="button" />}
           >
             <span className="max-md:sr-only">{createLabel}</span>
           </Button>

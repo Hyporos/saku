@@ -1,6 +1,6 @@
 # Handoff
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 Where the work stands, for the next session. Read this, then the [Reminders](reminders.md#reminders) and the [Open decisions](decisions.md#open-decisions). Replace this file's contents when the state moves on; it describes now, not history.
 
@@ -15,7 +15,8 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 - **Co-hosting on Sparked Host** (decision 34): `SERVE_WEBAPP` runs the webapp inside the bot's process. Vercel stays as a fallback for now (decision 41). [deploy.md](deploy.md) has the steps; [backups.md](backups.md) the weekly dump.
 - **The archived view with Restore** (decision 35), and a user deleted from the Users tab now leaves restorable characters (decision 39).
 - **His 2026-11-28 answers are built:** the chat ceiling is 2 dollars a day with 30 turns left in place (36); the script that clears old chat memory (37, waits on his dry run); Monster Park and the weekly checklist follow the game's reset (38); members may read any character's scores, as is (40); the domain is his but not on Cloudflare (41); the hard-to-read text picks, with the field edge at grey 35% under the 3 to 1 minimum by his choice (42). The hub's two pages, Saku next steps and Hard to read text, are answered and under Done.
-- **The design pass** (2026-12-01, decision 43): Brian asked for the panel and Saku in Discord to be consistent all the way through. A walk of every screen, state and control made [design-moments.md](design-moments.md). Its fix and build rows are built (tokens, type, shape, buttons, fields, dialogs, lists, the scanner, transitions, Discord colours, wording and controls); the tokens and shared parts are in [webapp-theme.md](webapp-theme.md) and the reply conventions in [bot.md](bot.md#how-a-reply-is-written). What waits on a round is marked open in the list.
+- **The design pass** (2026-12-01, decision 43): Brian asked for the panel and Saku in Discord to be consistent all the way through. The walk's fix and build rows are built (tokens, type, shape, buttons, fields, dialogs, lists, the scanner, transitions, Discord colours, wording and controls).
+- **The fourteen design rounds are picked and built** (2026-12-02, decisions 44 to 57): the whole look and done is green (44), brand (45), type and icons (46), motion (47), on a phone (48), lists (49), detail pages (50), the scanner (51), Saku in Discord (52), Discord replies (53), archived characters (54), the member dashboard (55), small states (56) and words (57). The tokens, icons, phone patterns and screens are in [webapp-theme.md](webapp-theme.md) and [webapp-screens.md](webapp-screens.md), every animation in [motion.md](motion.md), the bot's side in [bot.md](bot.md#how-a-reply-is-written), what each pick taught in [taste.md](taste.md). **The design pass is not closed:** [design-moments.md](design-moments.md) keeps the six rows still open (small radii, editing a score on a phone, the Action Log's time zone, the dashboard graph's colour, scheduled post footers, and the two dashboard questions he did not pick).
 - **Checks:** `pnpm check` passes: bot tests "all 32 passed", webapp lint clean, build done, "Tests  64 passed (64)" and the server tests "all passed", "docs:check: 29 docs and both env examples are in step." GitHub Actions runs the same check on every push. Nothing was run against a real database, Discord or Sparked Host.
 
 ## Waiting on Brian
@@ -24,15 +25,16 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 2. The [Reminders](reminders.md#reminders), deploy blockers first, then the Sparked Host panel questions, the switch-over, HTTPS (his domain must go on Cloudflare, or use the host's own proxy), the Discord redirect, and the chat memory dry run once the new bot is live.
 3. He may want to look at the field edge on his phone: he chose it under 3 to 1.
 4. Optionally, a number of chat turns other than 30.
-5. The ten design rounds in the hub, in answer order (the first four, the whole look, brand, type and icons, and motion, come first because the rest hang on them), and the four built on 28 November. Read his picks from the hub's database, record each as a decision, then build to the pick with a fidelity pass (the `pick-round` skill).
-6. The new lines of text and the other design pass checks in the [Reminders](reminders.md#reminders) (items 11 and 12).
+5. The questions the rounds left: the dashboard's two unpicked questions, the scanner's panel order on a phone, Saku's "no change" image, and a look on his phone at the screens the scanner builder laid out ([Reminders](reminders.md#reminders), items 10 to 10b).
+6. The new lines of text and the other design checks in the [Reminders](reminders.md#reminders) (items 11 and 12), and restarting the bot so the new cards, colours and only-you errors show.
 
 ## Next
 
-1. For each design round he picks: read the picks, record the decision, build to the pick with a fidelity pass, and move its rows out of [design-moments.md](design-moments.md) into the theme's doc. Write the motion doc (every animation, its duration and its Reduce motion row) once the motion round is picked; the list is deleted when no row is open.
-2. Mongoose 8 (decision 30), after he has tried the score writes live.
-3. Then the [backlog](backlog.md).
+1. The six open rows in [design-moments.md](design-moments.md); then close the pass (delete the list and its README row, run the `audit-pass` skill over what the pass touched).
+2. Known loose ends from the build: text fields are 42px tall on a phone, under the 44px touch rule (a field cannot take the hit area, so reaching 44 means a taller field everywhere); the phone's Back gesture leaves the page instead of closing an open sheet, as before the build (Brian is asked in the [Reminders](reminders.md#reminders)); at 1280 the Scheduled Tasks loading rows do not match its real rows, whose height depends on their text.
+3. Mongoose 8 (decision 30), after he has tried the score writes live.
+4. Then the [backlog](backlog.md).
 
 ## Open pages
 
-- The Saku hub: https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS. Under To pick: the ten design rounds and four rounds for panel parts built on 28 November without one (Archived characters, Member dashboard, Small states, Words; keys in [decisions.md](decisions.md#open-decisions)). The audit, Saku next steps and Hard to read text pages are under Done.
+- The Saku hub: https://claude.ai/artifact/94jmRq8VCefFbJ2CP6MMYS. The fourteen design rounds are answered (decisions 44 to 57); only the Member dashboard's past scores and no character linked questions are open. The audit, Saku next steps and Hard to read text pages are under Done.

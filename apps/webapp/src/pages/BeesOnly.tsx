@@ -1,4 +1,4 @@
-import { FaChartBar, FaSignOutAlt } from "react-icons/fa";
+import { IconChartBar, IconLogOut } from "../components/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../context/auth";
 import logo from "../assets/logo.webp";
@@ -21,7 +21,8 @@ const BeesOnly = () => {
     <div className="flex flex-col justify-center items-center bg-background h-dvh py-12 px-6">
       <div className="flex flex-col items-center bg-panel rounded-panel shadow-dialog gap-6 px-12 py-10 w-full max-w-sm">
         <div className="flex flex-col items-center gap-3">
-          <img src={logo} width={56} height={56} alt="Saku" />
+          {/* The picture at its full size (decision 56) */}
+          <img src={logo} width={96} height={96} alt="Saku" />
           <h1 className="text-3xl">Saku</h1>
         </div>
 
@@ -32,10 +33,10 @@ const BeesOnly = () => {
         </p>
 
         <div className="flex flex-col gap-3 w-full">
-          <Button variant="primary" size="full" icon={<FaChartBar size={12} />} onClick={() => navigate("/dashboard")}>
+          <Button variant="primary" size="full" icon={<IconChartBar size="button" />} onClick={() => navigate("/dashboard")}>
             Go to my dashboard
           </Button>
-          <Button variant="danger" size="full" icon={<FaSignOutAlt size={12} />} onClick={logOut}>
+          <Button variant="danger" size="full" icon={<IconLogOut size="button" />} onClick={logOut}>
             Log out
           </Button>
         </div>

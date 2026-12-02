@@ -47,6 +47,13 @@
 body:has([data-batch-bar]) .toast-stack {
   bottom: 5.5rem;
 }
+/* On a phone a dialog is a bottom sheet: toasts go to the top so they never cover its buttons */
+@media (max-width: 767.98px) {
+  body:has([data-sheet]) .toast-stack {
+    top: 1.25rem;
+    bottom: auto;
+  }
+}
 
 /* Touch screens: small controls get a 44px hit area without changing how they look */
 @media (pointer: coarse) {
@@ -61,13 +68,14 @@ body:has([data-batch-bar]) .toast-stack {
   }
 }
 
+/* Reduce motion: nothing spins, pulses or draws in, and nothing moves. Transitions keep running, because
+   every one that would move something has a motion-reduce: version that fades in place instead. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }

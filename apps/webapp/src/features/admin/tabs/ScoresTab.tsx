@@ -1,10 +1,14 @@
+import { SkeletonRows } from "../../../components/Skeleton";
+import { IconHistory } from "../../../components/icons";
 import { useState } from "react";
-import { FaHistory } from "react-icons/fa";
 import Checkbox from "../../../components/Checkbox";
 import DatePicker from "../../../components/DatePicker";
 import { SortableHead } from "../components/SortableHead";
 import { BatchPopup } from "../components/BatchPopup";
-import { ScoreEditCells } from "../components/ScoreEditCells";
+import { ScoreEditCells, ScorePhoneRow } from "../components/ScoreEditCells";
+import { PhoneList, PhoneListHead, SelectAllLine, SelectAllRow, TABLE_ONLY } from "../components/PhoneList";
+import { formatWeek } from "../../../lib/culvertWeek";
+import { cn } from "../../../lib/utils";
 import { FilterSidebar, FilterTrigger } from "../components/FilterSidebar";
 import { Pagination } from "../components/Pagination";
 import { SectionHeader } from "../components/SectionHeader";
@@ -14,6 +18,14 @@ import { ListPanel } from "../components/ListPanel";
 import { rowClass } from "../components/rows";
 import { useAdminContext } from "../context";
 import { Button } from "../../../components/Button";
+
+const scoreKey = (s: { character: string; date: string }) => `${s.character}|${s.date}`;
+
+const SCORE_SORT = [
+  { label: "Character", value: "character" },
+  { label: "Date", value: "date" },
+  { label: "Score", value: "score" },
+];
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -30,6 +42,26 @@ export const ScoresTab = () => {
   } = useAdminContext();
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const pageKeys = pagedScores.map(scoreKey);
+  const matchingKeys = filteredScores.map(scoreKey);
+  const allTicked = pageKeys.length > 0 && pageKeys.every((k) => selScores.has(k));
+  const selectPage = () => toggleAll(pageKeys, selScores, setSelScores);
+  const selectAll = { pageKeys, matchingKeys, selected: selScores, onSelect: setSelScores };
+  const openChar = (name: string) => {
+    const c = liveCharacters.find((x) => x.name === name);
+    if (c) openCharDetail(c, undefined, undefined, "scores");
+  };
+  const editScore = (score: (typeof pagedScores)[number]) =>
+    setScoreTabInlineEdit({
+      scoreId: score._id,
+      origCharacter: score.character,
+      origDate: score.date,
+      dateValue: score.date,
+      scoreValue: String(score.score),
+    });
+  const isEditing = (score: (typeof pagedScores)[number]) =>
+    scoreTabInlineEdit?.origCharacter === score.character && scoreTabInlineEdit?.origDate === score.date;
 
   return (
     <>
@@ -77,12 +109,12 @@ export const ScoresTab = () => {
       isEmpty={pagedScores.length === 0}
       empty={
         <EmptyState
-          icon={<FaHistory size={24} />}
+          icon={<IconHistory size="state" />}
           message={
             scoreSearch
               ? `No scores matching "${scoreSearch}"`
               : scoreDateFilter
-                ? `No scores for the week of ${scoreDateFilter}`
+                ? `No scores for the week of ${formatWeek(scoreDateFilter)}`
                 : "No scores found"
           }
         />
@@ -104,7 +136,7 @@ export const ScoresTab = () => {
         />
       }
     >
-      <table className="w-full table-auto">
+      <table className={cn("w-full table-auto", TABLE_ONLY)}>
                 <SortableHead
                   theadClassName="sticky top-0 bg-panel z-sticky"
                   cols={[
@@ -114,19 +146,18 @@ export const ScoresTab = () => {
                   ]}
                   sort={scoreSort}
                   onSort={(f) => { toggleSort(scoreSort, f, setScoreSort); setScorePage(1); }}
-                  onSelectAll={() => toggleAll(pagedScores.map((s) => `${s.character}|${s.date}`), selScores, setSelScores)}
-                  allSelected={pagedScores.length > 0 && pagedScores.every((s) => selScores.has(`${s.character}|${s.date}`))}
-                  someSelected={pagedScores.some((s) => selScores.has(`${s.character}|${s.date}`))}
+                  onSelectAll={selectPage}
+                  allSelected={allTicked}
+                  someSelected={pageKeys.some((k) => selScores.has(k))}
                 />
               <tbody>
-                {pagedScores.map((score, i) => {
-                const isEditing =
-                  scoreTabInlineEdit?.origCharacter === score.character &&
-                  scoreTabInlineEdit?.origDate === score.date;
+                {!usersLoading && <SelectAllRow colSpan={5} {...selectAll} />}
+                {usersLoading ? <SkeletonRows select actions widths={[3.5, 5.25, 3.5]} /> : pagedScores.map((score, i) => {
+                const editing = isEditing(score);
                 return (
                   <tr
                     key={`${score.character}-${score.date}-${i}`}
-                    className={rowClass({ ticked: selScores.has(`${score.character}|${score.date}`), editing: isEditing })}
+                    className={rowClass({ ticked: selScores.has(`${score.character}|${score.date}`), editing })}
                   >
                     <td className="pl-4 md:pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
@@ -138,10 +169,7 @@ export const ScoresTab = () => {
                     <td className="px-4 md:px-6 py-4 text-sm">
                       <Button
                         variant="tertiary"
-                        onClick={() => {
-                          const c = liveCharacters.find((x) => x.name === score.character);
-                          if (c) openCharDetail(c, undefined, undefined, "scores");
-                        }}
+                        onClick={() => openChar(score.character)}
                         className="h-auto px-0 py-0 border-0 text-accent hover:text-white text-left"
                       >
                         {score.character}
@@ -151,17 +179,9 @@ export const ScoresTab = () => {
                       character={score.character}
                       date={score.date}
                       score={score.score}
-                      draft={isEditing ? scoreTabInlineEdit : null}
+                      draft={editing ? scoreTabInlineEdit : null}
                       onDraftChange={(patch) => setScoreTabInlineEdit((s) => s && { ...s, ...patch })}
-                      onEdit={() =>
-                        setScoreTabInlineEdit({
-                          scoreId: score._id,
-                          origCharacter: score.character,
-                          origDate: score.date,
-                          dateValue: score.date,
-                          scoreValue: String(score.score),
-                        })
-                      }
+                      onEdit={() => editScore(score)}
                       onSave={inlineSaveScoreTab}
                       onCancel={() => setScoreTabInlineEdit(null)}
                       onDelete={() => deleteScore(score.character, score.date, score._id)}
@@ -174,6 +194,46 @@ export const ScoresTab = () => {
                 })}
               </tbody>
       </table>
+      <PhoneList
+        head={
+          <PhoneListHead
+            select={{ checked: allTicked, indeterminate: !allTicked && pageKeys.some((k) => selScores.has(k)), onChange: selectPage }}
+            sortOptions={SCORE_SORT}
+            sort={scoreSort}
+            onSort={(next) => { setScoreSort(next); setScorePage(1); }}
+          />
+        }
+        line={!usersLoading && <SelectAllLine {...selectAll} />}
+        loading={usersLoading}
+        loadingSelect
+      >
+        {pagedScores.map((score, i) => (
+          <ScorePhoneRow
+            key={`${score.character}-${score.date}-${i}`}
+            ticked={selScores.has(scoreKey(score))}
+            lead={<Checkbox checked={selScores.has(scoreKey(score))} onChange={() => toggleSel(selScores, scoreKey(score), setSelScores)} />}
+            title={
+              <Button
+                variant="tertiary"
+                onClick={() => openChar(score.character)}
+                className="self-start h-auto px-0 py-0 border-0 text-sm text-accent hover:text-white text-left"
+              >
+                {score.character}
+              </Button>
+            }
+            character={score.character}
+            date={score.date}
+            score={score.score}
+            draft={isEditing(score) ? scoreTabInlineEdit : null}
+            onDraftChange={(patch) => setScoreTabInlineEdit((s) => s && { ...s, ...patch })}
+            onEdit={() => editScore(score)}
+            onSave={inlineSaveScoreTab}
+            onCancel={() => setScoreTabInlineEdit(null)}
+            onDelete={() => deleteScore(score.character, score.date, score._id)}
+            liveScores={liveScores}
+          />
+        ))}
+      </PhoneList>
     </ListPanel>
     <FilterSidebar
       isOpen={filtersOpen}

@@ -1,6 +1,7 @@
+import { IconClose } from "./icons";
 import type { ReactNode } from "react";
-import { FaTimes } from "react-icons/fa";
 import { cn } from "../lib/utils";
+import { slide } from "../lib/motion";
 import { Button } from "./Button";
 import DialogPanel from "./DialogPanel";
 import { usePresence } from "../hooks/usePresence";
@@ -51,21 +52,22 @@ const Drawer = ({ isOpen, onClose, title, subtitle, children, footer }: DrawerPr
         open={isOpen}
         onClose={onClose}
         className={cn(
-          "fixed right-0 top-0 h-full w-full md:w-[420px] bg-panel border-l border-tertiary/[8%] z-panel overflow-y-auto flex flex-col transition-transform duration-panel",
+          "fixed right-0 top-0 h-full w-full md:w-[420px] bg-panel border-l border-tertiary/[8%] z-panel overflow-y-auto flex flex-col",
           // No transform once open: any transform makes the panel the containing block of the fixed calendar
-          animating ? "transform-none" : "translate-x-full"
+          slide(animating, "right"),
+          animating && "transform-none"
         )}
       >
         {/* Header */}
         <div className="flex justify-between items-center px-5 md:px-8 py-5 md:py-6 border-b border-tertiary/[8%] flex-shrink-0">
           <div>
-            <h2 className="text-xl">{title}</h2>
+            <h2 className="text-xl font-medium">{title}</h2>
             {subtitle && (
               <p className="text-tertiary text-sm mt-0.5">{subtitle}</p>
             )}
           </div>
           <Button variant="tertiary" size="mobile" onClick={onClose} aria-label="Close">
-            <FaTimes size={16} />
+            <IconClose size="nav" />
           </Button>
         </div>
 

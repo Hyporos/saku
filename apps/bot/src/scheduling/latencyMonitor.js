@@ -3,7 +3,7 @@ const net = require("net");
 const fs = require("fs");
 const path = require("path");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
-const { ACCENT, SAKU_ICON } = require("../config/brand.js");
+const { ACCENT, DANGER, SAKU_ICON } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -328,7 +328,7 @@ function buildEmbed(failedChannels, highLatencyChannels, lowLatencyChannels, for
 function buildUnreachableEmbed(formattedTime) {
   return new EmbedBuilder()
     .setTitle("Channel Latency Analysis: unavailable")
-    .setColor(0xed4245)
+    .setColor(DANGER)
     .setDescription(
       `None of the ${ipAddresses.length} channel servers answered on port ${port}, so there is nothing to measure.\n\n` +
         "Every address timing out at once usually means the server list has gone stale rather than the game being down."

@@ -7,7 +7,6 @@ const {
   TextInputBuilder,
   TextInputStyle,
   ComponentType,
-  MessageFlags,
 } = require("discord.js");
 const { generateUserLevelCanvas } = require("../../canvas/userLevelCanvas.js");
 const { generateUserRankingsCanvas } = require("../../canvas/userRankingsCanvas.js");
@@ -15,6 +14,7 @@ const { getDiscordUser, getDiscordUserRank } = require("../../domain/levels.js")
 const { getRequiredExp } = require("../../config/levels.js");
 const { createPaginationRow, nextPage } = require("../../lib/pagination.js");
 const userSchema = require("../../schemas/userSchema.js");
+const { replyError } = require("../../lib/replies.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Both subcommands live here. They used to be sibling files, which the command loader reads as
@@ -49,7 +49,7 @@ async function level(interaction) {
     await interaction.editReply({ files: [attachment] });
   } catch (error) {
     console.error("Error - /user level failed:", error);
-    await interaction.editReply("Error - Could not retrieve user level").catch(() => {});
+    await replyError(interaction, "Error - Could not retrieve user level").catch(() => {});
   }
 }
 
@@ -164,10 +164,7 @@ async function leaderboard(interaction) {
 
           const pageNumber = parseInt(submitted.fields.getTextInputValue("page-number"));
           if (isNaN(pageNumber) || pageNumber < 1 || pageNumber > maxPage) {
-            await submitted.reply({
-              content: `Error - Enter a page number between 1 and ${maxPage}`,
-              flags: MessageFlags.Ephemeral,
-            });
+            await replyError(submitted, `Error - Enter a page number between 1 and ${maxPage}`);
             return;
           }
 
@@ -190,11 +187,7 @@ async function leaderboard(interaction) {
         await showPage();
       } catch (err) {
         console.error("Error - Could not switch pages: ", err);
-        if (!i.replied && !i.deferred) {
-          await i
-            .reply({ content: "Error - Could not switch pages", flags: MessageFlags.Ephemeral })
-            .catch(() => {});
-        }
+        await replyError(i, "Error - Could not switch pages").catch(() => {});
       }
     });
 
@@ -205,13 +198,7 @@ async function leaderboard(interaction) {
     });
   } catch (error) {
     console.error(error);
-    if (interaction.deferred || interaction.replied) {
-      await interaction.editReply("Error - Could not retrieve rankings").catch(() => {});
-    } else {
-      await interaction
-        .reply({ content: "Error - Could not retrieve rankings", flags: MessageFlags.Ephemeral })
-        .catch(() => {});
-    }
+    await replyError(interaction, "Error - Could not retrieve rankings").catch(() => {});
   }
 }
 

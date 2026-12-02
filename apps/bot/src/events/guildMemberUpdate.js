@@ -1,5 +1,6 @@
 const { Events, EmbedBuilder } = require("discord.js");
 const { CHANNELS } = require("../config/ids.js");
+const { LAVENDER } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -29,7 +30,7 @@ module.exports = {
 
     // Create the log embed
     const log = new EmbedBuilder()
-      .setColor(0x85b0ff)
+      .setColor(LAVENDER)
       .setAuthor({
         name: `${newMember.user.username}`,
         iconURL: `${newMember.displayAvatarURL()}`,
