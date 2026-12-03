@@ -87,6 +87,12 @@ const commands = {
     const { data } = await api("GET", "");
     for (const { attributes: s } of data) console.log(`${s.identifier}  ${s.name}`);
   },
+  async address() {
+    const { attributes: s } = await api("GET", server());
+    for (const { attributes: a } of s.relationships?.allocations?.data ?? []) {
+      console.log(`${a.ip}${a.ip_alias ? ` (alias ${a.ip_alias})` : ""}:${a.port}${a.is_default ? "  (primary)" : ""}`);
+    }
+  },
   async status() {
     const { attributes: a } = await api("GET", server("/resources"));
     const r = a.resources;
