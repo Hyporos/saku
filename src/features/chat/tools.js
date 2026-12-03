@@ -202,9 +202,31 @@ const SITUATIONAL = {
   getGuildComposition: ROSTER_GATE,
 };
 
-const buildTools = (bee, priv, message = "") => {
+// Saku's backup memory: older notes about the person talking, and further back in its own channel.
+const RECALL_NOTES = {
+  name: "recallNotes",
+  description:
+    "Search what this person has told you in earlier chats, older things included. Use it when they refer to something from before that isn't in front of you ('remember when...', 'how did that go'), before saying you don't know.",
+  input_schema: {
+    type: "object",
+    properties: { query: { type: "string", description: "A few words about what to look for, e.g. 'lotus clear' or 'new job'." } },
+    required: ["query"],
+  },
+};
+const SEARCH_CHANNEL = {
+  name: "searchChannel",
+  description:
+    "Search further back in this channel than the recent messages you can see (up to about 500 messages). Use it when someone refers to something said here earlier that isn't in the log. Returns matching lines with who said them and when.",
+  input_schema: {
+    type: "object",
+    properties: { query: { type: "string", description: "A word or name to look for." } },
+    required: ["query"],
+  },
+};
+
+const buildTools = (bee, priv, message = "", { inSakuChannel = false } = {}) => {
   const relevant = (t) => !SITUATIONAL[t.name] || SITUATIONAL[t.name].test(message);
-  const base = BASE_TOOLS.filter(relevant);
+  const base = [...BASE_TOOLS.filter(relevant), RECALL_NOTES, ...(inSakuChannel ? [SEARCH_CHANNEL] : [])];
   return bee && priv ? [...base, ...BEE_TOOLS] : base;
 };
 

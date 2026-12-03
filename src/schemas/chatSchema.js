@@ -22,12 +22,13 @@ const chatSchema = new Schema(
       },
     ],
     summary: {
-      // Durable facts folded out of turns that aged past the rolling window
+      // The old fold of turns past the window. No longer written or read: notes replaced it
+      // (decision 61), and scripts/summariesToNotes.js turns what is left into notes and clears it.
       type: String,
       default: "",
     },
     privateSummary: {
-      // The same fold, for private turns only, so a public reply never reads notes from them
+      // The same, from private turns; its notes become private notes
       type: String,
       default: "",
     },

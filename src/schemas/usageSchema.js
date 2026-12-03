@@ -24,6 +24,12 @@ const usageSchema = new Schema(
       type: Object,
       default: {},
     },
+    kinds: {
+      // Background requests and their estimated USD, keyed by kind: note (member notes) or channel
+      // (the channel summary). Replies are everything else.
+      type: Object,
+      default: {},
+    },
     turns: {
       // Chat turns per member today, keyed by Discord id, for the daily cap
       type: Object,

@@ -43,7 +43,7 @@ async function loadUsage() {
   const day = quotaDay();
   if (usage?.day === day) return usage;
   const doc = await usageSchema.findById(day).lean().catch(() => null);
-  usage = { day, requests: { ...(doc?.requests ?? {}) }, tokens: { ...(doc?.tokens ?? {}) }, turns: { ...(doc?.turns ?? {}) } };
+  usage = { day, requests: { ...(doc?.requests ?? {}) }, tokens: { ...(doc?.tokens ?? {}) }, turns: { ...(doc?.turns ?? {}) }, kinds: { ...(doc?.kinds ?? {}) } };
   return usage;
 }
 
@@ -86,7 +86,9 @@ const turnCost = (turn) => Object.entries(turn.byModel).reduce((sum, [model, t])
 // Requests are counted here too, under the model that served them, so a row's request count and its
 // tokens describe the same requests: counted by the chain model, a Gemini or refusal-fallback row
 // showed tokens with no requests. Fire and forget, a counter isn't worth the latency.
-function countTokens(model, meta) {
+// kind says what the request was for (reply, note or channel), so the background share of a day's
+// spend can be read off the day's document.
+function countTokens(model, meta, kind = "reply") {
   if (!usage || !meta) return;
   const key = usageKey(model);
   const add = tokensOf(meta);
@@ -98,6 +100,14 @@ function countTokens(model, meta) {
   for (const [field, value] of Object.entries(add)) {
     current[field] = (current[field] ?? 0) + value;
     inc[`tokens.${key}.${field}`] = value;
+  }
+  if (kind !== "reply") {
+    const usd = modelCost(model, add);
+    const spent = (usage.kinds[kind] ??= { requests: 0, usd: 0 });
+    spent.requests += 1;
+    spent.usd += usd;
+    inc[`kinds.${kind}.requests`] = 1;
+    inc[`kinds.${kind}.usd`] = usd;
   }
   saveUsage({ $inc: inc });
 }
@@ -138,6 +148,7 @@ function estimatedCost() {
 
 module.exports = {
   loadUsage,
+  tokensOf,
   countTurn,
   modelCost,
   turnCost,

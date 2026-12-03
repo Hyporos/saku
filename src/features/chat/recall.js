@@ -41,6 +41,7 @@ function formatTurnUsage(record) {
     `Prompt tokens: **${t.prompt.toLocaleString()}** (${t.cached.toLocaleString()} cached, ${pct}%, ${t.written.toLocaleString()} written to cache, ${fresh.toLocaleString()} fresh)\n` +
     `Reply tokens: **${t.output.toLocaleString()}** (thinking included)\n` +
     `Cost: **$${turnCost(t).toFixed(6)}**\n${perModel}\n` +
+    (t.background ? `Background (notes, channel summary): **$${t.background.toFixed(6)}**\n` : "") +
     `Took: **${(record.ms / 1000).toFixed(1)}s**`
   );
 }

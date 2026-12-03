@@ -64,7 +64,7 @@ const HEDGED_RE = /\b(guess|guessing|estimate|estimating|rough(ly)?|ballpark|abo
 // Field and tool names are for reading, not for saying. Telling the model that in the prompt isn't
 // enough, since naming the fields is what makes it echo them, so catch leaks after the fact.
 const INTERNALS_RE =
-  /\b(openWeek\w*|lastCompletedWeek\w*|recentAverage|recentLow|recentHigh|personalBest|weeklyRank|weeklyOutOf|weeksSubmitted|totalWeeksTracked|yearlyTotal|memberSince|classDataCoverage|jobFilter|personFilter|sortedBy|totalRanked|fromRank|weeksAgo|nearPB|currentStreak|longestStreak|charactersInClass|loggedInClass|class(?:Average|Median|Low|High|Top)|guild(?:Average|Median|Logged)|unresolvedJobs|getCharacter|getMyProfile|getRankings|findCharacters|getGuildComposition|getClassBenchmark|searchMapleStory|getGuildStats|getWallOfShame)\b/g;
+  /\b(openWeek\w*|lastCompletedWeek\w*|recentAverage|recentLow|recentHigh|personalBest|weeklyRank|weeklyOutOf|weeksSubmitted|totalWeeksTracked|yearlyTotal|memberSince|classDataCoverage|jobFilter|personFilter|sortedBy|totalRanked|fromRank|weeksAgo|nearPB|currentStreak|longestStreak|charactersInClass|loggedInClass|class(?:Average|Median|Low|High|Top)|guild(?:Average|Median|Logged)|unresolvedJobs|getCharacter|getMyProfile|getRankings|findCharacters|getGuildComposition|getClassBenchmark|searchMapleStory|getGuildStats|getWallOfShame|recallNotes|searchChannel)\b/g;
 
 // Names get the same treatment as numbers, because an invented character name is worse than an
 // invented score: it sends people hunting for someone who does not exist, and it survived the numeric

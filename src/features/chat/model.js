@@ -123,6 +123,7 @@ async function withModelChain(fn) {
 }
 
 module.exports = {
+  client,
   MODEL_CHAIN,
   MAX_TOOL_ROUNDS,
   MAX_HISTORY,

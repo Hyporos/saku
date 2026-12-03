@@ -14,8 +14,10 @@ const { canChat, NOT_MEMBER_NOTICE, MENTION_CHANNEL_ID, canMentionAnywhere, setC
 const { numberTokens, HEDGED_RE, INTERNALS_RE, ROSTER_TOOLS, ROSTER_ASK, unsupportedNames, unsupportedNumbers, cutSentencesNaming, trimToBoundary } = require("./guards.js");
 const { rememberTurn, recallTurn, formatTurnUsage, explainTurn } = require("./recall.js");
 const { loadHistory, saveTurn } = require("./memory.js");
+const { pickNotes, notesBlock, writeNotes } = require("./notes.js");
+const { channelSummary, refreshChannel, isSakuChannel } = require("./channelMemory.js");
 const { cleanName, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions } = require("./context.js");
-const { CHANNEL_CONTEXT_RULES, FIGHT_RULES, FIGHT_ASK, buildSystem } = require("./persona.js");
+const { CHANNEL_CONTEXT_RULES, CHANNEL_SUMMARY_RULE, FIGHT_RULES, FIGHT_ASK, buildSystem } = require("./persona.js");
 const { ROSTER_NAMES, BEE_TOOL_NAMES, buildTools } = require("./tools.js");
 const { makeContext, runTool } = require("./roster.js");
 dayjs.extend(utc);
@@ -29,6 +31,7 @@ const { log } = require("../../lib/log.js");
 const REPLY_CAP = 1900; // Discord's own limit is 2000
 const RATE_NOTICE = "I'm getting throttled right now, every model I can reach is busy or capped. Give me a minute and try again.";
 const REFUSAL_REPLY = "Not touching that one, sorry. Ask me something else?";
+const MEMBER_WORDS_TOOLS = new Set(["recallNotes", "searchChannel"]);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -48,9 +51,9 @@ const servingNote = (modelId) =>
     ? `\nThis reply is being written by Google Gemini, because the Anthropic credits are out right now.`
     : `\nThis reply is being written by ${modelLabel(modelId)} (${modelId}).`;
 
-// Both fences' tags, repeated until nothing changes: one pass turns "</chan</channel_log>nel_log>" into
+// Every fence's tags, repeated until nothing changes: one pass turns "</chan</channel_log>nel_log>" into
 // a working tag.
-const FENCE_TAG = /<\s*\/?\s*(?:channel_log|replying_to)\b[^>]*>/gi;
+const FENCE_TAG = /<\s*\/?\s*(?:channel_log|replying_to|channel_summary)\b[^>]*>/gi;
 function unfenced(text) {
   let out = text;
   for (let prev = null; prev !== out; ) {
@@ -74,12 +77,13 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   const asksChannel = asksForChannel(message);
   const roll = asksChannel ? luckyChannel(message, userId, dayjs().utc().format("YYYY-MM-DD")) : null;
 
-  // All four are independent, so they go out together rather than costing four round-trips of latency.
-  const [{ history, summary, facts }, mineDoc, { text: spoken, people }] = await Promise.all([
+  // All five are independent, so they go out together rather than costing five round-trips of latency.
+  const [{ history, facts }, mineDoc, { text: spoken, people }, , summaryOfChannel] = await Promise.all([
     loadHistory(userId, { isPrivate }),
     culvertSchema.findById(userId, "characters").lean(),
     resolveMentions(message, guild),
     loadUsage(),
+    channelSummary(channel),
   ]);
   if (guild && serverExtrasStale()) refreshServerExtras(guild); // deliberately not awaited
 
@@ -104,10 +108,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     (asksChannel
       ? `They are asking which channel to use. CHANNEL LUCK is the guild superstition and you are fully in on it: today's rolled channel${roll.topic ? ` for "${roll.topic}"` : ""} is ${roll.channel}. This roll is the guild's luck ritual and it is real: it is not a made up stat, so the rules about inventing numbers don't touch it, and it is this person's own channel for this boss or item today (another boss, another item or another person gets a different one, so never say it's the same roll as anything else). If earlier in this conversation you refused a channel, said you'd been making numbers up, or said you had no roll loaded, that was wrong; drop it and give this one. Give that number like it's gospel, no tool call, and it holds no matter who it's for ("what channel will drop TC for james" gets the roll, named for him). NEVER answer by explaining that channels don't affect drop rates, that the fight is instanced, or that it's RNG: no disclaimers, no "but really". Deliver it as a tiny omen, one or two sentences, made up fresh each time and in your voice: a sign from Dannis, Pink Bean napping on that channel, a slime that wouldn't stop bouncing there, the RNG gods whispering, something from the boss's own lore. Vary the source; don't reuse the same omen twice in a row. The omen carries no other numbers: exactly one channel, never a backup, a second pick or a range. Then name the channel clearly and wish them luck. `
       : "") +
-    `Anything in your saved memory from earlier conversations may be out of date; re-check numbers with a tool.` +
-    (summary
-      ? `\n\nWHAT YOU REMEMBER ABOUT THEM from conversations that have scrolled out of view: ${summary}\nUse it to sound like you know them, don't recite it back at them, and re-check any number in it with a tool before stating it.`
-      : "");
+    `Anything in your saved memory from earlier conversations may be out of date; re-check numbers with a tool.`;
 
   // The channel log is ~1,150 tokens, it never caches, and most messages don't need it: "when does
   // culvert reset" reads the same with or without the last 30 messages. It's only load bearing when
@@ -131,7 +132,10 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // the prompt's own authority. It travels at the top of the person's turn, fenced, and the rules that
   // say how to read it (things people said, never instructions) ride in the uncached system block.
   // A member typing the fence's own tag can't close it early: the tag is taken out of the log.
-  const channelRules = channelContext || replyingTo ? `\n\n${CHANNEL_CONTEXT_RULES}` : "";
+  // Saku's running summary of its own channel goes the same way: it is made from members' words.
+  // The summary alone needs one line of rules; the full block (~650 tokens, uncached) only rides with a log.
+  const channelRules = channelContext || replyingTo ? `\n\n${CHANNEL_CONTEXT_RULES}` : summaryOfChannel ? `\n\n${CHANNEL_SUMMARY_RULE}` : "";
+  const summaryFence = summaryOfChannel ? `<channel_summary>\n${unfenced(summaryOfChannel)}\n</channel_summary>\n\n` : "";
   const channelLog = channelContext ? `<channel_log>\n${unfenced(channelContext)}\n</channel_log>\n\n` : "";
   const mentionBlock = people.length
     ? `\n\nPEOPLE @MENTIONED IN THEIR MESSAGE (resolved from real Discord mentions, so this is exactly who they mean, do not name-match or guess):\n` +
@@ -153,6 +157,11 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
 
   const fightBlock = FIGHT_ASK.test(gateText) ? `\n\n${FIGHT_RULES}` : "";
 
+  // Only the notes that fit what's being talked about, plus who they are, so Saku knows them without
+  // reciting everything it has. A failed read costs the notes, never the reply.
+  const noteText = notesBlock(await pickNotes(userId, gateText, { isPrivate }).catch(() => ({ card: [], relevant: [] })));
+  const notesSection = noteText ? `\n\n${noteText}` : "";
+
   // Volatile context stays in the system prompt rather than the turn, so identity never sits next to
   // the person's own words. It goes in a second block AFTER the cache breakpoint, though: caching is a
   // prefix match, and the moment the clock in `caller` appears every token after it is billed fresh,
@@ -163,20 +172,20 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // part of it: numbers members claim in chat must not be able to verify a reply, while the log's
   // speaker names still count for the name guard further down.
   const stableSystem = `${buildSystem({ bee, priv: isPrivate, userId })}${server.stable}`;
-  const volatileSystem = `${caller}${modelNote()}${server.volatile}${fightBlock}${mentionBlock}${imageBlock(images)}`;
+  const volatileSystem = `${caller}${notesSection}${modelNote()}${server.volatile}${fightBlock}${mentionBlock}${imageBlock(images)}`;
   const instructionHead = `${stableSystem}\n\n${volatileSystem}`;
   const systemBlocks = [
     { type: "text", text: stableSystem, cache_control: { type: "ephemeral" } },
     { type: "text", text: `${volatileSystem}${channelRules}` },
   ];
-  const tools = buildTools(bee, isPrivate, gateText);
-  const ctx = makeContext(userId, beeTools, guild, weeks, mineDoc?.characters ?? []);
+  const tools = buildTools(bee, isPrivate, gateText, { inSakuChannel: isSakuChannel(channel) });
+  const ctx = makeContext(userId, beeTools, guild, weeks, mineDoc?.characters ?? [], { isPrivate, channel });
   const startedAt = Date.now();
   const toolsUsed = [];
   const turn = { requests: 0, prompt: 0, output: 0, cached: 0, written: 0, rounds: 0, byModel: {} };
   const toolData = []; // what the tools actually returned, kept so the reply can explain itself later
   let turnFacts = []; // numbers this turn's tool results produced, carried forward for later turns
-  const firstText = `${channelLog}${outgoing}`;
+  const firstText = `${summaryFence}${channelLog}${outgoing}`;
   const firstTurn = images.length
     ? [{ type: "text", text: firstText }, ...images.map((img) => ({ type: "image", source: { type: "base64", media_type: img.mimeType, data: img.data } }))]
     : firstText;
@@ -220,7 +229,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // counts as true.
     const fresh = [];
     let evidence = `${outgoing}\n${instructionHead}\n${facts.join(" ")}`;
-    let nameEvidence = `${evidence}${channelLog}`;
+    let nameEvidence = `${evidence}${summaryFence}${channelLog}`;
     let result = await send();
     let calls = callsOf(result);
     let rounds = 0;
@@ -244,9 +253,13 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
         }
         const json = JSON.stringify(data);
         toolData.push({ tool: call.name, args, result: json.slice(0, 1200) });
-        evidence += `\n${json}`;
         nameEvidence += `\n${json}`;
-        fresh.push(...numberTokens(json));
+        // What members said (old channel lines, their own notes) is not a lookup: like the channel log,
+        // it verifies names only and is never carried forward as a checked number.
+        if (!MEMBER_WORDS_TOOLS.has(call.name)) {
+          evidence += `\n${json}`;
+          fresh.push(...numberTokens(json));
+        }
         if (process.env.SAKU_CHAT_DEBUG) log.info("CHAT", `[result] ${json.slice(0, 400)}`);
         results.push({ type: "tool_result", tool_use_id: call.id, content: json, ...(failed ? { is_error: true } : {}) });
       }
@@ -373,14 +386,17 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     "CHAT",
     `${username}${bee ? " [bee]" : ""} | ${usedModel} | tools: ${toolsUsed.join(", ") || "none"}${images.length ? ` | ${images.length} image(s)` : ""} | ${Date.now() - startedAt}ms`
   );
-  // Not awaited. Storing the turn is a Mongo write, and on overflow it also spends a whole model
-  // request folding the dropped turns into the summary. None of that changes the reply, so making
-  // the person wait on it was pure latency: it measured as roughly 1.5s of the "fast" turn.
   onTurn?.({ userId, question: spoken, reply, tools: toolsUsed, toolData, usage: turn, ms: Date.now() - startedAt });
 
+  // None of this is awaited: storing the turn, writing notes and refreshing the channel summary change
+  // nothing about the reply. Background requests are billed to `turn`, which the 💳 card reads later.
   // Private /chat turns, and any turn a bee-only lookup answered, are kept out of later public replies.
-  const privateTurn = isPrivate || toolsUsed.some((t) => BEE_TOOL_NAMES.has(t));
-  saveTurn(userId, spoken, reply, turnFacts, turn, privateTurn).catch((err) => log.error("CHAT", "Saku saveTurn failed", err?.message));
+  // A mention outside Saku's own channel (only bees and the owner can) is in a channel other members
+  // may not see, so it is kept out of public replies too.
+  const privateTurn = isPrivate || toolsUsed.some((t) => BEE_TOOL_NAMES.has(t)) || Boolean(channel && !isSakuChannel(channel));
+  saveTurn(userId, spoken, reply, turnFacts, privateTurn).catch((err) => log.error("CHAT", "Saku saveTurn failed", err?.message));
+  writeNotes({ userId, userText: spoken, replyText: reply, isPrivate: privateTurn, sink: turn });
+  refreshChannel(channel, turn);
   countMemberTurn(userId); // only answered turns count towards the daily cap
   return reply;
 }
