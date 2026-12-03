@@ -68,10 +68,10 @@ async function pickNotes(userId, text, { isPrivate = false } = {}) {
   const now = new Date();
   const live = (await loadNotes(userId, isPrivate)).filter((n) => !isFaded(n, now));
   const card = live.filter((n) => CARD_KINDS.includes(n.kind)).sort(byConfirmed).slice(0, MAX_CARD);
-  const inCard = new Set(card.map((n) => String(n._id)));
+  const inCard = new Set(card);
   const words = wordsOf(text);
   const relevant = live
-    .filter((n) => !inCard.has(String(n._id)))
+    .filter((n) => !inCard.has(n))
     .map((n) => ({ n, score: scoreNote(n, words, now) }))
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score)
