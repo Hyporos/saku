@@ -1,7 +1,6 @@
 const { Events } = require("discord.js");
 const os = require("os");
 const { checkForCrashes } = require("../scheduling/health.js");
-const { startLatencyMonitor } = require("../scheduling/latencyMonitor.js");
 const { refreshRosterMeta, refreshServerExtras, setChatCommandId } = require("../features/chat/index.js");
 const { reconcileStarboard } = require("../domain/starboard.js");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
@@ -50,11 +49,6 @@ module.exports = {
     if (os.hostname() !== "DESKTOP-15LSGET") {
       const channel = client.channels.cache.get(CHANNELS.CRASH_LOG);
       checkForCrashes(channel);
-    }
-
-    // LATENCY_MONITOR=off keeps a second machine (the PC) out of the channel; its failure must not skip the catch-ups below.
-    if (process.env.LATENCY_MONITOR !== "off") {
-      await startLatencyMonitor(client).catch((error) => log.error("LATENCY", "Could not start the latency monitor", error));
     }
 
     // Top up Saku's cached class/level data for the roster (slow, in the background)

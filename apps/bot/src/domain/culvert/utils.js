@@ -26,7 +26,7 @@ const MAX_SCORE = 2000000;
 // Callers must treat an empty `ranks` array as "not found": the API answers 200 for a name that does
 // not exist, so a rejected promise is not the miss signal.
 const RANKINGS_URL = (name) =>
-  `https://www.nexon.com/api/maplestory/no-auth/ranking/v2/na?type=overall&id=legendary&reboot_index=1&page_index=1&character_name=${encodeURIComponent(name)}`;
+  `https://www.nexon.com/api/maplestory/ranking/v1/no-auth/na/overall?id=legendary&reboot_index=1&page_index=1&character_name=${encodeURIComponent(name)}`;
 
 // The human-facing page for the same character, for linking out to.
 const RANKINGS_PAGE = (name) =>

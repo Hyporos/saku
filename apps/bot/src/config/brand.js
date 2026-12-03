@@ -7,7 +7,7 @@ const PANEL_COLORS = {
   panel: "#222328", // the level card and leaderboard picture
   accent: "#FFC3C5", // Saku pink: every message members see, and the numbers on the pictures
   success: "#669A68", // staff log: a member joined
-  "danger-text": "#CA7272", // staff log: a member left; problems (latency down, the wall of shame)
+  "danger-text": "#CA7272", // staff log: a member left; problems (the wall of shame)
   lavender: "#E4C6FF", // staff log: a nickname changed
 };
 

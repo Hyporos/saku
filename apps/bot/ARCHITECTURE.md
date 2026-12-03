@@ -36,7 +36,7 @@ src/
     scan/ocr.js       the screenshot reader (Claude, Gemini when credits are out), the prompts, attachment fetching.
                       It reads images only: matching is in domain/culvert/scanMatch.js, writes in domain/culvert/scores.js
 
-  scheduling/         registry.js (cron jobs, Toronto time; Monster Park and the checklist on the UTC reset), jobs.js, health.js, latencyMonitor.js, checklist.js
+  scheduling/         registry.js (cron jobs, Toronto time; Monster Park and the checklist on the UTC reset), jobs.js, health.js, checklist.js
   api/                the Express API the webapp consumes (see "The API" below)
   canvas/             image generation (@napi-rs/canvas)
   assets/fonts/       Karla-Regular.ttf (the panel's font), with its licence beside it (OFL.txt, SIL Open Font License 1.1)
