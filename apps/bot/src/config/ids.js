@@ -6,7 +6,7 @@
 // finding every one of them, and a missed copy fails silently: the check just stops matching and
 // whoever it guarded quietly loses or gains access.
 //
-// The colour swatch emojis in commands/culvert/graphColor.js are deliberately NOT here. Each one is
+// The colour swatch emojis in commands/culvert/culvert.js are deliberately NOT here. Each one is
 // paired with the rgb value it represents in a single table, and splitting that table in half would
 // make it harder to keep straight, not easier.
 

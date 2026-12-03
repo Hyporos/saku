@@ -17,7 +17,7 @@ const { clearScanCache } = require("./scanCache.js");
 
 const router = express.Router({ caseSensitive: true });
 
-// The same limits /gpq and /character correct apply. A date that is not a past or current week's
+// The same limits /culvert gpq and /character correct apply. A date that is not a past or current week's
 // Wednesday is a key nothing else reads, so the score would sit invisible to graphs and finalize.
 const validScore = (score) => Number.isFinite(score) && score >= 0 && score <= MAX_SCORE;
 

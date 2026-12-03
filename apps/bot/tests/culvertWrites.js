@@ -69,7 +69,7 @@ const weekEntries = (doc, week) => doc.characters[0].scores.filter((s) => s.date
 }
 
 {
-  // Two different values (a rescan and a /gpq at once): still one entry, holding one of the two.
+  // Two different values (a rescan and a /culvert gpq at once): still one entry, holding one of the two.
   const a = weekScoreOps("Katie", "2026-11-18", 100);
   const b = weekScoreOps("Katie", "2026-11-18", 200);
   const ok = permutations([a.push, a.set, b.push, b.set]).every((order) => {

@@ -4,7 +4,7 @@ const { EMOJIS } = require("../config/ids.js");
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 // The paging row every board uses: first and last in grey, previous and next in blurple, as on
-// /rankings and /starboard top. `pageButton` puts a "N/M" button in the middle: "goTo" opens Go to
+// /culvert rankings and /starboard top. `pageButton` puts a "N/M" button in the middle: "goTo" opens Go to
 // Page, "label" only shows the page. `disabled` greys the whole row out once the panel has expired.
 function createPaginationRow(currentPage, maxPage, { pageButton = null, disabled = false } = {}) {
   const atStart = disabled || currentPage <= 1;

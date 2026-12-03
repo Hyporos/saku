@@ -5,7 +5,7 @@ const { nameMatch } = require("./utils.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Setting, moving and deleting a character's score for a week. Every writer goes through here: /scan
-// and the webapp scanner, /gpq, /character correct and the scores API. Each write also keeps a
+// and the webapp scanner, /culvert gpq, /character correct and the scores API. Each write also keeps a
 // finalized week's saved copy true (see "Finalized weeks" below).
 //
 // Each of them used to read the character, decide "add" or "replace" from what it saw, then write. Two

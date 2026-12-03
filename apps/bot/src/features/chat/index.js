@@ -135,7 +135,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   const mentionBlock = people.length
     ? `\n\nPEOPLE @MENTIONED IN THEIR MESSAGE (resolved from real Discord mentions, so this is exactly who they mean, do not name-match or guess):\n` +
       people.map((p) => `- "${p.name}" (${p.pronouns || "no pronoun role, use they/them"}) plays: ${p.characters.length ? p.characters.join(", ") : "no linked characters"}`).join("\n") +
-      `\nThose are that person's characters. Look them up with getCharacter to answer anything about their scores. Do not ask which character they meant, and do not tell the asker to go check /profile themselves.`
+      `\nThose are that person's characters. Look them up with getCharacter to answer anything about their scores. Do not ask which character they meant, and do not tell the asker to go check /culvert profile themselves.`
     : "";
 
   // The reply target rides along with the user turn, the highest-salience spot, so a bare "damn.."
@@ -286,7 +286,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // What still ACTS is deterministic and free: a sentence naming something invented is cut. That was
     // always the real protection anyway, since the corrective round was allowed to keep a number and
     // frequently did. A flagged number now ships, which is the accepted trade: names send people
-    // hunting for someone who does not exist, a number is checkable against /profile.
+    // hunting for someone who does not exist, a number is checkable against /culvert profile.
     const invented = text && !HEDGED_RE.test(text) ? unsupportedNumbers(text, evidence) : [];
     // Roster answers only. An invented character name matters because someone goes looking for a
     // person who isn't there; a capitalised word in a recipe is just a word, and the guard cannot tell

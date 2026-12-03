@@ -1,8 +1,8 @@
 # Saku bot
 
-Last updated: 2026-11-28
+Last updated: 2026-12-02
 
-A Discord bot for Saku's guild. Members use `/profile` and `/graph` for character and culvert score stats, `/rankings` for the guild leaderboard, and fun ones like `/roll`; `/help` lists every command by category. Bees scan and submit weekly scores from a screenshot, manage members and characters, and see what members don't.
+A Discord bot for Saku's guild. Members use `/culvert profile` and `/culvert graph` for character and culvert score stats, `/culvert rankings` for the guild leaderboard, and fun ones like `/roll`; `/help` lists every command by category. Bees scan and submit weekly scores from a screenshot, manage members and characters, and see what members don't.
 
 - How it is laid out and why: [ARCHITECTURE.md](ARCHITECTURE.md). Writing commands, `/help`, schemas and jobs: [docs/bot.md](../../docs/bot.md).
 - The rules: [AGENTS.md](../../AGENTS.md).

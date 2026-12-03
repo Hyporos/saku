@@ -117,7 +117,7 @@ async function leaderboard(interaction) {
     }
   }
 
-  // The same rows as /rankings: medals for the top three, then `#N`, a bold count and the star after
+  // The same rows as /culvert rankings: medals for the top three, then `#N`, a bold count and the star after
   // your own name.
   function format(list) {
     return list

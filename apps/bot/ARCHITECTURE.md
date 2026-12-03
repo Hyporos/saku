@@ -169,7 +169,7 @@ real HTTP with a fake guild.
 | `emotes.js` | Emote rationing, the channel-request detector, `:name:` repair |
 
 Character class and level lookups live in `domain/culvert/characterMeta.js`, not here: they hold no
-Discord types and `/profile` reads the same Nexon endpoint.
+Discord types and `/culvert profile` reads the same Nexon endpoint.
 
 ### How the split is held together
 
@@ -308,7 +308,7 @@ a name: `l`/`1`/`i` → `i`, and `o`/`0` → `o`.
 
 The cached rankings metadata (`characterMetaSchema`) is **keyed by it**: anything reading it must key
 through the same function. A plain `toLowerCase()` missed about a third of the
-linked characters (`Rally` is stored as `raiiy`), which silently emptied the `/rankings` class filter.
+linked characters (`Rally` is stored as `raiiy`), which silently emptied the `/culvert rankings` class filter.
 
 Import it from `domain/`; never copy it.
 
@@ -352,8 +352,8 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 
 ## Things that look wrong but are deliberate
 
-- **`/rankings` and `/profile` rank from live characters, not finalized week snapshots; `/weekly` and
-  `/graph`'s rank/median views read snapshots** ([decisions.md](../../docs/decisions.md), 5). A
+- **`/culvert rankings` and `/culvert profile` rank from live characters, not finalized week snapshots; `/weekly` and
+  `/culvert graph`'s rank/median views read snapshots** ([decisions.md](../../docs/decisions.md), 5). A
   finalized week can show different numbers in the two, on purpose. Score edits after finalize still
   reach the snapshot (`domain/culvert/scores.js`, decision 18), so the difference is only people who left.
 - **`/character link` never restores history, and the unlink snapshot expires after 90 days** while

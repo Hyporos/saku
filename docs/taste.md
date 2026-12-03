@@ -23,7 +23,7 @@ Read first, before drawing any round. One line each, with its source.
 - The build matches the pick exactly; every difference goes in a fidelity pass (pick-round skill; Farwand decision 15).
 - Persona touches (Saku's voice, bees) only with plain words beside them (Farwand AGENTS.md; dissatisfaction UI rules).
 - Replies to him: answer first, short, one numbered list of questions at the end (Saku CLAUDE.md).
-- He keeps what is built when it already works: As built won the whole look, the header and login, the dialog icons, the batch bar, the graph picture and /profile (Saku decisions 44, 45, 46, 49, 52).
+- He keeps what is built when it already works: As built won the whole look, the header and login, the dialog icons, the batch bar, the graph picture and /culvert profile (Saku decisions 44, 45, 46, 49, 52).
 - Medium titles: one step heavier at the same sizes, so a title reads as a heading at a glance (Saku decision 46).
 - Crisp over movement: plain fades with no rise or growth, the quickest option, for a panel used in short bursts (Saku decision 47).
 - Grey bars over spinners: loading is bars shaped like what lands, and a spinner only for a busy action (Saku decision 47).

@@ -77,7 +77,7 @@ async function top(interaction) {
   };
 
   const state = { range: "all", page: 1 };
-  // Your own posts carry the star after your name, as on /rankings.
+  // Your own posts carry the star after your name, as on /culvert rankings.
   const you = (e) => (e.authorId === interaction.user.id ? ` ${EMOJIS.STAR}` : "");
 
   const view = async (disabled = false) => {

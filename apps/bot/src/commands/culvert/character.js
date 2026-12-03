@@ -226,7 +226,7 @@ async function link(interaction) {
 
   await culvertChannel
     .send(
-      `Welcome to Saku, ${userOption}! Your character **${resolvedName}** has just been linked to Saku's official discord bot.\n\nIn the ${culvertChannel} channel, you can view your culvert progression with various commands, such as \`/profile\` and \`/graph\`.\n\nSubmit your weekly scores with the \`/gpq\` command if you wish to view your stats early, otherwise they will be automatically submitted by the end of the week.\n\nTo learn more, use the \`/help\` command.`
+      `Welcome to Saku, ${userOption}! Your character **${resolvedName}** has just been linked to Saku's official discord bot.\n\nIn the ${culvertChannel} channel, you can view your culvert progression with various commands, such as \`/culvert profile\` and \`/culvert graph\`.\n\nSubmit your weekly scores with the \`/culvert gpq\` command if you wish to view your stats early, otherwise they will be automatically submitted by the end of the week.\n\nTo learn more, use the \`/help\` command.`
     )
     .catch((error) => console.error("Error - Could not post the welcome message:", error?.message ?? error));
 }

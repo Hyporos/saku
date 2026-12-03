@@ -61,10 +61,10 @@ check("...a bee is allowed subtract", allowed(event, { bee: true }, "subtract"))
 check("...but a member can still use /event add", allowed(event, {}, "add"));
 
 // ⎯⎯ Culvert vs friends ⎯⎯ //
-const gpq = commands.get("gpq");
-check("/gpq is a culvert command", Boolean(gpq.culvert));
-check("...refused to friends", !allowed(gpq, { friend: true }));
-check("...allowed to members", allowed(gpq, {}));
+const culvert = commands.get("culvert");
+check("/culvert is a culvert command", Boolean(culvert.culvert));
+check("...refused to friends", !allowed(culvert, { friend: true }, "gpq"));
+check("...allowed to members", allowed(culvert, {}, "gpq"));
 check("/roll is not culvert, so friends keep it", allowed(commands.get("roll"), { friend: true }));
 
 // ⎯⎯ A bee command refuses a plain member ⎯⎯ //
@@ -83,7 +83,7 @@ check("...but a member still cannot use /character link", !allowed(character, {}
 // A DM has no member, so the old gate read roles off null and the rejection took the whole bot down.
 check("a bee command in a DM is refused, not thrown", refusal(commands.get("scan"), fakeInteraction({ dm: true })) === "Error - Use this command in the server");
 check("...even for the owner", !allowed(commands.get("scan"), { dm: true, owner: true }));
-check("a culvert command in a DM is refused", !allowed(commands.get("gpq"), { dm: true }));
+check("a culvert command in a DM is refused", !allowed(commands.get("culvert"), { dm: true }, "gpq"));
 check("a public command still runs in a DM", allowed(commands.get("roll"), { dm: true }));
 
 // ⎯⎯ /help lists every command, with the tier the gate enforces ⎯⎯ //

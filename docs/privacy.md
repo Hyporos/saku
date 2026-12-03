@@ -1,6 +1,6 @@
 # Privacy: what Saku keeps about people
 
-Last updated: 2026-11-28
+Last updated: 2026-12-02
 
 **Internal reference, not a published notice.** Today's facts, for agents and for Brian when he writes the real notice. By Brian's decision 12 (2026-11-28) there is no privacy text and no forget command, and nothing is deleted when someone leaves: that is left as is ([decisions.md](decisions.md#open-decisions) lists what is still open).
 
@@ -8,7 +8,7 @@ Last updated: 2026-11-28
 
 | Model | About a person | Kept |
 |---|---|---|
-| `user` | Discord id, birthday month (no day, no year), the year their birthday was last announced, level and XP | Until deleted by hand |
+| `user` | Discord id, birthday month (no day, no year), the year their birthday was last announced, level and XP, and whether they agreed to `/chat` being logged | Until deleted by hand |
 | `culvert` | Discord id, their characters (name, member since, graph colour, every weekly score) | Until deleted by hand: the score history is kept on purpose |
 | `weeks` | Each week's snapshot: character names and scores | Never expires: the guild's record |
 | `saku_chats` | Discord id, recent chat turns as text, a summary and facts Saku learned. Turns from private `/chat` (and any that used a bee-only lookup) are marked private, with their own summary and facts, and are left out of public replies; turns stored before the mark count as public | 30 days after the last chat |
@@ -29,9 +29,9 @@ The webapp keeps a login session for anyone who signs in, member or bee: Discord
 |---|---|---|
 | Anthropic (Claude) | Chat messages, recent channel messages Saku reads for context, chat memory, tool results; screenshots of guild lists | Saku's chat and the screenshot reader |
 | Google (Gemini) | The same, only while the Anthropic credits are out and `GEMINI_API_KEY` is set | Fallback |
-| quickchart.io | Score series and character names in graphs | Rendering `/graph` and friends |
-| Nexon | Character names, to look up rankings (one request at a time, answers cached for hours; no stated permission either way) | `/profile`, `/rankings`, chat lookups, the panel and the member dashboard |
-| Discord | Everything the bot posts | It is a Discord bot |
+| quickchart.io | Score series and character names in graphs | Rendering `/culvert graph` and friends |
+| Nexon | Character names, to look up rankings (one request at a time, answers cached for hours; no stated permission either way) | `/culvert profile`, `/culvert rankings`, chat lookups, the panel and the member dashboard |
+| Discord | Everything the bot posts, including every private `/chat` exchange (question, Saku's answer, image link, name, id, channel and time) to the staff log channel, which the staff can read; each member agrees once, on their first `/chat` (decision 58). @mentions are not copied there | It is a Discord bot |
 
 ## When someone leaves the guild
 

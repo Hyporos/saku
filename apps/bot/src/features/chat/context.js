@@ -98,7 +98,7 @@ const imageBlock = (images) =>
     ? `\n\nIMAGES: they attached ${images.length === 1 ? "an image" : `${images.length} images`}, included with their message. Look at it and respond to what is actually in it.
 - Gear, potentials, flames, star force, a boss drop, a clear screen, a culvert score screen: read it and react like a guildmate would, and be specific about what you can see.
 - Only state numbers or item names you can genuinely read in the image. If it's blurry, cropped, or you're unsure, say what you can make out and ask rather than guessing. The no-fabrication rule covers images too.
-- If it's a culvert score screenshot, you cannot log it for them: tell them to run /gpq with that number. You still can't put a score in the database yourself.
+- If it's a culvert score screenshot, you cannot log it for them: tell them to run /culvert gpq with that number. You still can't put a score in the database yourself.
 - If they just posted a meme or something unrelated, react to it briefly and move on.`
     : "";
 

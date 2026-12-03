@@ -29,31 +29,31 @@ const CATEGORIES = ["Culvert", "User", "Fun", "Utility"];
 // Access tiers: (default) public · `bee: true` bee/admin · `owner: true` owner-only.
 const COMMANDS = [
   {
-    name: "gpq",
+    name: "culvert gpq",
     cat: "Culvert",
     desc: "Log a culvert score for one of your characters. The score is set to the current weekly reset (Thursday 12:00 AM UTC), and logging again for the same week overwrites it rather than adding a second entry. If you omit the character and have only one linked, it's picked automatically. Beating your previous best gets a 🏆 and a reaction.",
     params: "`[score]` - The score to be logged (0 to 2,000,000)\n`[character]` - The character to log it to (optional; defaults to your only linked character)",
   },
   {
-    name: "profile",
+    name: "culvert profile",
     cat: "Culvert",
     desc: "View a character's culvert profile: class and level from the official rankings, join date, this week's score, personal best, the last four weeks, yearly total, and weekly/yearly rank. Leave the character empty to see your own; the autocomplete lists everyone, so you can look up any member. Ranks are worked out against the current roster, so you're only ever placed against people still in the guild. If the rankings site is unreachable the profile still loads, just without class and level.",
     params: "`[character]` - The character to view (optional; defaults to your own, and you can view anyone's)",
   },
   {
-    name: "graph",
+    name: "culvert graph",
     cat: "Culvert",
     desc: "View the interactive progression graph of a character. Switch between Score, Score + Median, and Rank views, adjust the number of weeks, hide missed weeks, and browse your characters, or view anyone else's. Score covers every week the character has. The guild median needs guild data behind it, so it only reaches back to the first finalized week (the current week is included, calculated from what's been logged so far). Rank is finalized weeks only, since placing someone against a half-logged week would be meaningless.",
     params: "`[character]` - The character to graph (optional; defaults to your own, and you can view anyone's)",
   },
   {
-    name: "graphcolor",
+    name: "culvert graphcolor",
     cat: "Culvert",
     desc: "Change the color of your progression graph area using an interactive picker. Choose from the dropdown to preview each color on your own graph, then apply it. Your graph is shown to other users in the color you choose",
     params: "None - pick a color from the interactive dropdown, preview it live on your graph, then press Apply Color",
   },
   {
-    name: "rankings",
+    name: "culvert rankings",
     cat: "Culvert",
     desc: "View the interactive culvert leaderboard. Switch between Weekly and Yearly rankings from the dropdown, page through the standings, and use Jump to Me to find your own character. Shows a top-3 podium with medals. Give it a class to rank only that class: the board is then numbered 1 to N within the class rather than showing guild-wide positions. The class list autocompletes from the classes people here actually play, so it stays current as new ones are added to the game.",
     params: "`[class]` - Only rank characters of this class (optional; autocompletes)",
@@ -99,7 +99,7 @@ const COMMANDS = [
     name: "character correct",
     cat: "Culvert",
     bee: true,
-    desc: "Edit or create a score for a character. If no score exists for that week, one is created; otherwise the existing one is overwritten. Pick `week` for this week or last week, or give an exact `date` for an older one. A culvert week is identified by the Wednesday before its reset, so a date has to land on a Wednesday and can't be a week still to come. If that week has already been finalized, its locked-in record is updated to match, so /graph, the guild median and /weekly all show the correction too.",
+    desc: "Edit or create a score for a character. If no score exists for that week, one is created; otherwise the existing one is overwritten. Pick `week` for this week or last week, or give an exact `date` for an older one. A culvert week is identified by the Wednesday before its reset, so a date has to land on a Wednesday and can't be a week still to come. If that week has already been finalized, its locked-in record is updated to match, so /culvert graph, the guild median and /weekly all show the correction too.",
     params:
       "`[character]` - The character to be corrected (pick from the list, it autocompletes)\n`[score]` - The new score to submit\n`[week]` - This week or last week (use this or `date`)\n`[date]` - An exact week instead (YYYY-MM-DD, must be a Wednesday)",
   },
@@ -156,14 +156,14 @@ const COMMANDS = [
     name: "weekly",
     cat: "Culvert",
     bee: true,
-    desc: "View weekly guild culvert statistics and score graphs. `stats` opens on the latest finalized week with totals, averages and percentiles, each showing its change against the week before. Page back through every finalized week with the chevrons. `graph` shows the guild's score progression over time. All figures come from the finalized snapshot of each week, so they stay fixed once a week is closed, even if a member later leaves. A score added, corrected, moved or deleted after that (a rescan, /gpq, /character correct or the panel) still updates the week's record.",
+    desc: "View weekly guild culvert statistics and score graphs. `stats` opens on the latest finalized week with totals, averages and percentiles, each showing its change against the week before. Page back through every finalized week with the chevrons. `graph` shows the guild's score progression over time. All figures come from the finalized snapshot of each week, so they stay fixed once a week is closed, even if a member later leaves. A score added, corrected, moved or deleted after that (a rescan, /culvert gpq, /character correct or the panel) still updates the week's record.",
     params:
       "None - `stats` takes no arguments; use the chevrons to move between weeks and Latest to jump back to the newest\n`graph` - Opens an interactive graph; use the buttons to change the metric (total or spread) and week count",
   },
   {
     name: "chat",
     cat: "Fun",
-    desc: "Chat with Saku AI. Talk MapleStory (bosses, gear, progression, patches) or ask about your culvert scores, the leaderboard, and when culvert resets. Saku pulls live guild data and can search the web to answer, and remembers your conversation. `/chat` works in any channel because the reply is only visible to you. @mentioning Saku is public, so that one is limited to the Saku chat channel; bees can mention anywhere. Guild members only, one message at a time, with a daily limit per member; Saku also rests for the day if the whole bot's chat spend hits its daily ceiling.",
+    desc: "Chat with Saku AI. Talk MapleStory (bosses, gear, progression, patches) or ask about your culvert scores, the leaderboard, and when culvert resets. Saku pulls live guild data and can search the web to answer, and remembers your conversation. `/chat` works in any channel because the reply is only visible to you. Every exchange is posted to the server log though (your question, Saku's answer, a link to your image, your name and the time), so the first time you use `/chat` Saku says so and asks you to Confirm or Cancel before sending anything. Cancel asks Saku nothing, logs nothing and does not count toward your daily limit; the prompt expires after 60 seconds. Confirming is remembered, so you are only asked once. @mentioning Saku is public, so that one is limited to the Saku chat channel; bees can mention anywhere. Guild members only, one message at a time, with a daily limit per member; Saku also rests for the day if the whole bot's chat spend hits its daily ceiling.",
     params:
       "`[message]` - What you want to say or ask Saku\n`[image]` - A screenshot for Saku to look at, such as gear, a boss drop or a score screen (optional)",
   },

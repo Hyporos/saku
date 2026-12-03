@@ -18,7 +18,7 @@ const escapeRegex = (value = "") => String(value).replace(REGEX_CHARS, "\\$&");
 const MAX_SCORE = 2000000;
 
 // The official rankings, which is where a character's real capitalisation, class and level come from.
-// This query string was written out in five separate files — /character, /profile, Saku's chat, and
+// This query string was written out in five separate files — /character, /culvert profile, Saku's chat, and
 // two API routes — so the day Nexon changes it, five things break and four of them are somewhere
 // nobody thought to look. Each caller still applies its own timeout and reads its own fields, because
 // those genuinely differ; only the address is shared.
@@ -32,7 +32,7 @@ const RANKINGS_URL = (name) =>
 const RANKINGS_PAGE = (name) =>
   `https://www.nexon.com/maplestory/rankings/north-america/overall-ranking/legendary?world_type=heroic&search_type=character-name&search=${encodeURIComponent(name)}`;
 
-// Every rankings lookup (/profile, /character, the public rankings route, the webapp's character
+// Every rankings lookup (/culvert profile, /character, the public rankings route, the webapp's character
 // create and Saku's class and level lookup) shares one throttle and one cache, so no mix of them can
 // burst Nexon, which 403s on bursts (decision 31). Saku's own Mongo cache of class and level sits on top
 // of this one and is unchanged; this one also holds the image and rank the other callers need.
