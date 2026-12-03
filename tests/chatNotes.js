@@ -101,6 +101,9 @@ const texts = (list) => list.map((n) => n.text);
   reply = '{"add":[{"text":"x","topic":"x","keywords":["x"],"kind":"likes"}],"confirm":[],"drop":[]}';
   await writeNotes({ userId: ASKER, userText: "lol ok", replyText: "haha", isPrivate: false });
   check("short turn makes no request", requests === 0 && notes.length === 0);
+  await writeNotes({ userId: ASKER, userText: "i like cats", replyText: "same", isPrivate: false });
+  check("a three word fact is still read", requests === 1, String(requests));
+  notes = [];
 
   reply = '{"add":[{"text":"Mains a Hero","topic":"hero","keywords":["hero","main"],"kind":"play"}],"confirm":[],"drop":[]}';
   await writeNotes({ userId: ASKER, userText: "i just started maining a hero this week", replyText: "nice pick", isPrivate: false });

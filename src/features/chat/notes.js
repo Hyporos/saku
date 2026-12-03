@@ -109,7 +109,7 @@ function notesBlock({ card, relevant }) {
 // ⎯⎯ Writing ⎯⎯ //
 
 const EMOTE = /<a?:\w+:\d+>|:\w+:|[\p{Extended_Pictographic}‍️]/gu;
-const worthNoting = (text) => String(text ?? "").replace(EMOTE, " ").split(/\s+/).filter(Boolean).length >= 4;
+const worthNoting = (text) => String(text ?? "").replace(EMOTE, " ").split(/\s+/).filter(Boolean).length >= 3;
 
 const WRITER_RULES =
   "You keep short notes about one member of a MapleStory guild's Discord, so their friend Saku (a chat bot) knows them next time. " +
