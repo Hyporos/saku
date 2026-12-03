@@ -23,6 +23,9 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 
 - **Saku's memory** (2026-12-03, decision 61): notes about each member and a summary of Saku's own channel, with `recallNotes` and `searchChannel` as backup, built on branch `saku-sync` from the [plan](superpowers/plans/2026-12-03-saku-memory.md). Tested with stand-ins only; not yet deployed or tried live.
 
+- **The admin panel loads again** (2026-12-03): it reaches the bot through Sparked Host's reverse proxy, `https://saku.sparked.network`, set as Vercel's `BOT_API_URL` ([deploy.md](deploy.md#the-bot-on-sparked-host-today)).
+- **Saku's memory is live** (2026-12-03): notes are being written on the host, and the old summary became 14 notes.
+
 ## Waiting on Brian
 
 1. Say "go" for `main`, once `SESSION_SECRET`, the dedupe dry run and the bot update are done.
@@ -31,7 +34,7 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 4. Optionally, a number of chat turns other than 30.
 5. The questions the rounds left: the dashboard's two unpicked questions, the scanner's panel order on a phone, Saku's "no change" image, and a look on his phone at the screens the scanner builder laid out ([Reminders](reminders.md#reminders), items 10 to 10b).
 6. The merged `/culvert` command and the ask-first logging of `/chat` are carried over from `pc-wip-2026-10-08` (decision 58): restart the bot and try them ([Reminders](reminders.md#reminders), item 12a). The tagged console logger is carried over too (decision 59).
-6a. Saku's memory: deploy, chat, then turn the old summaries into notes ([Reminders](reminders.md#reminders), item 12b).
+6a. Saku's memory: try it in Saku's yaps channel and say how it feels ([Reminders](reminders.md#reminders), item 12b; the deploy and the summary conversion are done).
 7. The new lines of text and the other design checks in the [Reminders](reminders.md#reminders) (items 11 and 12), and restarting the bot so the new cards, colours and only-you errors show.
 
 ## Next

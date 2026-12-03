@@ -1,6 +1,6 @@
 # Deploy
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 The same repo runs two ways, chosen by one variable, `SERVE_WEBAPP`:
 
@@ -201,6 +201,8 @@ Decision 13, for running apart, where the API is plain HTTP on a public port. Th
 ## The bot on Sparked Host today
 
 The panel clones `ccr-08f534f3-bkx3j1` from GitHub, a branch that holds only the bot (`src/` at its root). Each start runs `git pull`, then `npm install --production`, then `node src/index.js`; the bot's variables are set on the panel, not in a `.env`. To deploy: `node scripts/host-deploy.mjs --push` commits this repo's `apps/bot` onto that branch as a fast-forward, then `node scripts/panel.mjs power restart` pulls and starts it. The webapp stays on Vercel this way.
+
+**The bot's API from the site:** the host drops port 25637 from the internet, so the admin panel reaches the bot through Sparked Host's reverse proxy, `https://saku.sparked.network` (Network, the anchor icon on the primary port, HTTPS Origin off). Vercel's `BOT_API_URL` is set to that address; the panel loads (2026-12-03).
 
 ## The panel from the PC
 
