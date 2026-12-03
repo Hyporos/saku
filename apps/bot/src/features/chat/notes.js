@@ -8,8 +8,12 @@ const { log } = require("../../lib/log.js");
 // by plain word matching, with no model call. A member's notes are only ever loaded for that member,
 // and private notes only for their private /chat.
 
-const KINDS = ["who", "play", "likes", "plans", "events"];
+const KINDS = ["who", "play", "style", "likes", "plans", "events"];
 const CARD_KINDS = ["who", "play"];
+// How they like to be talked to (a nickname, short answers, no emotes) holds for every message, not
+// just the ones that happen to share its words, so these ride along like the card.
+const STYLE_KIND = "style";
+const MAX_STYLE = 3;
 const FADING_KINDS = ["plans", "events"];
 const FADE_DAYS = 90;
 const MAX_PICKED = 6;
@@ -68,7 +72,8 @@ async function pickNotes(userId, text, { isPrivate = false } = {}) {
   const now = new Date();
   const live = (await loadNotes(userId, isPrivate)).filter((n) => !isFaded(n, now));
   const card = live.filter((n) => CARD_KINDS.includes(n.kind)).sort(byConfirmed).slice(0, MAX_CARD);
-  const inCard = new Set(card);
+  const style = live.filter((n) => n.kind === STYLE_KIND).sort(byConfirmed).slice(0, MAX_STYLE);
+  const inCard = new Set([...card, ...style]);
   const words = wordsOf(text);
   const relevant = live
     .filter((n) => !inCard.has(n))
@@ -77,7 +82,7 @@ async function pickNotes(userId, text, { isPrivate = false } = {}) {
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_PICKED)
     .map((s) => s.n);
-  return { card, relevant };
+  return { style, card, relevant };
 }
 
 // For the recall_notes tool: faded notes included, since the member is asking about the past.
@@ -93,9 +98,10 @@ async function searchNotes(userId, query, { isPrivate = false } = {}) {
 
 const touchNotes = (userId) => noteSchema.updateMany({ userId }, { $set: { touchedAt: new Date() } });
 
-function notesBlock({ card, relevant }) {
-  if (!card.length && !relevant.length) return "";
+function notesBlock({ style = [], card, relevant }) {
+  if (!style.length && !card.length && !relevant.length) return "";
   const lines = [];
+  if (style.length) lines.push(`HOW THEY LIKE TO BE TALKED TO (they asked for this; keep doing it): ${style.map((n) => n.text).join("; ")}`);
   if (card.length) lines.push(`WHO THEY ARE (from earlier chats): ${card.map((n) => n.text).join("; ")}`);
   if (relevant.length) {
     lines.push(
@@ -114,12 +120,12 @@ const worthNoting = (text) => String(text ?? "").replace(EMOTE, " ").split(/\s+/
 const WRITER_RULES =
   "You keep short notes about one member of a MapleStory guild's Discord, so their friend Saku (a chat bot) knows them next time. " +
   "Read their message and Saku's reply, then decide what to change in the notes. Rules:\n" +
-  "- Only what the member said about themselves: who they are, what they play, likes and dislikes, plans and goals, things that happened to them. " +
+  "- Only what the member said about themselves: who they are, what they play, how they want Saku to talk to them (kind style: a name or nickname to use, tone, length, emotes), likes and dislikes, plans and goals, things that happened to them. " +
   "Never what Saku said, what other people said, or facts Saku looked up (scores, ranks, levels change and are looked up fresh).\n" +
   "- One fact per note, one short sentence in the third person, at most 140 characters.\n" +
   "- If they say something that contradicts a note, drop that note and add the new one. If they repeat something a note already says, confirm it instead of adding.\n" +
   "- Most messages have nothing worth keeping. Then return three empty lists.\n" +
-  'Answer with JSON only: {"add":[{"text":"...","topic":"one or two words","keywords":["3 to 6 lowercase words someone might use when it comes up"],"kind":"who|play|likes|plans|events"}],"confirm":[note numbers],"drop":[note numbers]}';
+  'Answer with JSON only: {"add":[{"text":"...","topic":"one or two words","keywords":["3 to 6 lowercase words someone might use when it comes up"],"kind":"who|play|style|likes|plans|events"}],"confirm":[note numbers],"drop":[note numbers]}';
 
 // maxAdds is per turn; the one-time summary conversion passes a larger number.
 function parseChanges(text, { maxAdds = MAX_ADDS } = {}) {

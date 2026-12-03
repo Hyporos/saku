@@ -30,8 +30,8 @@ function planConvert(docs) {
 const EXTRACT_RULES =
   "Below are old notes a chat bot kept about one member of a MapleStory guild, as comma separated clauses. " +
   "Rewrite them as separate notes, one fact each, one short sentence in the third person, at most 140 characters. " +
-  "Keep only things about the member themselves (who they are, what they play, likes and dislikes, plans and goals, things that happened to them); drop scores and ranks. " +
-  'Answer with JSON only: {"add":[{"text":"...","topic":"one or two words","keywords":["3 to 6 lowercase words"],"kind":"who|play|likes|plans|events"}]}';
+  "Keep only things about the member themselves (who they are, what they play, how they like to be talked to (kind style), likes and dislikes, plans and goals, things that happened to them); drop scores and ranks. " +
+  'Answer with JSON only: {"add":[{"text":"...","topic":"one or two words","keywords":["3 to 6 lowercase words"],"kind":"who|play|style|likes|plans|events"}]}';
 
 // A 700 character summary holds a dozen or more facts, so the per-turn cap of five does not apply.
 const MAX_FROM_SUMMARY = 40;

@@ -90,11 +90,26 @@ const texts = (list) => list.map((n) => n.text);
   const found = await searchNotes(ASKER, "lotus", { isPrivate: false });
   check("faded notes not picked but searchable", picked.relevant.length === 0 && found.length === 1);
 
+  notes = [
+    note({ text: "Wants to be called bro", kind: "style", keywords: ["bro"], confirmedAt: ago(30) }),
+    note({ text: "Wants short answers", kind: "style", keywords: ["short"], confirmedAt: ago(200) }),
+    note({ text: "Into cats", keywords: ["cats"] }),
+  ];
+  picked = await pickNotes(ASKER, "what week is it", { isPrivate: false });
+  check("style notes ride along with every message", texts(picked.style).join() === "Wants to be called bro,Wants short answers" && picked.relevant.length === 0, JSON.stringify(texts(picked.style ?? [])));
+  const styled = notesBlock(picked);
+  check("notesBlock puts how they like to be talked to first", /HOW THEY LIKE TO BE TALKED TO[^\n]*Wants to be called bro/.test(styled), styled);
+
   check("notesBlock is empty with no notes", notesBlock({ card: [], relevant: [] }) === "");
   const block = notesBlock({ card: [note({ text: "Mains a Bishop", kind: "play" })], relevant: [note({ text: "Into cats" })] });
   check("notesBlock lists the card and the notes", block.includes("Mains a Bishop") && block.includes("Into cats") && /only if it fits/.test(block), block);
 
   // ⎯⎯ Writing ⎯⎯ //
+
+  notes = [];
+  reply = '{"add":[{"text":"Wants to be called bro","topic":"name","keywords":["bro","call"],"kind":"style"}],"confirm":[],"drop":[]}';
+  await writeNotes({ userId: ASKER, userText: "call me bro from now on", replyText: "ok bro", isPrivate: false });
+  check("a style note is kept", notes.length === 1 && notes[0].kind === "style");
 
   notes = [];
   requests = 0;
