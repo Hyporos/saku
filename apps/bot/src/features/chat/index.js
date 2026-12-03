@@ -31,6 +31,7 @@ const { log } = require("../../lib/log.js");
 const REPLY_CAP = 1900; // Discord's own limit is 2000
 const RATE_NOTICE = "I'm getting throttled right now, every model I can reach is busy or capped. Give me a minute and try again.";
 const REFUSAL_REPLY = "Not touching that one, sorry. Ask me something else?";
+const MEMBER_WORDS_TOOLS = new Set(["recallNotes", "searchChannel"]);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -251,9 +252,13 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
         }
         const json = JSON.stringify(data);
         toolData.push({ tool: call.name, args, result: json.slice(0, 1200) });
-        evidence += `\n${json}`;
         nameEvidence += `\n${json}`;
-        fresh.push(...numberTokens(json));
+        // What members said (old channel lines, their own notes) is not a lookup: like the channel log,
+        // it verifies names only and is never carried forward as a checked number.
+        if (!MEMBER_WORDS_TOOLS.has(call.name)) {
+          evidence += `\n${json}`;
+          fresh.push(...numberTokens(json));
+        }
         if (process.env.SAKU_CHAT_DEBUG) log.info("CHAT", `[result] ${json.slice(0, 400)}`);
         results.push({ type: "tool_result", tool_use_id: call.id, content: json, ...(failed ? { is_error: true } : {}) });
       }

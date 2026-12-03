@@ -74,7 +74,12 @@ model.createMessage = async (params) => {
   return { model: params.model, stop_reason: next.tool ? "tool_use" : "end_turn", content, usage: { input_tokens: 10, output_tokens: 5 } };
 };
 const roster = require("../src/features/chat/roster.js");
-roster.runTool = async (name) => (name === "getWallOfShame" ? { lowParticipation: [{ name: "Quietleaf", missedWeeks: 4321 }] } : { error: "not stubbed" });
+roster.runTool = async (name) => {
+  if (name === "getWallOfShame") return { lowParticipation: [{ name: "Quietleaf", missedWeeks: 4321 }] };
+  if (name === "searchChannel") return { matches: [{ who: "Pip", when: "2026-12-01 10:00 UTC", text: "my culvert was 987654 last week" }] };
+  if (name === "recallNotes") return { notes: [{ text: "Says they scored 555777 once", kind: "events", confirmed: "2026-11-01" }] };
+  return { error: "not stubbed" };
+};
 
 const { askSaku } = require("../src/features/chat/index.js");
 const { loadHistory } = require("../src/features/chat/memory.js");
@@ -217,6 +222,15 @@ const BEE = "900000000000000101";
   await quiet(() => askSaku({ userId: NOTED, username: "Noted", message: "hows your day going today", channel, before: "3" }));
   check("other channels get no summary", !JSON.stringify(requests[requests.length - 1]).includes("channel_summary>"));
   await settle();
+
+  // What members said is not a looked-up number: it never becomes a fact carried to later turns.
+  const SEARCHER = "900000000000000104";
+  script = [{ tool: "searchChannel" }, { tool: "recallNotes" }, { text: "Pip said 987654." }];
+  await quiet(() => askSaku({ userId: SEARCHER, username: "Searcher", message: "what did pip say his culvert was earlier", channel: yaps, before: "3" }));
+  await settle();
+  const carried = docs.get(SEARCHER)?.facts ?? [];
+  check("channel search results never become carried facts", !carried.includes("987654"), JSON.stringify(carried));
+  check("recalled notes never become carried facts", !carried.includes("555777"), JSON.stringify(carried));
 
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);
