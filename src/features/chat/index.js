@@ -159,7 +159,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
 
   // Only the notes that fit what's being talked about, plus who they are, so Saku knows them without
   // reciting everything it has. A failed read costs the notes, never the reply.
-  const noteText = notesBlock(await pickNotes(userId, gateText, { isPrivate }).catch(() => ({ card: [], relevant: [] })));
+  const noteText = notesBlock(await pickNotes(userId, gateText, { isPrivate }).catch(() => ({ style: [], card: [], relevant: [] })));
   const notesSection = noteText ? `\n\n${noteText}` : "";
 
   // Volatile context stays in the system prompt rather than the turn, so identity never sits next to

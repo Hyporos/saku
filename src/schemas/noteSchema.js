@@ -12,8 +12,9 @@ const noteSchema = new Schema(
     text: { type: String, required: true, maxlength: 140 },
     topic: { type: String, default: "" },
     keywords: { type: [String], default: [] },
-    // who (who they are), play (what they play), likes, plans (plans and goals), events (things that happened)
-    kind: { type: String, enum: ["who", "play", "likes", "plans", "events"], required: true },
+    // who (who they are), play (what they play), style (how they like to be talked to), likes,
+    // plans (plans and goals), events (things that happened)
+    kind: { type: String, enum: ["who", "play", "style", "likes", "plans", "events"], required: true },
     // Written from a private /chat or a turn that used a bee-only lookup: only private /chat sees it
     private: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now },
