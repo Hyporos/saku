@@ -9,6 +9,7 @@
 //   node scripts/panel.mjs vars                    startup variables (secret-looking values hidden)
 //   node scripts/panel.mjs setvar KEY VALUE        change a startup variable
 //   node scripts/panel.mjs ls [dir]                list files
+//   node scripts/panel.mjs cat <file>              print a file (never an .env)
 //   node scripts/panel.mjs reinstall               run the install again (pulls from GitHub on this panel)
 
 import { readFileSync } from "node:fs";
@@ -84,7 +85,7 @@ async function logs(seconds) {
 const commands = {
   async servers() {
     const { data } = await api("GET", "");
-    for (const { attributes: s } of data) console.log(`${s.identifier}  ${s.name}  (${s.node})`);
+    for (const { attributes: s } of data) console.log(`${s.identifier}  ${s.name}`);
   },
   async status() {
     const { attributes: a } = await api("GET", server("/resources"));
@@ -115,6 +116,14 @@ const commands = {
   async ls(dir = "/") {
     const { data } = await api("GET", server(`/files/list?directory=${encodeURIComponent(dir)}`));
     for (const { attributes: f } of data) console.log(`${f.is_file ? " " : "d"} ${f.name}`);
+  },
+  async cat(file) {
+    if (/(^|\/)\.env/.test(file)) throw new Error("env files are not printed");
+    const res = await fetch(`${PANEL_URL}/api/client${server(`/files/contents?file=${encodeURIComponent(file)}`)}`, {
+      headers: { Authorization: `Bearer ${KEY}`, Accept: "application/json" },
+    });
+    if (!res.ok) throw new Error(`${file}: ${res.status}`);
+    console.log(await res.text());
   },
   async reinstall() {
     await api("POST", server("/settings/reinstall"));

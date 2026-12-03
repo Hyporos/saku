@@ -199,9 +199,13 @@ Decision 13, for running apart, where the API is plain HTTP on a public port. Th
 3. Vercel, the Saku project, Settings, Environment Variables: set `BOT_API_URL` to `https://<your hostname>` (no trailing slash) for Production and redeploy the site. Then try a panel page.
 4. To close the open port, run the two together on the host ([Together on Sparked Host](#together-on-sparked-host)): the API then listens on localhost only.
 
+## The bot on Sparked Host today
+
+The panel clones `ccr-08f534f3-bkx3j1` from GitHub, a branch that holds only the bot (`src/` at its root). Each start runs `git pull`, then `npm install --production`, then `node src/index.js`; the bot's variables are set on the panel, not in a `.env`. To deploy: `node scripts/host-deploy.mjs --push` commits this repo's `apps/bot` onto that branch as a fast-forward, then `node scripts/panel.mjs power restart` pulls and starts it. The webapp stays on Vercel this way.
+
 ## The panel from the PC
 
-`scripts/panel.mjs` talks to the Sparked Host panel's client API from the PC: status, power, the live console, a console command, startup variables, files and reinstall (which pulls from GitHub on this panel). It reads `SPARKED_API_KEY` (panel, API Credentials) and `SPARKED_SERVER_ID` from the git-ignored `.env` at the repo root; run it with no argument for the list. Startup variables that look secret are shown as set or not, never their values.
+`scripts/panel.mjs` talks to the Sparked Host panel's client API from the PC: status, power, the live console, a console command, startup variables, files (`cat` never prints an `.env`) and reinstall (which pulls from GitHub on this panel). It reads `SPARKED_API_KEY` (panel, API Credentials) and `SPARKED_SERVER_ID` from the git-ignored `.env` at the repo root; run it with no argument for the list. Startup variables that look secret are shown as set or not, never their values.
 
 ## Not written down yet (for Brian)
 
