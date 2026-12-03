@@ -141,6 +141,31 @@ const texts = (list) => list.map((n) => n.text);
   await writeNotes({ userId: ASKER, userText: "my cats have a secret plan now", replyText: "ok", isPrivate: false });
   check("a public turn cannot drop a private note", texts(notes).join() === "Keeps a secret", JSON.stringify(texts(notes)));
 
+  // ⎯⎯ The backup search tools ⎯⎯ //
+
+  const { buildTools } = require("../src/features/chat/tools.js");
+  const { makeContext, runTool } = require("../src/features/chat/roster.js");
+  const { CHANNELS } = require("../src/config/ids.js");
+  const names = (tools) => tools.map((t) => t.name);
+  check("recallNotes always offered", names(buildTools(false, false, "hi")).includes("recallNotes") && names(buildTools(true, true, "hi")).includes("recallNotes"));
+  check("searchChannel only in Saku's channel", !names(buildTools(false, false, "hi")).includes("searchChannel") && names(buildTools(false, false, "hi", { inSakuChannel: true })).includes("searchChannel"));
+
+  notes = [
+    note({ text: "Keeping their lotus clear a secret", keywords: ["lotus"], private: true }),
+    note({ text: "Cleared lotus last spring", keywords: ["lotus"], kind: "events", confirmedAt: ago(200) }),
+  ];
+  const weeks = { reset: "2026-12-02", lastReset: "2026-11-25" };
+  const publicCtx = makeContext(ASKER, false, null, weeks, [], { isPrivate: false });
+  const publicRecall = await runTool("recallNotes", { query: "lotus" }, publicCtx);
+  check("recallNotes respects privacy", publicRecall.notes.length === 1 && publicRecall.notes[0].text === "Cleared lotus last spring", JSON.stringify(publicRecall));
+  check("recallNotes gives the date it was last confirmed", /^\d{4}-\d{2}-\d{2}$/.test(publicRecall.notes[0].confirmed));
+  const privateRecall = await runTool("recallNotes", { query: "lotus" }, makeContext(ASKER, false, null, weeks, [], { isPrivate: true }));
+  check("recallNotes in private sees private notes", privateRecall.notes.length === 2);
+  const otherRecall = await runTool("recallNotes", { query: "lotus" }, makeContext(OTHER, false, null, weeks, [], { isPrivate: true }));
+  check("recallNotes never reads another member's notes", otherRecall.notes.length === 0);
+  const elsewhere = await runTool("searchChannel", { query: "lotus" }, makeContext(ASKER, false, null, weeks, [], { channel: { id: "123" } }));
+  check("searchChannel outside Saku's channel finds nothing", Array.isArray(elsewhere.matches) && elsewhere.matches.length === 0 && CHANNELS.SAKU_YAPS !== "123");
+
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);
 })();

@@ -6,6 +6,8 @@ const { loadScoreIndex, computeStats } = require("../../domain/culvert/chart.js"
 const dayjs = require("dayjs");
 const { GAME_REFERENCE, BRANCHES, branchOf, asBranch, alnum, CLASS_SKILLS } = require("./gameData.js");
 const { searchMapleStory } = require("./wiki.js");
+const { searchNotes } = require("./notes.js");
+const { searchChannel } = require("./channelMemory.js");
 const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -100,7 +102,8 @@ async function getRosterWithOwners() {
 // One of these per turn. Everything it exposes is fetched at most once, however many tools run:
 // the roster, the score index, the guild's weekly ranking, and the week dates (which are worth
 // caching on their own since getResetDates rewrites the global dayjs locale on every call).
-function makeContext(userId, beeTools, guild, weeks, myCharacters = []) {
+// isPrivate decides which of the person's notes recallNotes may read; channel is where searchChannel looks.
+function makeContext(userId, beeTools, guild, weeks, myCharacters = [], { isPrivate = false, channel = null } = {}) {
   let all = null;
   let index = null;
   let weekly = null;
@@ -108,6 +111,8 @@ function makeContext(userId, beeTools, guild, weeks, myCharacters = []) {
   return {
     userId,
     beeTools,
+    isPrivate,
+    channel,
     weeks,
     myCharacters, // already loaded by askSaku, so getMyProfile doesn't re-query the same document
     displayName(ownerId) {
@@ -513,6 +518,18 @@ async function runTool(name, args, ctx) {
     if (!stats) return { week, message: "No submitted scores for that week." };
     return { week, total: stats.total, submitted: stats.count, average: stats.mean, median: stats.p50, p25: stats.p25, p75: stats.p75 };
   }
+
+  if (name === "recallNotes") {
+    const found = await searchNotes(ctx.userId, args.query, { isPrivate: ctx.isPrivate });
+    return {
+      notes: found.map((n) => ({ text: n.text, kind: n.kind, confirmed: new Date(n.confirmedAt).toISOString().slice(0, 10) })),
+      note: found.length
+        ? "Things this person told you before, with when each was last confirmed. Older ones may be out of date. Use what fits and never quote the dates back at them."
+        : "Nothing about that in your notes on them. Say so plainly rather than guessing.",
+    };
+  }
+
+  if (name === "searchChannel") return searchChannel(ctx.channel, args.query);
 
   if (name === "getWallOfShame") {
     if (!ctx.beeTools) return { error: "Not available here." };

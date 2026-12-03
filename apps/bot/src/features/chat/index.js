@@ -15,7 +15,7 @@ const { numberTokens, HEDGED_RE, INTERNALS_RE, ROSTER_TOOLS, ROSTER_ASK, unsuppo
 const { rememberTurn, recallTurn, formatTurnUsage, explainTurn } = require("./recall.js");
 const { loadHistory, saveTurn } = require("./memory.js");
 const { pickNotes, notesBlock, writeNotes } = require("./notes.js");
-const { channelSummary, refreshChannel } = require("./channelMemory.js");
+const { channelSummary, refreshChannel, isSakuChannel } = require("./channelMemory.js");
 const { cleanName, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions } = require("./context.js");
 const { CHANNEL_CONTEXT_RULES, FIGHT_RULES, FIGHT_ASK, buildSystem } = require("./persona.js");
 const { ROSTER_NAMES, BEE_TOOL_NAMES, buildTools } = require("./tools.js");
@@ -176,8 +176,8 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     { type: "text", text: stableSystem, cache_control: { type: "ephemeral" } },
     { type: "text", text: `${volatileSystem}${channelRules}` },
   ];
-  const tools = buildTools(bee, isPrivate, gateText);
-  const ctx = makeContext(userId, beeTools, guild, weeks, mineDoc?.characters ?? []);
+  const tools = buildTools(bee, isPrivate, gateText, { inSakuChannel: isSakuChannel(channel) });
+  const ctx = makeContext(userId, beeTools, guild, weeks, mineDoc?.characters ?? [], { isPrivate, channel });
   const startedAt = Date.now();
   const toolsUsed = [];
   const turn = { requests: 0, prompt: 0, output: 0, cached: 0, written: 0, rounds: 0, byModel: {} };
