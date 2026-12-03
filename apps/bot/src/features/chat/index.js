@@ -21,6 +21,7 @@ const { makeContext, runTool } = require("./roster.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
 require("dotenv").config();
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Shared "Saku AI" brain used by both the /chat command and @Saku mentions.
@@ -230,14 +231,14 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
       const results = [];
       for (const call of calls) {
         const args = call.input ?? {};
-        if (process.env.SAKU_CHAT_DEBUG) console.log(`  [tool] ${call.name} ${JSON.stringify(args)}`);
+        if (process.env.SAKU_CHAT_DEBUG) log.info("CHAT", `[tool] ${call.name} ${JSON.stringify(args)}`);
         toolsUsed.push(call.name);
         let data;
         let failed = false;
         try {
           data = await runTool(call.name, args, ctx);
         } catch (err) {
-          console.error(`Error - Saku tool ${call.name} failed:`, err);
+          log.error("CHAT", `Saku tool ${call.name} failed`, err);
           data = { error: "That lookup failed." };
           failed = true;
         }
@@ -246,7 +247,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
         evidence += `\n${json}`;
         nameEvidence += `\n${json}`;
         fresh.push(...numberTokens(json));
-        if (process.env.SAKU_CHAT_DEBUG) console.log(`  [result] ${json.slice(0, 400)}`);
+        if (process.env.SAKU_CHAT_DEBUG) log.info("CHAT", `[result] ${json.slice(0, 400)}`);
         results.push({ type: "tool_result", tool_use_id: call.id, content: json, ...(failed ? { is_error: true } : {}) });
       }
       // On the final permitted round, tools are switched off and the answer-now instruction rides
@@ -262,7 +263,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // goes out as a short reply in Saku's voice instead of walking the model chain. Haiku is the
     // exception: it has no server-side fallback, so its declines (banter included) walk the chain.
     if (result.stop_reason === "refusal") {
-      console.warn(`Saku chat: ${modelId} declined (${result.stop_details?.category ?? "no category"}) for ${username}`);
+      log.warn("CHAT", `${modelId} declined (${result.stop_details?.category ?? "no category"}) for ${username}`);
       if (/haiku/i.test(modelId)) throw Object.assign(new Error(`${modelId} declined`), { declined: true });
       turnFacts = fresh;
       return REFUSAL_REPLY;
@@ -296,7 +297,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // which is what catches a name answered from memory with no lookup at all.
     const rosterTurn = toolsUsed.some((t) => ROSTER_TOOLS.has(t)) || ROSTER_ASK.test(message);
     const inventedNames = text && rosterTurn ? unsupportedNames(text, nameEvidence) : [];
-    if (invented.length) console.warn(`Saku fabrication guard: ${invented.join(", ")} not found in tool data (${username}), shipped as-is`);
+    if (invented.length) log.warn("CHAT", `Fabrication guard: ${invented.join(", ")} not found in tool data (${username}), shipped as-is`);
     if (inventedNames.length) text = cutSentencesNaming(text, inventedNames, `name guard (${username})`);
 
     // Field and tool names reaching a reply are meaningless to the person reading it, so the sentence
@@ -306,7 +307,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     if (leaked.length) text = cutSentencesNaming(text, leaked, "internals guard");
 
     if (text && result.stop_reason === "max_tokens") {
-      console.warn(`Saku chat: ${modelId} hit the ${MAX_OUTPUT_TOKENS} token output cap, trimming to the last clean boundary`);
+      log.warn("CHAT", `${modelId} hit the ${MAX_OUTPUT_TOKENS} token output cap, trimming to the last clean boundary`);
       text = trimToBoundary(text);
     }
     turnFacts = fresh; // assigned on the way out, so only the run that actually answered contributes
@@ -365,11 +366,12 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     reply = usable ? kept : "Luck's whatever you make of it today.";
     // The pre-strip text is logged because this only fires when the model named a channel nobody
     // asked for, and that is worth being able to read back rather than guess at.
-    console.warn(`Saku chat: stripped an unasked-for channel number (${username})${usable ? "" : ", nothing usable left"}: ${JSON.stringify(before.slice(0, 160))}`);
+    log.warn("CHAT", `Stripped an unasked-for channel number (${username})${usable ? "" : ", nothing usable left"}: ${JSON.stringify(before.slice(0, 160))}`);
   }
   if (reply.length > REPLY_CAP) reply = trimToBoundary(reply.slice(0, REPLY_CAP));
-  console.log(
-    `Saku chat: ${username}${bee ? " [bee]" : ""} | ${usedModel} | tools: ${toolsUsed.join(", ") || "none"}${images.length ? ` | ${images.length} image(s)` : ""} | ${Date.now() - startedAt}ms`
+  log.info(
+    "CHAT",
+    `${username}${bee ? " [bee]" : ""} | ${usedModel} | tools: ${toolsUsed.join(", ") || "none"}${images.length ? ` | ${images.length} image(s)` : ""} | ${Date.now() - startedAt}ms`
   );
   // Not awaited. Storing the turn is a Mongo write, and on overflow it also spends a whole model
   // request folding the dropped turns into the summary. None of that changes the reply, so making
@@ -378,7 +380,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
 
   // Private /chat turns, and any turn a bee-only lookup answered, are kept out of later public replies.
   const privateTurn = isPrivate || toolsUsed.some((t) => BEE_TOOL_NAMES.has(t));
-  saveTurn(userId, spoken, reply, turnFacts, turn, privateTurn).catch((err) => console.error("Error - Saku saveTurn failed:", err?.message));
+  saveTurn(userId, spoken, reply, turnFacts, turn, privateTurn).catch((err) => log.error("CHAT", "Saku saveTurn failed", err?.message));
   countMemberTurn(userId); // only answered turns count towards the daily cap
   return reply;
 }
@@ -392,7 +394,7 @@ async function refreshRosterMeta() {
     for (const name of names) ROSTER_NAMES.add(String(name).toLowerCase());
     await fillCharacterMeta(names);
   } catch (err) {
-    console.error("Error - Saku roster class refresh failed:", err?.message);
+    log.error("CHAT", "Saku roster class refresh failed", err?.message);
   }
 }
 

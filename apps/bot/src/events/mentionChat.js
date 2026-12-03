@@ -1,4 +1,5 @@
 const { Events, MessageFlags } = require("discord.js");
+const { log } = require("../lib/log.js");
 const {
   askSaku,
   startTurn,
@@ -153,7 +154,7 @@ module.exports = {
       // can explain the answer or price it.
       if (sent?.id && turn) rememberTurn(sent.id, turn);
     } catch (err) {
-      console.error("Error - Saku mention chat failed:", err);
+      log.error("CHAT", "Saku mention chat failed", err);
       const notice = { content: "Saku's brain short-circuited. Try again in a moment.", allowedMentions: { parse: [] } };
       await (settle ? settle(notice) : message.reply(notice).catch(() => {}));
     } finally {

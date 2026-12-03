@@ -4,6 +4,7 @@ const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const { REQUEST_UA } = require("./wiki.js");
 dayjs.extend(utc);
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // What a turn knows about where it is: the channel log, attached images, the server's channels, roles and
@@ -52,8 +53,8 @@ async function recentChannelContext(channel, { before, replyTo } = {}) {
       .filter((m) => !m.author.bot || m.author.id === selfId)
       .map((m) => contextLine(m, targetOf(m)))
       .filter(Boolean);
-    let log = lines.join("\n");
-    if (log.length > CONTEXT_TOTAL_CAP) log = log.slice(-CONTEXT_TOTAL_CAP);
+    let transcript = lines.join("\n");
+    if (transcript.length > CONTEXT_TOTAL_CAP) transcript = transcript.slice(-CONTEXT_TOTAL_CAP);
 
     // What the current message replies to decides what it's about, so it goes in the user turn
     // itself rather than being buried at the end of the log.
@@ -62,9 +63,9 @@ async function recentChannelContext(channel, { before, replyTo } = {}) {
       const target = fetched.get(replyTo) ?? (await channel.messages.fetch(replyTo).catch(() => null));
       if (target) replyingTo = contextLine(target, targetOf(target)) ?? "";
     }
-    return { log, replyingTo };
+    return { log: transcript, replyingTo };
   } catch (err) {
-    console.error("Error - Saku channel context failed:", err?.message);
+    log.error("CHAT", "Saku channel context failed", err?.message);
     return { log: "", replyingTo: "" };
   }
 }
@@ -85,7 +86,7 @@ async function collectImages(attachments) {
         const { data } = await axios.get(a.url, { responseType: "arraybuffer", timeout: 12000, headers: REQUEST_UA });
         return { mimeType: String(a.contentType).toLowerCase(), data: Buffer.from(data).toString("base64") };
       } catch (err) {
-        console.error("Error - Saku image fetch failed:", err?.message);
+        log.error("CHAT", "Saku image fetch failed", err?.message);
         return null;
       }
     })
@@ -141,6 +142,7 @@ const EXTRAS_TTL = 6 * 60 * 60 * 1000;
 const extras = { at: 0, events: [], loading: false };
 const serverExtrasStale = () => Date.now() - extras.at > EXTRAS_TTL;
 
+// Returns how many scheduled events were cached, or undefined when a refresh was already running.
 async function refreshServerExtras(guild) {
   if (!guild || extras.loading) return;
   extras.loading = true;
@@ -156,7 +158,8 @@ async function refreshServerExtras(guild) {
       });
 
     extras.at = Date.now();
-    console.log(`Saku server context: ${extras.events.length} scheduled events cached`);
+    log.debug("CHAT", `Saku server context: ${extras.events.length} scheduled events cached`);
+    return extras.events.length;
   } finally {
     extras.loading = false;
   }

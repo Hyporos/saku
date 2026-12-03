@@ -1,5 +1,6 @@
 const { GoogleGenAI, FunctionCallingConfigMode } = require("@google/genai");
 const { isTransient } = require("../../lib/transient.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The out-of-credits fallback. It takes the exact request body built for Claude and answers with a
@@ -127,7 +128,7 @@ async function geminiMessage(body) {
     } catch (err) {
       if (!isTransient(err)) throw err;
       lastError = err;
-      console.warn(`Saku chat: ${model} unavailable on the Gemini fallback (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+      log.warn("CHAT", `${model} unavailable on the Gemini fallback (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
     }
   }
   throw lastError;

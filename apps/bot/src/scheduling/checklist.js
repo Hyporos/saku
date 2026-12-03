@@ -9,6 +9,7 @@ const {
 } = require("discord.js");
 const { CHANNELS, ROLES } = require("../config/ids.js");
 const { ACCENT } = require("../config/brand.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -74,7 +75,7 @@ const sendWeeklyChecklist = async (client) => {
   const channel = client.channels.cache.get(CHECKLIST_CHANNEL_ID);
 
   if (!channel) {
-    console.error("Error - Weekly checklist channel not found");
+    log.error("CRON", "Weekly checklist channel not found");
     return;
   }
 

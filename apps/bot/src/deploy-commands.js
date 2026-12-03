@@ -2,6 +2,7 @@ const { REST, Routes } = require("discord.js");
 const path = require("node:path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 const { loadCommands } = require("./lib/loadCommands.js");
+const { log } = require("./lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -14,9 +15,7 @@ const rest = new REST().setToken(process.env.DISCORD_TOKEN);
 // Deploy the slash commands which were succesfully retrieved
 (async () => {
   try {
-    console.log(
-      `Started refreshing ${commands.length} application (/) commands.`
-    );
+    log.info("SERVER", `Started refreshing ${commands.length} application (/) commands.`);
 
     // The put method is used to fully refresh all commands in the guild with the current set
     const data = await rest.put(
@@ -24,10 +23,8 @@ const rest = new REST().setToken(process.env.DISCORD_TOKEN);
       { body: commands }
     );
 
-    console.log(
-      `Successfully reloaded ${data.length} application (/) commands.`
-    );
+    log.info("SERVER", `Successfully reloaded ${data.length} application (/) commands.`);
   } catch (error) {
-    console.error(error);
+    log.error("SERVER", "Command deployment failed", error);
   }
 })();

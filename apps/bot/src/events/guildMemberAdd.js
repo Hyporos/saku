@@ -3,6 +3,7 @@ const dayjs = require("dayjs");
 const relativeTime = require("dayjs/plugin/relativeTime");
 dayjs.extend(relativeTime);
 const { CHANNELS } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 const { SUCCESS } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -25,7 +26,7 @@ Then comment: Preferred Name / IGN / Reason for joining (e.g. new member, bossin
       (member) => !member.user.bot
     ).size;
 
-    const log = new EmbedBuilder()
+    const embed = new EmbedBuilder()
       .setColor(SUCCESS)
       .setAuthor({
         name: `${member.user.username}`,
@@ -41,7 +42,8 @@ Then comment: Preferred Name / IGN / Reason for joining (e.g. new member, bossin
       });
 
     // Handle responses
-    await welcomeChannel?.send(welcomeMessage).catch((error) => console.error("Error - Could not welcome a new member:", error?.message ?? error));
-    await logChannel?.send({ embeds: [log] }).catch((error) => console.error("Error - Could not log a join:", error?.message ?? error));
+    await welcomeChannel?.send(welcomeMessage).catch((error) => log.error("MEMBER", "Could not welcome a new member", error?.message ?? error));
+    await logChannel?.send({ embeds: [embed] }).catch((error) => log.error("MEMBER", "Could not log a join", error?.message ?? error));
+    log.info("MEMBER", `${member.user.username} joined (${memberCount} members)`);
   },
 };

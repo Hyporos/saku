@@ -1,5 +1,6 @@
 const { EMOJIS, isBee, isOwner } = require("../../config/ids.js");
 const { ACCENT } = require("../../config/brand.js");
+const { log } = require("../../lib/log.js");
 const {
   SlashCommandBuilder,
   ContainerBuilder,
@@ -399,7 +400,7 @@ module.exports = {
 
         await i.editReply(render(state, owner));
       } catch (err) {
-        console.error("Error - /help interaction failed:", err);
+        log.error("CMD", "/help interaction failed", err);
       }
     });
 

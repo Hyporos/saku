@@ -1,4 +1,5 @@
 const actionLogSchema = require("../schemas/actionLogSchema.js");
+const { log } = require("./log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -12,7 +13,7 @@ async function logAction(entry) {
   try {
     await actionLogSchema.create({ ...entry, timestamp: new Date() });
   } catch (error) {
-    console.error("Error - Could not record the action:", error?.message ?? error);
+    log.error("CULVERT", "Could not record the action", error?.message ?? error);
   }
 }
 

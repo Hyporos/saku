@@ -3,6 +3,7 @@ const dayjs = require("dayjs");
 const relativeTime = require("dayjs/plugin/relativeTime");
 dayjs.extend(relativeTime);
 const { CHANNELS, ROLES } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 const { DANGER } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -31,7 +32,7 @@ module.exports = {
     // A member that left while out of the cache arrives partial, with no join date.
     const tenure = member.joinedAt ? `Saku member for ${dayjs().from(dayjs(member.joinedAt), true)}` : "Join date unknown";
 
-    const log = new EmbedBuilder()
+    const embed = new EmbedBuilder()
       .setColor(DANGER)
       .setAuthor({
         name: `${member.user.username}`,
@@ -49,6 +50,7 @@ module.exports = {
       });
 
     // Handle responses
-    await logChannel.send({ embeds: [log] });
+    await logChannel.send({ embeds: [embed] });
+    log.info("MEMBER", `${member.user.username} left (${tenure})`);
   },
 };

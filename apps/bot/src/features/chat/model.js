@@ -1,6 +1,7 @@
 const Anthropic = require("@anthropic-ai/sdk");
 const { isOutOfCredits, isTransient, geminiFallbackReady, creditsOut, benchCredits } = require("../../lib/transient.js");
 const { geminiMessage } = require("./gemini.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Which models to try, in what order, at what effort, and the client that calls them.
@@ -39,7 +40,7 @@ const client = new Anthropic({
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const EFFORT = EFFORTS.includes(process.env.SAKU_THINKING_LEVEL) ? process.env.SAKU_THINKING_LEVEL : "low";
 if (process.env.SAKU_THINKING_LEVEL && EFFORT !== process.env.SAKU_THINKING_LEVEL) {
-  console.warn(`Saku chat: SAKU_THINKING_LEVEL "${process.env.SAKU_THINKING_LEVEL}" is not one of ${EFFORTS.join("|")}, using "low"`);
+  log.warn("CHAT", `SAKU_THINKING_LEVEL "${process.env.SAKU_THINKING_LEVEL}" is not one of ${EFFORTS.join("|")}, using "low"`);
 }
 
 // A safety-classifier decline is retried server side on the fallback model Anthropic picks for that
@@ -109,13 +110,13 @@ async function withModelChain(fn) {
       }
       // A typo in MODEL_CHAIN shouldn't take chat down, so skip the bad id and say so loudly.
       if (isMissingModel(err)) {
-        console.error(`Error - Saku chat: model "${modelId}" does not exist. Fix MODEL_CHAIN; skipping it for now.`);
+        log.error("CHAT", `Model "${modelId}" does not exist. Fix MODEL_CHAIN; skipping it for now.`);
         modelCooldowns.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
         continue;
       }
       if (!isTransient(err)) throw err;
       modelCooldowns.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
-      console.warn(`Saku chat: ${modelId} unavailable, benched for a minute (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+      log.warn("CHAT", `${modelId} unavailable, benched for a minute (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
     }
   }
   return { value: null, modelId: null, declined };

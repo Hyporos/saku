@@ -4,6 +4,7 @@ const { CHANNELS, EMOJIS, isBee } = require("../../config/ids.js");
 const { ACCENT, SAKU_ICON } = require("../../config/brand.js");
 const { createPaginationRow, nextPage } = require("../../lib/pagination.js");
 const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // All four subcommands live here. They used to be sibling files, which the command loader reads as
@@ -165,7 +166,7 @@ async function leaderboard(interaction) {
       await i.deferUpdate();
       await interaction.editReply({ embeds: [await buildEmbed(page)], components: [makeRow()] });
     } catch (error) {
-      console.error("Error - /event leaderboard page change failed:", error?.message ?? error);
+      log.error("EVENT", "/event leaderboard page change failed", error?.message ?? error);
     }
   });
 
@@ -235,7 +236,7 @@ module.exports = {
     try {
       await SUBCOMMANDS[interaction.options.getSubcommand()](interaction);
     } catch (error) {
-      console.error("Error - /event failed:", error);
+      log.error("EVENT", "/event failed", error);
       await replyError(interaction, "Error - Could not execute event command").catch(() => {});
     }
   },

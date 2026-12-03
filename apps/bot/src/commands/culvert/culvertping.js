@@ -4,6 +4,7 @@ const { matchScannedName, displayScannedName, loadScanRoster } = require("../../
 const { readImage, fetchAttachment, attachmentProblem, CULVERTPING_PROMPT } = require("../../features/scan/ocr.js");
 const { replyError } = require("../../lib/replies.js");
 require("dotenv").config();
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -55,7 +56,7 @@ module.exports = {
 
       await interaction.editReply("Processing names…");
     } catch (error) {
-      console.error("Error - OCR failed:", error);
+      log.error("SCAN", "OCR failed", error);
       return replyError(interaction, error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
     }
 

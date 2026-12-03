@@ -34,6 +34,7 @@ const TESTS = [
   "guardUnit.js",
   "hosting.js",
   "levels.js",
+  "logTags.js",
   "modelChain.js",
   "ocr.js",
   "pagination.js",

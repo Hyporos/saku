@@ -4,6 +4,7 @@ const path = require("path");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 dayjs.extend(utc);
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -16,7 +17,7 @@ dayjs.extend(utc);
 function checkForCrashes(channel) {
   fs.readdir("/home/container/.apollo/crashes", (err, files) => {
     if (err) {
-      console.error("Error - Cannot find the crash log directory");
+      log.error("SERVER", "Cannot find the crash log directory");
       return;
     }
 
@@ -46,7 +47,7 @@ function checkForCrashes(channel) {
                   content: `Uh oh! Saku ran into an issue and temporarily crashed but is back online now:`,
                   files: [filePath],
                 })
-                .catch((error) => console.error("Error - Could not post the crash report:", error?.message ?? error));
+                .catch((error) => log.error("SERVER", "Could not post the crash report", error?.message ?? error));
             }
 
             break;
@@ -70,7 +71,7 @@ const safeTick = (label, fn) => async () => {
   try {
     await fn();
   } catch (error) {
-    console.error(`Error - Scheduled job "${label}" failed:`, error?.message ?? error);
+    log.error("CRON", `Scheduled job "${label}" failed`, error?.message ?? error);
   }
 };
 
@@ -91,7 +92,7 @@ const createScheduledJob = (client, channelId, schedule, message, timeZone) => {
       const channel = client.channels.cache.get(channelId);
 
       if (!channel) {
-        console.log(`Error - Channel ${channelId} not found`);
+        log.error("CRON", `Channel ${channelId} not found`);
         return;
       }
 

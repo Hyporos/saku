@@ -1,5 +1,6 @@
 const express = require("express");
 const weekSchema = require("../schemas/weekSchema.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Finalized week snapshots.
@@ -18,7 +19,7 @@ router.get("/admin/weeks", async (req, res) => {
       .lean();
     res.json({ weeks });
   } catch (error) {
-    console.error("Weeks list error:", error);
+    log.error("API", "Weeks list error", error);
     res.status(500).json({ error: "Failed to list weeks" });
   }
 });
@@ -34,7 +35,7 @@ router.get("/admin/weeks/:date(\\d{4}-\\d{2}-\\d{2})", async (req, res) => {
     if (!weekRecord) return res.status(404).json({ error: "Week not found" });
     res.json(weekRecord);
   } catch (error) {
-    console.error("Week detail error:", error);
+    log.error("API", "Week detail error", error);
     res.status(500).json({ error: "Failed to get week" });
   }
 });

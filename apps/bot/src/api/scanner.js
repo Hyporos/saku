@@ -7,6 +7,7 @@ const { setWeekScores, snapshotNote } = require("../domain/culvert/scores.js");
 const { finalizeWeek, writeRosterDump } = require("../domain/culvert/finalize.js");
 const { BACKUPS_DIR, writeActionLog, fail } = require("./shared.js");
 const { getScanBaseData, clearScanCache } = require("./scanCache.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Bulk score entry from screenshots: OCR, matching, logging and finalizing.
@@ -51,7 +52,7 @@ router.post("/admin/scanner/scan", async (req, res) => {
       const text = await readImage({ prompt: CULVERT_SCAN_PROMPT, data: image.data, mimeType });
       entryArray = text.trim().split(/\r?\n/);
     } catch (error) {
-      console.error("Error - OCR failed:", error);
+      log.error("API", "OCR failed", error);
       return res.status(502).json({ error: error.quotaExhausted ? error.message : "Failed to analyze the image" });
     }
 
@@ -110,7 +111,7 @@ router.post("/admin/scanner/scan", async (req, res) => {
       totalScanned: saved.length + unmatched.length,
     });
   } catch (error) {
-    console.error("Scanner error:", error);
+    log.error("API", "Scanner error", error);
     res.status(500).json({ error: "An unexpected error occurred during scanning" });
   }
 });
@@ -164,7 +165,7 @@ router.post("/admin/scanner/log", async (req, res) => {
     });
     res.json({ ok: true });
   } catch (error) {
-    console.error("Scanner log error:", error);
+    log.error("API", "Scanner log error", error);
     res.status(500).json({ error: "Failed to log scan action" });
   }
 });

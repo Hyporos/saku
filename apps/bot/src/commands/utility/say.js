@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, ChannelType, MessageFlags, PermissionFlagsBits } = require("discord.js");
 const actionLogSchema = require("../../schemas/actionLogSchema.js");
 const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -92,13 +93,13 @@ module.exports = {
           actorId: interaction.user.id,
         })
         // A failed log must not report the message as failed, because it did send.
-        .catch((error) => console.error("Error - Could not record /say:", error?.message ?? error));
+        .catch((error) => log.error("CMD", "Could not record /say", error?.message ?? error));
 
       await interaction.editReply({ content: `Sent the message in ${channel.toString()}` });
     } catch (error) {
       // The old version swallowed this entirely, so a permission problem in the target channel looked
       // identical to a message Discord rejected.
-      console.error("Error - /say could not send:", error?.message ?? error);
+      log.error("CMD", "/say could not send", error?.message ?? error);
       await replyError(interaction, "Error - Message could not be sent")
         .catch(() => {});
     }

@@ -40,7 +40,7 @@ src/
   api/                the Express API the webapp consumes (see "The API" below)
   canvas/             image generation (@napi-rs/canvas)
   assets/fonts/       Karla-Regular.ttf (the panel's font), with its licence beside it (OFL.txt, SIL Open Font License 1.1)
-  lib/                genuinely generic helpers: pagination, replies (replyError), transient, actionLog, loadCommands
+  lib/                genuinely generic helpers: pagination, replies (replyError), transient, actionLog, loadCommands, log (the tagged console logger)
 ```
 
 ### Where new code goes
@@ -332,6 +332,7 @@ Import it from `domain/`; never copy it.
 | `tests/errorReplies.js` | Every error reply goes through `replyError` and is only-you in every interaction state |
 | `tests/weekLabel.js` | How a week is written for people (`formatWeek`), in UTC |
 | `tests/brand.js` | The bot's copy of the panel's colours still matches the panel's tokens |
+| `pnpm test-logs` | Every `log.<level>("TAG", …)` uses a tag listed in `lib/log.js`, and nothing in `src/` calls `console` directly |
 | `pnpm test-graph` `test-birthday` `test-starboard` | Week clamping, birthday timing, starboard |
 
 `test-chat` calls the real model, so a run costs credits (ask Brian first) and one network-flaky case can
@@ -378,6 +379,7 @@ neither declared, imported, nor a Node/JS global. That is why `acorn` is a devDe
 | The paging row the image and embed boards share (first, previous, next, last) | `createPaginationRow` in `lib/pagination.js` |
 | The panel colours Saku uses (`PANEL_COLORS`: `ACCENT`, `SUCCESS`, `DANGER`, `LAVENDER`, the cards' panel colour) and the footer icon (`SAKU_ICON`) | `config/brand.js` |
 | An error reply, only-you in every state | `replyError` in `lib/replies.js` |
+| A console line: `log.info("TAG", message, error)` (also `debug`, `warn`, `error`), with the tags listed in `TAGS`. Usage, denials and timing for every slash command are logged once in `events/interactionCreate.js` | `lib/log.js` |
 | A week written for people ("Nov 25", "Dec 31, 2025") | `formatWeek` in `domain/culvert/utils.js` |
 | Chat's daily turn cap and spend ceiling | `config/chat.js` |
 | The primary graph colour (`255,189,213`, Saku pink) | `GRAPH_COLOR` in `domain/culvert/chart.js` |

@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { log } = require("./log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -19,7 +20,7 @@ function loadCommands() {
       const filePath = path.join(dir, file);
       const command = require(filePath);
       if ("data" in command && "execute" in command) commands.push(command);
-      else console.log(`Warning - The command at ${filePath} is missing a required "data" or "execute" property`);
+      else log.warn("SERVER", `The command at ${filePath} is missing a required "data" or "execute" property`);
     }
   }
   return commands;

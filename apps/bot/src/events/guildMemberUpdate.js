@@ -1,5 +1,6 @@
 const { Events, EmbedBuilder } = require("discord.js");
 const { CHANNELS } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 const { LAVENDER } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -29,7 +30,7 @@ module.exports = {
     }
 
     // Create the log embed
-    const log = new EmbedBuilder()
+    const embed = new EmbedBuilder()
       .setColor(LAVENDER)
       .setAuthor({
         name: `${newMember.user.username}`,
@@ -47,6 +48,10 @@ module.exports = {
       });
 
     // Handle responses
-    await logChannel.send({ embeds: [log] });
+    await logChannel.send({ embeds: [embed] });
+    log.info(
+      "MEMBER",
+      `${newMember.user.username}: ${event.toLowerCase()}, ${oldMember.nickname ?? oldMember.user.username} -> ${newMember.nickname ?? newMember.user.username}`
+    );
   },
 };

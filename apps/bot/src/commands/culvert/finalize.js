@@ -3,6 +3,7 @@ const { getResetDates, formatWeek } = require("../../domain/culvert/utils.js");
 const { finalizeWeek } = require("../../domain/culvert/finalize.js");
 const { logAction } = require("../../lib/actionLog.js");
 const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -56,7 +57,7 @@ module.exports = {
         log: (entry) => logAction({ ...entry, actorId: String(interaction.user.id) }),
       });
     } catch (error) {
-      console.error("Error - /finalize failed:", error);
+      log.error("CULVERT", "/finalize failed", error);
       return replyError(interaction, "Error - Could not finalize the week. Try again");
     }
 

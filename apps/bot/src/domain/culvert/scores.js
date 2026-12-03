@@ -2,6 +2,7 @@ const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const weekSchema = require("../../schemas/weekSchema.js");
 const { nameMatch } = require("./utils.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Setting, moving and deleting a character's score for a week. Every writer goes through here: /scan
@@ -159,7 +160,7 @@ async function followSnapshot(week, changes) {
   try {
     return await syncWeekSnapshot(week, changes);
   } catch (error) {
-    console.error(`Error - Finalized week ${week} was not updated:`, error?.message ?? error);
+    log.error("CULVERT", `Finalized week ${week} was not updated`, error?.message ?? error);
     return { week, changed: false, failed: true };
   }
 }

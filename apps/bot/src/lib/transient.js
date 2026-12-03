@@ -1,4 +1,5 @@
 const Anthropic = require("@anthropic-ai/sdk");
+const { log } = require("./log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -29,7 +30,7 @@ const geminiFallbackReady = () => Boolean(process.env.GEMINI_API_KEY);
 const creditsOut = () => geminiFallbackReady() && Date.now() < creditsOutUntil;
 
 function benchCredits() {
-  if (!creditsOut()) console.error("Error - Anthropic credits are out, falling back to Gemini");
+  if (!creditsOut()) log.error("CHAT", "Anthropic credits are out, falling back to Gemini");
   creditsOutUntil = Date.now() + CREDITS_BENCH_MS;
 }
 

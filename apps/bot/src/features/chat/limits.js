@@ -1,6 +1,7 @@
 const { CHAT_DAILY_TURNS, CHAT_DAILY_USD } = require("../../config/chat.js");
 const { USERS, EMOJIS, isOwner } = require("../../config/ids.js");
 const { loadUsage, perModelUsage, memberTurns, claimPauseNotice } = require("./usage.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The daily limits on chat: turns per member, the whole bot's spend, and one turn at a time per
@@ -22,7 +23,7 @@ async function chatPaused(client) {
   if (await claimPauseNotice()) {
     const text = `Saku chat is paused for the rest of the day: today's estimated spend is $${usd.toFixed(2)}, past the $${CHAT_DAILY_USD} ceiling in config/chat.js. It comes back when the day turns over at midnight Pacific.`;
     // Not awaited: /chat has three seconds to answer, and a slow DM must not spend them.
-    client?.users?.send(USERS.OWNER, text).catch((err) => console.error("Error - Saku pause notice failed:", err?.message));
+    client?.users?.send(USERS.OWNER, text).catch((err) => log.error("CHAT", "Saku pause notice failed", err?.message));
   }
   return true;
 }

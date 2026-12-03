@@ -4,6 +4,7 @@ const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const weekSchema = require("../../schemas/weekSchema.js");
 const { getResetDates } = require("./utils.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Finalizing a week: checking who has no score, then freezing the week's snapshot. /finalize and the
@@ -139,7 +140,7 @@ function writeRosterDump(dir, week, data) {
     const files = fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
     for (const old of dumpsToPrune(files)) fs.unlinkSync(path.join(dir, old));
   } catch (error) {
-    console.error("Error - Could not prune old roster dumps:", error?.message ?? error);
+    log.error("CULVERT", "Could not prune old roster dumps", error?.message ?? error);
   }
   return name;
 }

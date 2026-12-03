@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
 const { ACCENT, DANGER, SAKU_ICON } = require("../config/brand.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -22,7 +23,7 @@ function loadChannelIps() {
     if (!Array.isArray(ips) || ips.length === 0) throw new Error("no ips listed");
     return { ips, port: Number(parsed.port) || 8585 };
   } catch (error) {
-    console.error(`Error - Could not read ${CHANNEL_IPS_FILE}: ${error.message}`);
+    log.error("LATENCY", `Could not read ${CHANNEL_IPS_FILE}`, error.message);
     return { ips: [], port: 8585 };
   }
 }
@@ -57,7 +58,7 @@ function loadMessageId() {
       return data.messageId || null;
     }
   } catch (error) {
-    console.error("Error loading latency message ID:", error);
+    log.error("LATENCY", "Could not load the latency message ID", error);
   }
   return null;
 }
@@ -343,12 +344,10 @@ function buildUnreachableEmbed(formattedTime) {
 
 // Start the latency monitor
 async function startLatencyMonitor(client) {
-  console.log("Starting High Latency Channel Monitor...");
-
   // No list means loadChannelIps already logged why. Starting a loop that pings nothing every ten
   // seconds forever would only bury that, so it stops here instead.
   if (ipAddresses.length === 0) {
-    console.error(`Error - High Latency Monitor not started: no channel IPs in ${CHANNEL_IPS_FILE}`);
+    log.error("LATENCY", `High Latency Monitor not started: no channel IPs in ${CHANNEL_IPS_FILE}`);
     return;
   }
 
@@ -368,16 +367,13 @@ async function startLatencyMonitor(client) {
 
   let postedMessage = null;
 
-  // Try to load existing message
+  // Reuse the last run's message if it is still there; a miss needs no line of its own, because the
+  // first round posts a new one and the start line says which happened.
   const savedMessageId = loadMessageId();
   if (savedMessageId) {
-    try {
-      postedMessage = await targetChannel.messages.fetch(savedMessageId);
-      console.log("Loaded existing High Latency analysis message");
-    } catch (error) {
-      console.log("Could not fetch saved message, will create new one");
-    }
+    postedMessage = await targetChannel.messages.fetch(savedMessageId).catch(() => null);
   }
+  const reused = Boolean(postedMessage);
 
   // One round: ping every channel and update the message
   const tick = async () => {
@@ -416,7 +412,7 @@ async function startLatencyMonitor(client) {
       // which left the last good embed sitting in the channel looking current, so the one state that
       // needs a human is the one nobody could see. Now it says so in the channel itself.
       const allDown = ipAddresses.length > 0 && stats.failedChannels.length === ipAddresses.length;
-      if (allDown) console.error(`High Latency Monitor: all ${ipAddresses.length} channels failed on port ${port}`);
+      if (allDown) log.error("LATENCY", `All ${ipAddresses.length} channels failed on port ${port}`);
 
       const embed = allDown
         ? buildUnreachableEmbed(formattedTime)
@@ -426,26 +422,25 @@ async function startLatencyMonitor(client) {
       if (!postedMessage) {
         postedMessage = await targetChannel.send({ embeds: [embed] });
         saveMessageId(postedMessage.id);
-        console.log("Created new High Latency analysis message");
+        log.info("LATENCY", "Created new High Latency analysis message");
       } else {
         // A message someone deleted can never be edited again. Without dropping the reference the
         // edit throws every round forever and the monitor goes quiet, so it is forgotten here and
         // the next round posts a fresh one.
         await postedMessage.edit({ embeds: [embed] }).catch((error) => {
-          console.error("High Latency Monitor: could not edit the analysis message, posting a new one:", error?.message);
+          log.error("LATENCY", "Could not edit the analysis message, posting a new one", error?.message);
           postedMessage = null;
         });
       }
     } catch (error) {
-      console.error("Error in High Latency monitor loop:", error);
+      log.error("LATENCY", "High Latency monitor loop failed", error);
     }
   };
 
   // Every 10 seconds, and once right away
   pingLoop = setInterval(tick, 10000);
+  log.info("LATENCY", `High Latency Channel Monitor started (${reused ? "reusing its existing message" : "the first round posts a new message"})`);
   tick();
-
-  console.log("High Latency Channel Monitor started successfully");
 }
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //

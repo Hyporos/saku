@@ -6,6 +6,7 @@ const { loadScoreIndex, computeStats } = require("../../domain/culvert/chart.js"
 const dayjs = require("dayjs");
 const { GAME_REFERENCE, BRANCHES, branchOf, asBranch, alnum, CLASS_SKILLS } = require("./gameData.js");
 const { searchMapleStory } = require("./wiki.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The culvert tool implementations: one context per turn that loads the roster and scores at most once,
@@ -499,7 +500,7 @@ async function runTool(name, args, ctx) {
     try {
       return await searchMapleStory(query);
     } catch (err) {
-      console.error("Error - Saku search failed:", err?.response?.data?.error?.message ?? err?.message);
+      log.error("CHAT", "Saku search failed", err?.response?.data?.error?.message ?? err?.message);
       return { query, error: "The search failed. Answer from your own knowledge and flag anything you're unsure of." };
     }
   }

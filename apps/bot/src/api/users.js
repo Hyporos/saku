@@ -5,6 +5,7 @@ const { isDiscordId, writeActionLog, fail, getGuild, getActorId } = require("./s
 const { clearScanCache } = require("./scanCache.js");
 const { unlinkCharacter } = require("../domain/culvert/roster.js");
 const { ROLES } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Guild members and their linked accounts.
@@ -123,7 +124,7 @@ router.delete("/admin/users/:id", async (req, res) => {
       await unlinkCharacter({ ownerId: userId, name, actorId, note: `Removed with user ${who}` });
     } catch (error) {
       clearScanCache();
-      console.error(`Error unlinking ${name} while deleting user ${userId}:`, error);
+      log.error("API", `Error unlinking ${name} while deleting user ${userId}`, error);
       return res.status(500).json({ error: `Could not keep a copy of ${name}, so the user was not deleted.` });
     }
   }

@@ -28,7 +28,7 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 3. He may want to look at the field edge on his phone: he chose it under 3 to 1.
 4. Optionally, a number of chat turns other than 30.
 5. The questions the rounds left: the dashboard's two unpicked questions, the scanner's panel order on a phone, Saku's "no change" image, and a look on his phone at the screens the scanner builder laid out ([Reminders](reminders.md#reminders), items 10 to 10b).
-6. The merged `/culvert` command and the ask-first logging of `/chat` are carried over from `pc-wip-2026-10-08` (decision 58): restart the bot and try them ([Reminders](reminders.md#reminders), item 12a). Whether to carry over the tagged console logger (`lib/log.js`) too.
+6. The merged `/culvert` command and the ask-first logging of `/chat` are carried over from `pc-wip-2026-10-08` (decision 58): restart the bot and try them ([Reminders](reminders.md#reminders), item 12a). The tagged console logger is carried over too (decision 59).
 7. The new lines of text and the other design checks in the [Reminders](reminders.md#reminders) (items 11 and 12), and restarting the bot so the new cards, colours and only-you errors show.
 
 ## Next

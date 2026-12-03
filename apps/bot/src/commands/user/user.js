@@ -15,6 +15,7 @@ const { getRequiredExp } = require("../../config/levels.js");
 const { createPaginationRow, nextPage } = require("../../lib/pagination.js");
 const userSchema = require("../../schemas/userSchema.js");
 const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Both subcommands live here. They used to be sibling files, which the command loader reads as
@@ -48,18 +49,21 @@ async function level(interaction) {
 
     await interaction.editReply({ files: [attachment] });
   } catch (error) {
-    console.error("Error - /user level failed:", error);
+    log.error("LEVEL", "/user level failed", error);
     await replyError(interaction, "Error - Could not retrieve user level").catch(() => {});
   }
 }
 
 // ⎯⎯ /user leaderboard ⎯⎯ //
 
+// /birthday and the /chat log prompt create a user row for someone who has never posted; those rows stay off the board.
+const RANKED = { $or: [{ level: { $gt: 1 } }, { exp: { $gt: 0 } }] };
+
 // Which page the person running the command lands on, counted in the database rather than by walking
 // the whole collection looking for them.
 async function pageOfUser(userId) {
   const me = await userSchema.findById(userId).lean();
-  if (!me) return null;
+  if (!me || (me.level <= 1 && !me.exp)) return null;
   const rank = await getDiscordUserRank(me);
   return rank && Math.ceil(rank / USERS_PER_PAGE);
 }
@@ -87,7 +91,7 @@ function paginationRows(page, maxPage, myPage, disabled = false) {
 async function fetchUsersForPage(pageNum) {
   const skip = (pageNum - 1) * USERS_PER_PAGE;
   const dbUsers = await userSchema
-    .find({})
+    .find(RANKED)
     .sort({ level: -1, exp: -1 })
     .skip(skip)
     .limit(USERS_PER_PAGE)
@@ -103,7 +107,7 @@ async function leaderboard(interaction) {
 
     let page = 1;
 
-    const totalUsers = await userSchema.countDocuments({});
+    const totalUsers = await userSchema.countDocuments(RANKED);
     if (totalUsers === 0) return interaction.editReply("-# Nobody has earned EXP yet.");
     const maxPage = Math.ceil(totalUsers / USERS_PER_PAGE) || 1;
 
@@ -186,7 +190,7 @@ async function leaderboard(interaction) {
 
         await showPage();
       } catch (err) {
-        console.error("Error - Could not switch pages: ", err);
+        log.error("LEVEL", "Could not switch pages", err);
         await replyError(i, "Error - Could not switch pages").catch(() => {});
       }
     });
@@ -197,7 +201,7 @@ async function leaderboard(interaction) {
       await interaction.editReply({ components: paginationRows(page, maxPage, myPage, true) }).catch(() => {});
     });
   } catch (error) {
-    console.error(error);
+    log.error("LEVEL", "/user rankings failed", error);
     await replyError(interaction, "Error - Could not retrieve rankings").catch(() => {});
   }
 }

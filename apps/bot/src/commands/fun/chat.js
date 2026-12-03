@@ -12,6 +12,7 @@ const userSchema = require("../../schemas/userSchema.js");
 const { replyError } = require("../../lib/replies.js");
 const { EMOJIS, CHANNELS } = require("../../config/ids.js");
 const { ACCENT } = require("../../config/brand.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The reply is only-you, so each exchange is posted to the staff log instead (decision 58). A
@@ -157,10 +158,10 @@ module.exports = {
       // The answer is already in front of them; a log that failed must not turn a finished chat into an
       // error.
       await logExchange(interaction, message, reply, attachment).catch((err) =>
-        console.error("Error - /chat could not log the exchange:", err?.message ?? err)
+        log.error("CHAT", "/chat could not log the exchange", err?.message ?? err)
       );
     } catch (err) {
-      console.error("Error - /chat failed:", err);
+      log.error("CHAT", "/chat failed", err);
       // Guarded: if the failure was the interaction itself timing out, the edit throws too, and that
       // second throw is what actually reached the console as an unhandled rejection.
       await replyError(interaction, "Error - Saku's brain short-circuited. Try again in a moment.").catch(() => {});

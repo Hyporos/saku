@@ -2,6 +2,7 @@ const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const fs = require("node:fs");
 const path = require("node:path");
 const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Swaps a command's code out without restarting the bot. It reloads the HANDLER only: anything that
@@ -84,7 +85,7 @@ module.exports = {
       // Put the working copy back, so a bad edit costs nothing: the command keeps running the version
       // it had before rather than disappearing.
       if (cached) require.cache[resolved] = cached;
-      console.error(error);
+      log.error("CMD", `/reload could not reload /${command.data.name}`, error);
       await replyError(interaction, `Error - Could not reload the command \`/${command.data.name}\`:\n\`${error.message}\``);
     }
   },

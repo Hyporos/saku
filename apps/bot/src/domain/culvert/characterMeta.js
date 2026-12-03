@@ -1,5 +1,6 @@
 const characterMetaSchema = require("../../schemas/characterMetaSchema.js");
 const { normalizeName, lookupRankings } = require("./utils.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Character class and level from the public Nexon rankings, cached in memory and in Mongo. Saku's
@@ -39,7 +40,7 @@ async function storeCharacterMeta(name, entry) {
   const prev = entry.error ? META_CACHE.get(_id) : null;
   const doc = { name, job: prev?.job ?? null, level: prev?.level ?? null, found: prev?.found ?? false, error: false, ...entry, updatedAt: new Date() };
   META_CACHE.set(_id, doc);
-  await characterMetaSchema.updateOne({ _id }, { $set: doc }, { upsert: true }).catch((err) => console.error("Error - Saku meta write failed:", err?.message));
+  await characterMetaSchema.updateOne({ _id }, { $set: doc }, { upsert: true }).catch((err) => log.error("CULVERT", "Saku meta write failed", err?.message));
 }
 
 async function loadCharacterMeta(names) {
@@ -102,7 +103,7 @@ async function fillCharacterMeta(names) {
   } finally {
     filling = false;
   }
-  if (fetched || failed) console.log(`Saku roster class data: ${fetched} fetched, ${failed} failed`);
+  if (fetched || failed) log.info("CULVERT", `Saku roster class data: ${fetched} fetched, ${failed} failed`);
 }
 
 module.exports = { metaFor, fetchRanking, loadCharacterMeta, warmCharacterMeta, fillCharacterMeta };

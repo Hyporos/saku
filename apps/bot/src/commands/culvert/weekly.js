@@ -26,6 +26,7 @@ const {
 } = require("../../domain/culvert/chart.js");
 const { isBee, EMOJIS } = require("../../config/ids.js");
 const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -248,7 +249,7 @@ module.exports = {
           }
           await i.editReply(buildStatsPanel(view));
         } catch (err) {
-          console.error("Error - /weekly stats interaction failed:", err);
+          log.error("CULVERT", "/weekly stats interaction failed", err);
         }
       });
 
@@ -327,7 +328,7 @@ module.exports = {
           lastUrl = rendered.url;
           await i.editReply(buildGraphPanel({ ...state, imageUrl: lastUrl }));
         } catch (err) {
-          console.error("Error - /weekly graph interaction failed:", err);
+          log.error("CULVERT", "/weekly graph interaction failed", err);
         }
       });
 

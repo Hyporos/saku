@@ -1,4 +1,5 @@
 const { CLASS_SKILLS } = require("./gameData.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The fabrication guards: numbers and names in a reply checked against what the turn actually looked up,
@@ -277,7 +278,7 @@ function cutSentencesNaming(text, tokens, label) {
     .filter((line, i) => line.length > 0 || lines[i].trim().length === 0)
     .join("\n")
     .trim();
-  console.warn(`Saku ${label}: ${tokens.join(", ")} cut from the reply`);
+  log.warn("CHAT", `Saku ${label}: ${tokens.join(", ")} cut from the reply`);
   return kept.length >= 20 ? kept : "I don't have that one to hand, let me go and check.";
 }
 

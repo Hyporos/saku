@@ -2,6 +2,7 @@ const Anthropic = require("@anthropic-ai/sdk");
 const { GoogleGenAI } = require("@google/genai");
 const { isTransient, isOutOfCredits, geminiFallbackReady, creditsOut, benchCredits } = require("../../lib/transient.js");
 require("dotenv").config();
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Shared screenshot reader for /scan, /culvertping, /character group and the webapp scan route.
@@ -206,12 +207,12 @@ async function readWithClaude({ prompt, data, mimeType = "image/png" }) {
         lastError = err;
         if (!err?.retryable && !isTransient(err)) throw err;
         if (attempt < attempts) {
-          console.warn(`Saku OCR: ${modelId} busy, retrying in ${RETRY_DELAY_MS}ms (attempt ${attempt} of ${attempts})`);
+          log.warn("SCAN", `${modelId} busy, retrying in ${RETRY_DELAY_MS}ms (attempt ${attempt} of ${attempts})`);
           await sleep(RETRY_DELAY_MS);
           continue;
         }
         cooldowns.set(modelId, Date.now() + COOLDOWN_MS);
-        console.warn(`Error - OCR model ${modelId} unavailable, trying the next one (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+        log.warn("SCAN", `OCR model ${modelId} unavailable, trying the next one (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
       }
     }
   }
@@ -235,7 +236,7 @@ async function readWithGemini({ prompt, data, mimeType = "image/png" }) {
       if (!isTransient(err)) throw err;
       lastError = err;
     }
-    console.warn(`Error - OCR model ${modelId} unavailable on the Gemini fallback, trying the next one (${(lastError?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+    log.warn("SCAN", `OCR model ${modelId} unavailable on the Gemini fallback, trying the next one (${(lastError?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
   }
   throw busyError(lastError);
 }

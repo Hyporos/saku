@@ -4,7 +4,7 @@ Last updated: 2026-12-02
 
 What was decided for Saku, why, and what was rejected. Numbered, newest at the bottom; never renumber. Anything waiting on Brian goes under [Open decisions](#open-decisions) at the end: agents never decide those, and never treat one as picked.
 
-Decision 1 is the 2026-11-28 workflow change. Decisions 2 to 8 were written down the same day from choices the repo already recorded; decisions 9 to 33 are Brian's calls on the audit. Decisions 34 and 35 came after, from his hosting and archived characters requests; 36 to 42 are his answers on the Saku next steps and Hard to read text pages; 43 is the 2026-12-01 rule for small inconsistent details; 44 to 57 are his picks on the fourteen design rounds (2026-12-02); 58 is his PC's /culvert merge and /chat logging, carried over.
+Decision 1 is the 2026-11-28 workflow change. Decisions 2 to 8 were written down the same day from choices the repo already recorded; decisions 9 to 33 are Brian's calls on the audit. Decisions 34 and 35 came after, from his hosting and archived characters requests; 36 to 42 are his answers on the Saku next steps and Hard to read text pages; 43 is the 2026-12-01 rule for small inconsistent details; 44 to 57 are his picks on the fourteen design rounds (2026-12-02); 58 is his PC's /culvert merge and /chat logging, carried over; 59 his PC's tagged logger.
 
 ## How to add one
 

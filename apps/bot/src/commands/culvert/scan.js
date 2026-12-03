@@ -10,6 +10,7 @@ const { isBee } = require("../../config/ids.js");
 const { clearScanCache } = require("../../api/scanCache.js");
 const { replyError } = require("../../lib/replies.js");
 require("dotenv").config();
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -138,7 +139,7 @@ module.exports = {
       const text = await readImage({ prompt: CULVERT_SCAN_PROMPT, ...image });
       lines = text.trim().split(/\r?\n/);
     } catch (error) {
-      console.error("Error - OCR failed:", error);
+      log.error("SCAN", "OCR failed", error);
       return replyError(interaction, error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
     }
 
@@ -164,6 +165,16 @@ module.exports = {
       logAction({ ...entry, actorId: String(interaction.user.id) })
     );
     clearScanCache(); // the webapp scanner caches the roster, scores and mappings too
+
+    const saved = result.rows.filter((r) => r.status === "saved");
+    const unread = saved.filter((r) => r.isNaN).length;
+    const unmatched = result.rows.filter((r) => r.status === "notFound" || r.status === "ambiguous").length;
+    log.info(
+      "SCAN",
+      `${saved.length - unread}/${result.rows.length} scores submitted for ${selectedWeek}` +
+        `${unmatched ? `, ${unmatched} unmatched` : ""}${unread ? `, ${unread} unreadable` : ""}` +
+        `${result.checks.length ? `, ${result.checks.length} held for a check` : ""}${learned.length ? `, ${learned.length} mains learned` : ""}`
+    );
 
     await updateProgress(100, "Submitting scores…");
 

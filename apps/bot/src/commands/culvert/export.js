@@ -3,6 +3,7 @@ const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const { formatWeek } = require("../../domain/culvert/utils.js");
 const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -99,7 +100,7 @@ module.exports = {
         files: [attachment],
       });
     } catch (error) {
-      console.error("Error - Data could not be successfully exported", error);
+      log.error("CULVERT", "Data could not be successfully exported", error);
       await replyError(interaction, "Error - Data could not be successfully exported").catch(() => {});
     }
   },

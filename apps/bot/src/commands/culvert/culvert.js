@@ -44,6 +44,7 @@ const { replyError } = require("../../lib/replies.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 dayjs.extend(utc);
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Everything a member does with culvert, under one command: /culvert gpq, graph, graphcolor, profile
@@ -140,6 +141,10 @@ async function gpqExecute(interaction) {
 
   // Handle Responses
   const isNewPB = scoreOption > bestScore;
+  log.info(
+    "CULVERT",
+    `${character.name} ${created ? "scored" : "updated to"} ${scoreOption.toLocaleString()} for ${reset}${isNewPB ? " (personal best)" : ""}`
+  );
 
   await interaction.reply(
     created
@@ -487,7 +492,7 @@ async function graphExecute(interaction) {
       lastNote = r.error ?? null;
       await i.editReply(buildCharPanel(state, characters, { imageUrl: r.url, note: r.error }));
     } catch (err) {
-      console.error("Error - /culvert graph interaction failed:", err);
+      log.error("CULVERT", "/culvert graph interaction failed", err);
     }
   });
 
@@ -637,7 +642,7 @@ async function graphColorExecute(interaction) {
         return i.editReply(buildColorPanel(state, { imageUrl: lastUrl }));
       }
     } catch (err) {
-      console.error("Error - /culvert graphcolor interaction failed:", err);
+      log.error("CULVERT", "/culvert graphcolor interaction failed", err);
     }
   });
 
@@ -755,7 +760,7 @@ async function profileExecute(interaction) {
   try {
     ranked = await fetchRanking(character.name);
   } catch (error) {
-    console.error("Error - /culvert profile could not reach the rankings:", error?.message ?? error);
+    log.error("CULVERT", "/culvert profile could not reach the rankings", error?.message ?? error);
   }
 
   // `"prefix" + value || fallback` reads as `("prefix" + value) || fallback`, and a prefixed string
@@ -1025,7 +1030,7 @@ async function rankingsExecute(interaction) {
 
       await i.editReply(view());
     } catch (err) {
-      console.error("Error - /culvert rankings interaction failed:", err);
+      log.error("CULVERT", "/culvert rankings interaction failed", err);
     }
   });
 

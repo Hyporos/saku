@@ -1,6 +1,7 @@
 const { Events } = require("discord.js");
 const { syncStarboard, isStarEmoji, fetchFullReaction, starRejection, rejectStar, STARBOARD_CHANNEL_ID } = require("../domain/starboard.js");
 const { recallTurn, formatTurnUsage, explainTurn, onCooldown, canChat, chatPaused } = require("../features/chat/index.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -60,7 +61,7 @@ module.exports = {
     try {
       if (await handleSakuReaction(reaction, user)) return;
     } catch (error) {
-      console.error("Error - Saku reaction handler failed:", error);
+      log.error("CHAT", "Saku reaction handler failed", error);
       return;
     }
     if (!isStarEmoji(reaction.emoji)) return;

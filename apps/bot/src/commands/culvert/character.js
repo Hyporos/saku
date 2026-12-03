@@ -30,12 +30,20 @@ const { planGroup, parseGroupList, GROUP_SIZE } = require("../../domain/culvert/
 const { readImage, fetchAttachment, attachmentProblem, GROUP_LIST_PROMPT } = require("../../features/scan/ocr.js");
 const { CHANNELS, isBee } = require("../../config/ids.js");
 const { clearScanCache } = require("../../api/scanCache.js");
-const { logAction } = require("../../lib/actionLog.js");
+const { logAction: recordAction } = require("../../lib/actionLog.js");
 const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Every operation that edits the roster, in one place: they all resolve a character the same way, all
 // write to the same collections, and all log the same shape.
+
+// Every roster change goes through here, so its console line is written once rather than in each
+// subcommand. The action log row is the lasting record; the line puts it in the live log.
+const logAction = (entry) => {
+  log.info("CULVERT", `${entry.action} ${entry.target}${entry.details ? ` - ${entry.details}` : ""}`);
+  return recordAction(entry);
+};
 
 // How far back a restore can reach, matching the action log's own expiry.
 const RESTORE_WINDOW_DAYS = 90;
@@ -67,7 +75,7 @@ async function resolveName(interaction, name, override, label, canOverride = tru
       }`
     );
   } catch (error) {
-    console.error(`Error - /character ${label} could not reach the rankings:`, error?.message ?? error);
+    log.error("CULVERT", `/character ${label} could not reach the rankings`, error?.message ?? error);
     await replyError(interaction,
       `Error - The rankings could not be reached right now. Try again shortly${canOverride ? ", or use `override`" : ""}`
     );
@@ -228,7 +236,7 @@ async function link(interaction) {
     .send(
       `Welcome to Saku, ${userOption}! Your character **${resolvedName}** has just been linked to Saku's official discord bot.\n\nIn the ${culvertChannel} channel, you can view your culvert progression with various commands, such as \`/culvert profile\` and \`/culvert graph\`.\n\nSubmit your weekly scores with the \`/culvert gpq\` command if you wish to view your stats early, otherwise they will be automatically submitted by the end of the week.\n\nTo learn more, use the \`/help\` command.`
     )
-    .catch((error) => console.error("Error - Could not post the welcome message:", error?.message ?? error));
+    .catch((error) => log.error("CULVERT", "Could not post the welcome message", error?.message ?? error));
 }
 
 // ⎯⎯ unlink ⎯⎯ //
@@ -482,7 +490,7 @@ async function changeid(interaction) {
       components: [],
     });
   } catch (error) {
-    console.error("Error - Could not change user ID:", error);
+    log.error("CULVERT", "Could not change user ID", error);
     await replyError(interaction, {
       content:
         `Error - The move failed part way through. Nothing was lost: a full copy of **${oldUser.username}**'s data ` +
@@ -616,7 +624,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
     const image = await fetchAttachment(screenshot);
     read = parseGroupList(await readImage({ prompt: GROUP_LIST_PROMPT, ...image }));
   } catch (error) {
-    console.error("Error - /character group could not read the screenshot:", error);
+    log.error("SCAN", "/character group could not read the screenshot", error);
     return replyError(interaction, error.quotaExhausted ? "Error - The image reader is busy right now. Give it a minute and try again" : "Error - Failed to read the screenshot");
   }
 
@@ -634,7 +642,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
     try {
       found = await lookupOnRankings(name);
     } catch (error) {
-      console.error("Error - /character group could not reach the rankings:", error?.message ?? error);
+      log.error("CULVERT", "/character group could not reach the rankings", error?.message ?? error);
       return replyError(interaction, "Error - The rankings could not be reached right now. Try again shortly");
     }
     if (!found) dropped.push(`**${name}** (not on the rankings)`);
@@ -710,7 +718,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
       const previous = fresh.find((user) => String(user._id) === target.id)?.group ?? null;
       await saveGroup(interaction, { target, plan, previous, whose, quiet });
     } catch (error) {
-      console.error("Error - /character group could not save from the screenshot:", error);
+      log.error("CULVERT", "/character group could not save from the screenshot", error);
       await replyError(interaction, { content: "Error - Could not save the group", components: [] }).catch(() => {});
     }
   });
@@ -994,7 +1002,7 @@ module.exports = {
     try {
       return await SUBCOMMANDS[sub](interaction);
     } catch (error) {
-      console.error(`Error - /character ${sub} failed:`, error);
+      log.error("CULVERT", `/character ${sub} failed`, error);
       await replyError(interaction, `Error - Could not complete \`/character ${sub}\``).catch(() => {});
     }
   },

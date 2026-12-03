@@ -151,6 +151,7 @@ Names and a line each are in `apps/bot/.env.example` and `apps/webapp/.env.examp
 | bot | `ANTHROPIC_API_KEY` | Chat and the screenshot reader (read by the SDK) | Chat and scans fail |
 | bot | `ANTHROPIC_WORKSPACE_ID` | Sent as the `anthropic-workspace-id` header, needed when the key is not scoped to one workspace | With such a key every request fails: chat says "Saku's brain short-circuited" and scans fail |
 | bot | `GEMINI_API_KEY` | Fallback while the Anthropic credits are out | An empty balance shows as an error |
+| bot | `LOG_LEVEL` | Lowest console log level printed: `debug`, `info`, `warn`, `error` or `silent` | `info` |
 | bot | `LATENCY_MONITOR` | `off` skips the channel latency monitor, for a machine that should not post to it (the PC) | The monitor runs |
 | bot | `SAKU_CHAT_MODEL`, `SAKU_THINKING_LEVEL`, `SAKU_CHAT_DEBUG` | Chat model, effort, debug logging | Defaults |
 | webapp | `SESSION_SECRET` | Signs the login cookie | Refuses to start in production |
@@ -197,6 +198,10 @@ Decision 13, for running apart, where the API is plain HTTP on a public port. Th
 2. From any machine: `curl https://<your hostname>/health` should answer. If it fails while the tunnel is healthy, check `http://localhost:25637/health` on the host.
 3. Vercel, the Saku project, Settings, Environment Variables: set `BOT_API_URL` to `https://<your hostname>` (no trailing slash) for Production and redeploy the site. Then try a panel page.
 4. To close the open port, run the two together on the host ([Together on Sparked Host](#together-on-sparked-host)): the API then listens on localhost only.
+
+## The panel from the PC
+
+`scripts/panel.mjs` talks to the Sparked Host panel's client API from the PC: status, power, the live console, a console command, startup variables, files and reinstall (which pulls from GitHub on this panel). It reads `SPARKED_API_KEY` (panel, API Credentials) and `SPARKED_SERVER_ID` from the git-ignored `.env` at the repo root; run it with no argument for the list. Startup variables that look secret are shown as set or not, never their values.
 
 ## Not written down yet (for Brian)
 

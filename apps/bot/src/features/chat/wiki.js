@@ -1,5 +1,6 @@
 const axios = require("axios");
 const { alnum } = require("./gameData.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // MapleStory Wiki lookups behind the searchMapleStory tool, cached for a few hours.
@@ -151,7 +152,7 @@ async function searchMapleStory(query) {
           const sections = await wikiSections(hit.title, query).catch(() => []);
           return { title: hit.title, url, excerpt: wikiExcerpt(text, query, sections.length ? 700 : 1400), sections };
         } catch (err) {
-          console.error("Error - Saku wiki page fetch failed:", hit.title, err?.message);
+          log.error("CHAT", `Saku wiki page fetch failed: ${hit.title}`, err?.message);
           return null;
         }
       })
