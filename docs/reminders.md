@@ -11,7 +11,7 @@ What blocks a deploy first, then what to check right after it, then what waits o
 **`main` moves when you say go** (decision 29), after the first three items: `SESSION_SECRET` on Vercel, the dedupe dry run read, and the bot updated first. Nothing is built for it; say "go" when they are done.
 
 1. **Before the deploy: `SESSION_SECRET` is set** wherever the webapp runs: Vercel (the Saku project, Settings, Environment Variables, Production), and the host's variables if you co-host (the switch to the host item). The server refuses to start in production without it. If it is missing, add a long random value (for example the output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, run on the PC, never pasted in a chat). The login is a signed cookie (decision 14), so **everyone signed in is signed out once** when this deploys, and again if the value changes. Send back: "SESSION_SECRET set".
-2. **Before anything writes: run the week-score dedupe as a dry run and read its list.**
+2. **Before anything writes: run the week-score dedupe as a dry run and read its list.** Ran on the PC 2026-12-02: both lists empty, nothing to clean.
    1. On the PC, in the repo, with the bot's `.env` in place (it only reads): `pnpm --filter bot dedupe-week-scores`.
    2. Read the two lists: weeks where every copy has the same score (it can remove the extras), and weeks whose copies differ (you settle those by hand in the panel's score editor).
    3. Send back: "dedupe list OK" or what looks wrong. Only after that, `pnpm --filter bot dedupe-week-scores -- --apply` removes the same-score extras. It is safe to run twice.

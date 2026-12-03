@@ -26,7 +26,9 @@
     "test-event": "node --disable-warning=DEP0040 tests/event.js",
     "test-starboard-race": "node --disable-warning=DEP0040 tests/starboardRace.js",
     "test-birthdays": "node --disable-warning=DEP0040 tests/birthdays.js",
-    "test-anniversary": "node --disable-warning=DEP0040 tests/anniversary.js"
+    "test-anniversary": "node --disable-warning=DEP0040 tests/anniversary.js",
+    "test-ocr": "node --disable-warning=DEP0040 tests/ocr.js",
+    "test-levels": "node --disable-warning=DEP0040 tests/levels.js"
   },
   "keywords": [],
   "author": "",

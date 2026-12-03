@@ -22,8 +22,7 @@ const EDGE = 4;
 
 // The scanned side is normalized with the same folding used everywhere else names are compared, so
 // there is one answer to "are these the same name" rather than one per caller. It also strips accents,
-// which only ever helps here: a linked name cannot contain one (link rejects anything outside
-// [A-Za-z0-9]), so the only accents in play are ones OCR invented.
+// so an accented linked name still matches an OCR read that dropped or invented the accent.
 const fold = (value) => normalizeName(value);
 
 // A name read with trailing dots was cut off by the guild list.

@@ -7,6 +7,10 @@
     {
       "source": "/bot/(.*)",
       "destination": "/api/index"
+    },
+    {
+      "source": "/((?!api/|assets/).*)",
+      "destination": "/index.html"
     }
   ]
 }

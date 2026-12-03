@@ -29,7 +29,12 @@ const BUSY_MESSAGE = "Error - Every image model is busy or down right now. Give 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const cooldowns = new Map();
 // The retry loop below owns retries, so the SDK's own are off. The key comes from ANTHROPIC_API_KEY.
-const client = new Anthropic({ timeout: 60000, maxRetries: 0 });
+// The key is not scoped to a workspace, so without the workspace header every request is a 400.
+const client = new Anthropic({
+  timeout: 90000,
+  maxRetries: 0,
+  defaultHeaders: process.env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } : undefined,
+});
 
 // Only used when the Anthropic balance is empty: the reader this replaced, at the same settings.
 const GEMINI_CHAIN = ["gemini-3.5-flash", "gemini-3.6-flash"];

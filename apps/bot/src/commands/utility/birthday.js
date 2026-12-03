@@ -68,16 +68,17 @@ module.exports = {
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
   async execute(interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const sub = interaction.options.getSubcommand();
 
     if (sub === "clear") {
       const existing = await userSchema.findById(interaction.user.id, "birthdayMonth").lean();
       if (!existing?.birthdayMonth) {
-        return interaction.reply({ content: "You don't have a birthday saved.", flags: MessageFlags.Ephemeral });
+        return interaction.editReply({ content: "You don't have a birthday saved." });
       }
       // The announced year stays, so clearing and setting it again can't bring a second announcement.
       await userSchema.updateOne({ _id: interaction.user.id }, { $unset: { birthdayMonth: "" } });
-      return interaction.reply({ content: "Removed your birthday", flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: "Removed your birthday" });
     }
 
     const month = interaction.options.getInteger("month");
@@ -95,9 +96,8 @@ module.exports = {
 
     const alreadyWished = existing?.birthdayAnnouncedYear === dayjs().tz(BIRTHDAY_TZ).year();
 
-    await interaction.reply({
+    await interaction.editReply({
       content: `Set your birthday to **${name}**. ${announcementTiming(month, alreadyWished)}`,
-      flags: MessageFlags.Ephemeral,
     });
   },
 };

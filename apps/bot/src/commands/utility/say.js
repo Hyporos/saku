@@ -64,13 +64,15 @@ module.exports = {
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
   async execute(interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
     // Parse the command arguments
     const message = interaction.options.getString("message");
     const channel = interaction.options.getChannel("channel");
 
     const refused = await refusalFor(channel, interaction.member);
     if (refused) {
-      await interaction.reply({ content: refused, flags: MessageFlags.Ephemeral });
+      await interaction.editReply({ content: refused });
       return;
     }
 
@@ -92,10 +94,7 @@ module.exports = {
         // A failed log must not report the message as failed, because it did send.
         .catch((error) => console.error("Error - Could not record /say:", error?.message ?? error));
 
-      await interaction.reply({
-        content: `Sent the message in ${channel.toString()}`,
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.editReply({ content: `Sent the message in ${channel.toString()}` });
     } catch (error) {
       // The old version swallowed this entirely, so a permission problem in the target channel looked
       // identical to a message Discord rejected.

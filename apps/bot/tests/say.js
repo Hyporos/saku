@@ -53,7 +53,8 @@ const run = async (channel, message = "hello") => {
     member: BEE,
     guild,
     options: { getString: () => message, getChannel: () => channel },
-    reply: async (p) => replies.push(p.content),
+    deferReply: async () => {},
+    editReply: async (p) => replies.push(p.content),
   });
   return replies[0] ?? "";
 };

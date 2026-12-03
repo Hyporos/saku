@@ -42,7 +42,8 @@ const interaction = (sub, month, userId) => {
   return {
     user: { id: userId },
     options: { getSubcommand: () => sub, getInteger: () => month },
-    reply: async (p) => replies.push(p),
+    deferReply: async () => {},
+    editReply: async (p) => replies.push(p),
     replies,
   };
 };

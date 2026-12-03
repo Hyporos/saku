@@ -63,7 +63,8 @@ const run = async (sub, month = null) => {
   await birthday.execute({
     user: { id: MEMBER },
     options: { getSubcommand: () => sub, getInteger: () => month },
-    reply: async (p) => replies.push(p.content),
+    deferReply: async () => {},
+    editReply: async (p) => replies.push(p.content),
   });
   return replies[0] ?? "";
 };

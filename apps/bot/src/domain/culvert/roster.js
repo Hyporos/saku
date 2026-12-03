@@ -11,8 +11,12 @@ const { logAction } = require("../../lib/actionLog.js");
 // once renamed only the character itself, so its scan exceptions, group and finalized weeks kept
 // pointing at a name that no longer existed.
 
-// MapleStory names are alphanumeric. Checked before anything reaches the database or the rankings API.
-const VALID_NAME = /^[A-Za-z0-9]{2,13}$/;
+// MapleStory names are letters and digits in any script (Beár is real). Checked before anything reaches the database or the rankings API.
+const VALID_NAME = /^[\p{L}\p{Nd}]{2,13}$/u;
+
+// Nexon answers only for the composed form, so a name typed decomposed (a Mac, a pasted nickname) is composed first.
+const canonicalName = (name) => String(name ?? "").normalize("NFC");
+const isValidCharacterName = (name) => VALID_NAME.test(canonicalName(name));
 
 // GMS opened in May 2005, so nothing predates it and nothing can join in the future.
 const GAME_LAUNCH = "2005-05-11";
@@ -196,6 +200,8 @@ async function restoreSnapshot(entry, actorId) {
 
 module.exports = {
   VALID_NAME,
+  canonicalName,
+  isValidCharacterName,
   GAME_LAUNCH,
   STORED_DATE,
   UNLINK_ACTION,

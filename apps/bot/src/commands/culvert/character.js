@@ -14,7 +14,8 @@ const userSchema = require("../../schemas/userSchema.js");
 const starboardSchema = require("../../schemas/starboardSchema.js");
 const { nameMatch, getResetDates, validWeek, lookupRankings, formatWeek, MAX_SCORE } = require("../../domain/culvert/utils.js");
 const {
-  VALID_NAME,
+  canonicalName,
+  isValidCharacterName,
   UNLINK_ACTION,
   memberSinceFrom,
   linkCharacter,
@@ -164,14 +165,14 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 // ⎯⎯ link ⎯⎯ //
 
 async function link(interaction) {
-  const nameOption = interaction.options.getString("character");
+  const nameOption = canonicalName(interaction.options.getString("character"));
   const userOption = interaction.options.getUser("discord_user");
   const memberSinceOption = interaction.options.getString("member_since");
   const override = interaction.options.getBoolean("override") ?? false;
 
-  if (!VALID_NAME.test(nameOption)) {
+  if (!isValidCharacterName(nameOption)) {
     return replyError(interaction,
-      `Error - **${nameOption}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
+      `Error - **${nameOption}** is not a valid character name. Names are 2-13 letters or numbers (accents are fine), nothing else`
     );
   }
 
@@ -319,13 +320,13 @@ async function restore(interaction) {
 // ⎯⎯ rename ⎯⎯ //
 
 async function rename(interaction) {
-  const oldNameOption = interaction.options.getString("old_name");
-  const newNameOption = interaction.options.getString("new_name");
+  const oldNameOption = canonicalName(interaction.options.getString("old_name"));
+  const newNameOption = canonicalName(interaction.options.getString("new_name"));
   const override = interaction.options.getBoolean("override") ?? false;
 
-  if (!VALID_NAME.test(newNameOption)) {
+  if (!isValidCharacterName(newNameOption)) {
     return replyError(interaction,
-      `Error - **${newNameOption}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
+      `Error - **${newNameOption}** is not a valid character name. Names are 2-13 letters or numbers (accents are fine), nothing else`
     );
   }
 
@@ -625,7 +626,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
 
   const names = [];
   for (const name of candidates.slice(0, GROUP_SIZE)) {
-    if (!VALID_NAME.test(name)) {
+    if (!isValidCharacterName(name)) {
       dropped.push(`**${name}** (not a valid name)`);
       continue;
     }
@@ -783,11 +784,11 @@ async function group(interaction) {
   }
 
   // ⎯⎯ Set ⎯⎯ //
-  const typed = [mainOption, ...altOptions].filter(Boolean);
-  const invalid = typed.find((name) => !VALID_NAME.test(name));
+  const typed = [mainOption, ...altOptions].filter(Boolean).map(canonicalName);
+  const invalid = typed.find((name) => !isValidCharacterName(name));
   if (invalid) {
     return replyError(interaction,
-      `Error - **${invalid}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
+      `Error - **${invalid}** is not a valid character name. Names are 2-13 letters or numbers (accents are fine), nothing else`
     );
   }
   const twice = typed.find((name, i) => typed.findIndex((other) => other.toLowerCase() === name.toLowerCase()) !== i);

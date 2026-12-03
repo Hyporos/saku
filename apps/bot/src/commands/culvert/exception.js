@@ -32,6 +32,9 @@ module.exports = {
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
   async execute(interaction) {
+    // The lookups below can outlast Discord's 3 seconds; an error clears this public placeholder (replyError).
+    await interaction.deferReply();
+
     // Parse the command arguments
     const nameOption = interaction.options.getString("name");
     const exceptionOption = interaction.options.getString("exception");
@@ -66,6 +69,6 @@ module.exports = {
       actorId: String(interaction.user.id),
     });
 
-    await interaction.reply(`Set **${exceptionOption}** as an exception for **${linkedName}**`);
+    await interaction.editReply(`Set **${exceptionOption}** as an exception for **${linkedName}**`);
   },
 };

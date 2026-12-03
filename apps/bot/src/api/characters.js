@@ -3,7 +3,8 @@ const culvertSchema = require("../schemas/culvertSchema.js");
 const actionLogSchema = require("../schemas/actionLogSchema.js");
 const { lookupRankings } = require("../domain/culvert/utils.js");
 const {
-  VALID_NAME,
+  canonicalName,
+  isValidCharacterName,
   UNLINK_ACTION,
   memberSinceFrom,
   linkCharacter,
@@ -43,10 +44,10 @@ async function rankedName(name) {
 router.post("/admin/characters", async (req, res) => {
   try {
     const userId = String(req.body?.userId ?? "").trim();
-    const typedName = String(req.body?.name ?? "").trim();
+    const typedName = canonicalName(String(req.body?.name ?? "").trim());
     const memberSince = memberSinceFrom(String(req.body?.memberSince ?? "").trim());
 
-    if (!isDiscordId(userId) || !VALID_NAME.test(typedName)) {
+    if (!isDiscordId(userId) || !isValidCharacterName(typedName)) {
       return res.status(400).json({ error: "Invalid character payload" });
     }
     if (!memberSince.date) return res.status(400).json({ error: "Invalid memberSince date" });
@@ -72,12 +73,12 @@ router.post("/admin/characters", async (req, res) => {
 router.patch("/admin/characters/:userId/:name", async (req, res) => {
   try {
     if (!isDiscordId(req.params.userId)) return res.status(400).json({ error: "Invalid user id" });
-    const nextName = String(req.body?.name ?? "").trim();
+    const nextName = canonicalName(String(req.body?.name ?? "").trim());
     const memberSince = String(req.body?.memberSince ?? "");
     const graphColor = typeof req.body?.graphColor === "string" ? req.body.graphColor : undefined;
     const currentName = String(req.params.name ?? "");
 
-    if (!VALID_NAME.test(nextName)) return res.status(400).json({ error: "Invalid character name" });
+    if (!isValidCharacterName(nextName)) return res.status(400).json({ error: "Invalid character name" });
     if (memberSince && !isIsoDate(memberSince) && !isStoredDate(memberSince)) {
       return res.status(400).json({ error: "Invalid memberSince date" });
     }
@@ -89,9 +90,9 @@ router.patch("/admin/characters/:userId/:name", async (req, res) => {
       return res.status(400).json({ error: "Invalid graph color" });
     }
 
-    const canonicalName = nextName.toLowerCase() !== currentName.toLowerCase() ? await rankedName(nextName) : nextName;
+    const finalName = nextName.toLowerCase() !== currentName.toLowerCase() ? await rankedName(nextName) : nextName;
 
-    const safeNextName = escapeRegex(canonicalName);
+    const safeNextName = escapeRegex(finalName);
     const safeCurrentName = escapeRegex(currentName);
 
     const existingOwner = await culvertSchema.findOne(
@@ -111,7 +112,7 @@ router.patch("/admin/characters/:userId/:name", async (req, res) => {
     const isSameCharacterRename = !!duplicateDoc &&
       String(duplicateDoc._id) === String(req.params.userId) &&
       duplicateDoc.characters?.some((c) => c.name?.toLowerCase() === currentName.toLowerCase()) &&
-      canonicalName.toLowerCase() === currentName.toLowerCase();
+      finalName.toLowerCase() === currentName.toLowerCase();
 
     if (duplicateDoc && !isSameCharacterRename) {
       return res.status(409).json({ error: "Character name already exists" });
@@ -126,16 +127,16 @@ router.patch("/admin/characters/:userId/:name", async (req, res) => {
     );
 
     // The scan exceptions, groups and finalized weeks follow the name, as /character rename does.
-    const nameChanged = existingChar.name !== canonicalName;
+    const nameChanged = existingChar.name !== finalName;
     if (nameChanged) {
-      await renameCharacter(existingChar.name, canonicalName);
+      await renameCharacter(existingChar.name, finalName);
       clearScanCache();
     }
     const memberSinceChanged = existingChar.memberSince !== nextMemberSince;
     const graphColorChanged = existingChar.graphColor !== nextGraphColor;
 
     const detailsParts = [];
-    if (nameChanged) detailsParts.push(`Renamed from ${existingChar.name} to ${canonicalName}`);
+    if (nameChanged) detailsParts.push(`Renamed from ${existingChar.name} to ${finalName}`);
     if (memberSinceChanged) detailsParts.push(`Member Since updated from ${existingChar.memberSince || "-"} to ${nextMemberSince || "-"}`);
     if (graphColorChanged) {
       detailsParts.push(
@@ -331,8 +332,8 @@ router.get("/admin/archived-characters", async (req, res) => {
 // the refusal in the command's words.
 router.post("/admin/archived-characters/:name/restore", async (req, res) => {
   try {
-    const name = String(req.params.name ?? "").trim();
-    if (!VALID_NAME.test(name)) return res.status(400).json({ error: "Invalid character name" });
+    const name = canonicalName(String(req.params.name ?? "").trim());
+    if (!isValidCharacterName(name)) return res.status(400).json({ error: "Invalid character name" });
 
     const found = await findRestorable(name);
     if (found.refusal === "missing") {

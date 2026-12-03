@@ -46,8 +46,10 @@ module.exports = {
       checkForCrashes(channel);
     }
 
-    // Start the server latency monitor. Its failure must not skip the catch-ups below.
-    await startLatencyMonitor(client).catch((error) => console.error("Error - Could not start the latency monitor:", error));
+    // LATENCY_MONITOR=off keeps a second machine (the PC) out of the channel; its failure must not skip the catch-ups below.
+    if (process.env.LATENCY_MONITOR !== "off") {
+      await startLatencyMonitor(client).catch((error) => console.error("Error - Could not start the latency monitor:", error));
+    }
 
     // Top up Saku's cached class/level data for the roster (slow, in the background)
     refreshRosterMeta();

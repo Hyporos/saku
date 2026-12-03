@@ -1,6 +1,6 @@
 # Deploy
 
-Last updated: 2026-11-28
+Last updated: 2026-12-02
 
 The same repo runs two ways, chosen by one variable, `SERVE_WEBAPP`:
 
@@ -149,7 +149,9 @@ Names and a line each are in `apps/bot/.env.example` and `apps/webapp/.env.examp
 | bot | `SERVE_WEBAPP` | `1` serves the webapp from the bot's process, API on localhost | Off: the bot alone |
 | bot | `SERVER_PORT` | The webapp's public port when `SERVE_WEBAPP` is on | 8000 |
 | bot | `ANTHROPIC_API_KEY` | Chat and the screenshot reader (read by the SDK) | Chat and scans fail |
+| bot | `ANTHROPIC_WORKSPACE_ID` | Sent as the `anthropic-workspace-id` header, needed when the key is not scoped to one workspace | With such a key every request fails: chat says "Saku's brain short-circuited" and scans fail |
 | bot | `GEMINI_API_KEY` | Fallback while the Anthropic credits are out | An empty balance shows as an error |
+| bot | `LATENCY_MONITOR` | `off` skips the channel latency monitor, for a machine that should not post to it (the PC) | The monitor runs |
 | bot | `SAKU_CHAT_MODEL`, `SAKU_THINKING_LEVEL`, `SAKU_CHAT_DEBUG` | Chat model, effort, debug logging | Defaults |
 | webapp | `SESSION_SECRET` | Signs the login cookie | Refuses to start in production |
 | webapp | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` | Discord login | Login fails |

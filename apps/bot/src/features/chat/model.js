@@ -26,8 +26,13 @@ const MAX_OUTPUT_TOKENS = 4000;
 
 // A capped timeout with few retries matters more than squeezing out a slow success: when the API is
 // busy, failing fast lets the model chain move on instead of leaving someone staring at nothing.
-// The key comes from ANTHROPIC_API_KEY.
-const client = new Anthropic({ timeout: 45000, maxRetries: 1 });
+// The key comes from ANTHROPIC_API_KEY. It is not scoped to a workspace, so ANTHROPIC_WORKSPACE_ID goes
+// in the workspace header or every request is a 400.
+const client = new Anthropic({
+  timeout: 45000,
+  maxRetries: 1,
+  defaultHeaders: process.env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } : undefined,
+});
 
 // Thinking is always on and effort is the only control over how much of it happens. It bills at the
 // output rate, so chat runs at "low"; SAKU_THINKING_LEVEL raises it if answers get shallow.

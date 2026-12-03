@@ -1,6 +1,6 @@
 # Mistakes
 
-Last updated: 2026-11-28
+Last updated: 2026-12-02
 
 Rules that past mistakes taught, one line each. **Read them at session start.** Each links the entry in [mistakes-log.md](mistakes-log.md) that explains it; open the log only when a rule's reason isn't clear. What the guard hook already blocks (AGENTS.md, Git) is left out.
 
@@ -32,3 +32,7 @@ Rules that past mistakes taught, one line each. **Read them at session start.** 
 ### Docs
 
 6. Copy no id, list or number from code into a doc; point at where it lives. Copies drift (the help categories, the API port, the bee id in CLAUDE.md). ([log](mistakes-log.md#docs-copied-facts-that-drifted))
+
+### Work on two machines
+
+7. At session start, compare the PC's uncommitted work with the session branch: a cloud session cannot see it, and rebuilding the same feature from `main` dropped its fixes. ([log](mistakes-log.md#the-cloud-rebuilt-chat-without-the-pcs-workspace-header))

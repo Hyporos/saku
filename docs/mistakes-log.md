@@ -1,8 +1,14 @@
 # Mistakes log
 
-Last updated: 2026-11-28
+Last updated: 2026-12-02
 
 The history behind each rule in [mistakes.md](mistakes.md): what happened, why, and the rule it taught. Newest at the top. Entries are never removed.
+
+## The cloud rebuilt chat without the PC's workspace header
+
+*Found 2026-12-02.* Chat moved to Claude on the PC on 2026-10-08, left uncommitted. Cloud sessions later redid the move from `main` without seeing it, and missed that Brian's Anthropic key is not scoped to a workspace: every request needs the `anthropic-workspace-id` header, or the API answers 400 and Saku replies "Saku's brain short-circuited". The PC's other unpushed fixes (accented names, deferred replies, the Vercel page rewrite) were missing the same way.
+**Cause:** work on the PC that was never pushed, and a cloud session that cannot see an uncommitted tree.
+**Rule:** compare the PC's uncommitted work with the session branch before building (mistakes.md 7); the PC work is kept on branch `pc-wip-2026-10-08`.
 
 ## Docs copied facts that drifted
 
