@@ -22,6 +22,7 @@ const TESTS = [
   "chatLimits.js",
   "chatMemory.js",
   "chatModules.js",
+  "chatNotes.js",
   "chatNames.js",
   "chatReactions.js",
   "chatRequest.js",
