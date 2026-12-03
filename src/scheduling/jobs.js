@@ -5,16 +5,20 @@ const cron = require("cron");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
+const customParseFormat = require("dayjs/plugin/customParseFormat");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
+const { ACCENT, SAKU_ICON } = require("../config/brand.js");
+const { BIRTHDAY_TZ } = require("../domain/birthdays.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
+dayjs.extend(customParseFormat);
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 // General, alongside the anniversary announcements — a birthday is for the guild to see, not
 // something buried in the bees' reminder channel.
 const BIRTHDAY_CHANNEL_ID = CHANNELS.SAKU;
-const BIRTHDAY_TZ = "America/Los_Angeles";
 
 // Everyone born this month who hasn't been wished yet, together in one message. Runs every midnight
 // Pacific rather than only on the 1st, so it doubles as the catch-up: the 1st is when the bulk of a
@@ -33,7 +37,7 @@ const announceBirthdays = async (client) => {
     if (!users.length) return;
 
     const channel = client.channels.cache.get(BIRTHDAY_CHANNEL_ID);
-    if (!channel) return console.error("Error - Birthday message channel not found");
+    if (!channel) return log.error("CRON", "Birthday message channel not found");
 
     const guild = channel.guild;
     // Anyone who has left is skipped rather than mentioned as a stale ping.
@@ -45,20 +49,20 @@ const announceBirthdays = async (client) => {
     const mentions = names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
 
     const embed = new EmbedBuilder()
-      .setColor(0xffc3c5)
+      .setColor(ACCENT)
       .setThumbnail("https://cdn.discordapp.com/emojis/1072880580187930735.png?size=64")
       .setTitle("It's a special month!")
       .setDescription(`Everybody wish ${mentions} a happy birthday this month!`)
       .setFooter({
         text: "Set your own birthday with /birthday set",
-        iconURL: "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
+        iconURL: SAKU_ICON,
       });
 
     await channel.send({ embeds: [embed] });
     await User.updateMany({ _id: { $in: present.map((u) => u._id) } }, { $set: { birthdayAnnouncedYear: year } });
-    console.log(`Saku birthdays: announced ${present.length} for ${now.format("MMMM YYYY")}`);
+    log.info("CRON", `Birthdays: announced ${present.length} for ${now.format("MMMM YYYY")}`);
   } catch (error) {
-    console.error("Error - Could not announce birthdays:", error);
+    log.error("CRON", "Could not announce birthdays", error);
   }
 };
 
@@ -81,27 +85,30 @@ const announceBirthdays = async (client) => {
  * One job in a named timezone has none of that: cron resolves the zone itself, so the DST shift is
  * handled, and nothing is precomputed per person.
  */
-const setBirthdays = (client) => {
-  new cron.CronJob("0 0 * * *", () => announceBirthdays(client), null, true, BIRTHDAY_TZ);
-};
+const setBirthdays = (client) => new cron.CronJob("0 0 * * *", () => announceBirthdays(client), null, true, BIRTHDAY_TZ);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const ANNIVERSARY_CHANNEL_ID = CHANNELS.SAKU;
 
+// memberSince as a UTC date. Without customParseFormat, dayjs ignored the format and fell back to
+// Date parsing in the host's own timezone, which lands on the previous day on any host east of UTC.
+const parseMemberSince = (memberSince) => dayjs.utc(memberSince, "MMM DD, YYYY");
+
 /**
  * Schedules a daily midnight UTC job that announces server join anniversaries.
  *
  * @param {Object} client - The Discord.js client.
+ * @returns {Object} The running CronJob.
  */
-const setAnniversaries = (client) => {
+const setAnniversaries = (client) =>
   new cron.CronJob(
     "0 0 * * *",
     async () => {
       try {
         const guild = client.guilds.cache.get(GUILD_ID);
         if (!guild) {
-          console.error("Error - Guild not found for anniversary check");
+          log.error("CRON", "Guild not found for anniversary check");
           return;
         }
 
@@ -116,9 +123,9 @@ const setAnniversaries = (client) => {
 
             // Use the earliest memberSince across all characters
             const earliest = doc.characters.reduce((min, char) => {
-              const date = dayjs.utc(char.memberSince, "MMM DD, YYYY");
+              const date = parseMemberSince(char.memberSince);
               return date.isBefore(min) ? date : min;
-            }, dayjs.utc(doc.characters[0].memberSince, "MMM DD, YYYY"));
+            }, parseMemberSince(doc.characters[0].memberSince));
 
             const isAnniversary =
               earliest.month() === today.month() &&
@@ -138,7 +145,7 @@ const setAnniversaries = (client) => {
 
         const channel = client.channels.cache.get(ANNIVERSARY_CHANNEL_ID);
         if (!channel) {
-          console.error("Error - Anniversary channel not found");
+          log.error("CRON", "Anniversary channel not found");
           return;
         }
 
@@ -150,26 +157,24 @@ const setAnniversaries = (client) => {
           .join("\n");
 
         const embed = new EmbedBuilder()
-          .setColor(0xffc3c5)
+          .setColor(ACCENT)
           .setTitle("Happy Anniversary!")
           .setDescription(description)
           .setFooter({
             text: "Thank you for being a part of Saku!",
-            iconURL:
-              "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
+            iconURL: SAKU_ICON,
           });
 
-        channel.send({ embeds: [embed] });
+        await channel.send({ embeds: [embed] });
       } catch (error) {
-        console.error("Error - Could not send anniversary announcements:", error);
+        log.error("CRON", "Could not send anniversary announcements", error);
       }
     },
     null,
     true,
     "UTC"
   );
-};
 
 // announceBirthdays is exported for the test suite: the schedule only fires on the 1st, so there is
 // otherwise no way to exercise it without waiting for the calendar.
-module.exports = { setBirthdays, announceBirthdays, setAnniversaries };
+module.exports = { setBirthdays, announceBirthdays, setAnniversaries, parseMemberSince };

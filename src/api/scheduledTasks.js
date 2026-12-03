@@ -1,9 +1,10 @@
 const express = require("express");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-// Cron job status and the DST toggle.
+// Cron job status. Each task's hour is the wall-clock time in its own timeZone (an IANA name), daylight
+// saving included; the top-level timeZone is the zone every task without its own uses (Toronto).
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
 
 // Scheduled Tasks
 
@@ -11,7 +12,6 @@ router.get("/admin/scheduled-tasks", (req, res) => {
   const registry = req.app.get("cronRegistry");
   if (!registry) return res.status(503).json({ error: "Cron registry not available" });
 
-  const offset = registry.getDstOffset();
   const tasks = registry.getDefinitions().map((def) => ({
     id:           def.id,
     name:         def.name,
@@ -21,28 +21,13 @@ router.get("/admin/scheduled-tasks", (req, res) => {
     baseHour:     def.baseHour,
     baseMinute:   def.baseMinute ?? 0,
     days:         def.days,
-    effectiveHour: def.baseHour + offset,
+    effectiveHour: def.baseHour,
     effectiveMinute: def.baseMinute ?? 0,
+    timeZone:     def.timeZone ?? registry.timeZone,
     nextRun:      registry.computeNextRun(def),
   }));
 
-  res.json({ dstOffset: offset, tasks });
-});
-
-router.patch("/admin/scheduled-tasks/dst", (req, res) => {
-  const registry = req.app.get("cronRegistry");
-  if (!registry) return res.status(503).json({ error: "Cron registry not available" });
-
-  const { dstOffset } = req.body;
-  if (dstOffset !== 0 && dstOffset !== 1) {
-    return res.status(400).json({ error: "dstOffset must be 0 or 1" });
-  }
-
-  const isOwnerFromProxy = String(req.headers["x-admin-is-owner"] ?? "").toLowerCase() === "true";
-  if (!isOwnerFromProxy) return res.status(403).json({ error: "Only the bot owner can change DST settings" });
-
-  registry.setDstOffset(dstOffset);
-  res.json({ dstOffset });
+  res.json({ timeZone: registry.timeZone, tasks });
 });
 
 module.exports = router;

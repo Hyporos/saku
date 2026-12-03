@@ -1,6 +1,8 @@
 const { Events, MessageFlags } = require("discord.js");
+const { log } = require("../lib/log.js");
 const {
   askSaku,
+  startTurn,
   isBee,
   canChat,
   canMentionAnywhere,
@@ -115,6 +117,14 @@ module.exports = {
       return;
     }
 
+    // The daily limits and one turn at a time. Past the cooldown, so a capped member hears it at most
+    // once per cooldown rather than on every message.
+    const gate = await startTurn(message.author.id, message.client);
+    if (gate.notice) {
+      await message.reply({ content: gate.notice, allowedMentions: { parse: [] } }).catch(() => {});
+      return;
+    }
+
     let settle = null;
     try {
       await message.channel.sendTyping().catch(() => {});
@@ -144,9 +154,11 @@ module.exports = {
       // can explain the answer or price it.
       if (sent?.id && turn) rememberTurn(sent.id, turn);
     } catch (err) {
-      console.error("Error - Saku mention chat failed:", err);
-      const notice = { content: "Saku's brain short-circuited — try again in a moment.", allowedMentions: { parse: [] } };
+      log.error("CHAT", "Saku mention chat failed", err);
+      const notice = { content: "Saku's brain short-circuited. Try again in a moment.", allowedMentions: { parse: [] } };
       await (settle ? settle(notice) : message.reply(notice).catch(() => {}));
+    } finally {
+      gate.release();
     }
   },
 };

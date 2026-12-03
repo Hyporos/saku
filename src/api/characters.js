@@ -1,37 +1,62 @@
 const express = require("express");
-const axios = require("axios");
 const culvertSchema = require("../schemas/culvertSchema.js");
 const actionLogSchema = require("../schemas/actionLogSchema.js");
-const { RANKINGS_URL } = require("../domain/culvert/utils.js");
-const { ARCHIVE_WINDOW_DAYS, escapeRegex, isDiscordId, isIsoDate, isStoredDate, graphColorName, writeActionLog, fail } = require("./shared.js");
+const { lookupRankings } = require("../domain/culvert/utils.js");
+const {
+  canonicalName,
+  isValidCharacterName,
+  UNLINK_ACTION,
+  memberSinceFrom,
+  linkCharacter,
+  renameCharacter,
+  unlinkCharacter,
+  findRestorable,
+  restoreSnapshot,
+} = require("../domain/culvert/roster.js");
+const {
+  ARCHIVE_WINDOW_DAYS,
+  escapeRegex,
+  isDiscordId,
+  isIsoDate,
+  isStoredDate,
+  graphColorName,
+  writeActionLog,
+  getActorId,
+  fail,
+} = require("./shared.js");
+const { clearScanCache } = require("./scanCache.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Creating, editing, transferring and removing characters, plus the restorable archive.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
+
+// The rankings' capitalisation of a name, or the name as given when Nexon has no answer.
+async function rankedName(name) {
+  try {
+    const [top] = await lookupRankings(name);
+    return String(top?.characterName ?? "").trim() || name;
+  } catch {
+    return name;
+  }
+}
 
 router.post("/admin/characters", async (req, res) => {
   try {
     const userId = String(req.body?.userId ?? "").trim();
-    const name = String(req.body?.name ?? "").trim();
-    const memberSince = String(req.body?.memberSince ?? "").trim();
-    const avatar = typeof req.body?.avatar === "string" ? req.body.avatar : "";
+    const typedName = canonicalName(String(req.body?.name ?? "").trim());
+    const memberSince = memberSinceFrom(String(req.body?.memberSince ?? "").trim());
 
-    if (!isDiscordId(userId) || !name) return res.status(400).json({ error: "Invalid character payload" });
-    if (memberSince && !isIsoDate(memberSince) && !isStoredDate(memberSince)) {
-      return res.status(400).json({ error: "Invalid memberSince date" });
+    if (!isDiscordId(userId) || !isValidCharacterName(typedName)) {
+      return res.status(400).json({ error: "Invalid character payload" });
     }
+    if (!memberSince.date) return res.status(400).json({ error: "Invalid memberSince date" });
 
-    const safeName = escapeRegex(name);
-    const duplicateDoc = await culvertSchema.findOne(
-      { "characters.name": { $regex: `^${safeName}$`, $options: "i" } },
-      { _id: 1 }
-    );
-    if (duplicateDoc) return res.status(409).json({ error: "Character name already exists" });
-
-    await culvertSchema.findByIdAndUpdate(userId, {
-      $push: { characters: { name, memberSince, avatar: avatar || "", graphColor: "255,189,213", scores: [] } },
-    }, { upsert: true });
+    const name = await rankedName(typedName);
+    if (!(await linkCharacter({ discordId: userId, name, memberSince: memberSince.date }))) {
+      return res.status(409).json({ error: "Character name already exists" });
+    }
+    clearScanCache();
     const username = String(req.body?.username ?? "").trim() || userId;
     await writeActionLog(req, {
       action: "Link Character",
@@ -48,35 +73,26 @@ router.post("/admin/characters", async (req, res) => {
 router.patch("/admin/characters/:userId/:name", async (req, res) => {
   try {
     if (!isDiscordId(req.params.userId)) return res.status(400).json({ error: "Invalid user id" });
-    const nextName = String(req.body?.name ?? "").trim();
+    const nextName = canonicalName(String(req.body?.name ?? "").trim());
     const memberSince = String(req.body?.memberSince ?? "");
-    const avatar = typeof req.body?.avatar === "string" ? req.body.avatar : "";
     const graphColor = typeof req.body?.graphColor === "string" ? req.body.graphColor : undefined;
     const currentName = String(req.params.name ?? "");
 
-    if (!nextName) return res.status(400).json({ error: "Character name is required" });
+    if (!isValidCharacterName(nextName)) return res.status(400).json({ error: "Invalid character name" });
     if (memberSince && !isIsoDate(memberSince) && !isStoredDate(memberSince)) {
+      return res.status(400).json({ error: "Invalid memberSince date" });
+    }
+    const storedMemberSince = memberSince ? memberSinceFrom(memberSince) : null;
+    if (storedMemberSince && !storedMemberSince.date) {
       return res.status(400).json({ error: "Invalid memberSince date" });
     }
     if (graphColor !== undefined && !/^\d{1,3},\d{1,3},\d{1,3}$/.test(graphColor)) {
       return res.status(400).json({ error: "Invalid graph color" });
     }
 
-    let canonicalName = nextName;
-    if (nextName.toLowerCase() !== currentName.toLowerCase()) {
-      try {
-        const rankingsRes = await axios.get(RANKINGS_URL(nextName));
-        const topRank = rankingsRes?.data?.ranks?.[0] ?? null;
-        const rankedName = String(
-          topRank?.characterName ?? topRank?.character_name ?? topRank?.name ?? ""
-        ).trim();
-        if (rankedName) canonicalName = rankedName;
-      } catch {
-        // Fallback to requested name when rankings lookup fails.
-      }
-    }
+    const finalName = nextName.toLowerCase() !== currentName.toLowerCase() ? await rankedName(nextName) : nextName;
 
-    const safeNextName = escapeRegex(canonicalName);
+    const safeNextName = escapeRegex(finalName);
     const safeCurrentName = escapeRegex(currentName);
 
     const existingOwner = await culvertSchema.findOne(
@@ -96,35 +112,32 @@ router.patch("/admin/characters/:userId/:name", async (req, res) => {
     const isSameCharacterRename = !!duplicateDoc &&
       String(duplicateDoc._id) === String(req.params.userId) &&
       duplicateDoc.characters?.some((c) => c.name?.toLowerCase() === currentName.toLowerCase()) &&
-      canonicalName.toLowerCase() === currentName.toLowerCase();
+      finalName.toLowerCase() === currentName.toLowerCase();
 
     if (duplicateDoc && !isSameCharacterRename) {
       return res.status(409).json({ error: "Character name already exists" });
     }
 
-    const nextMemberSince = memberSince || existingChar.memberSince || "";
-    const nextAvatar = avatar || existingChar.avatar || "";
+    const nextMemberSince = storedMemberSince?.date || existingChar.memberSince || "";
     const nextGraphColor = graphColor ?? existingChar.graphColor;
 
     await culvertSchema.findOneAndUpdate(
       { _id: req.params.userId, "characters.name": { $regex: `^${safeCurrentName}$`, $options: "i" } },
-      {
-        $set: {
-          "characters.$.name": canonicalName,
-          "characters.$.memberSince": nextMemberSince,
-          "characters.$.avatar": nextAvatar,
-          "characters.$.graphColor": nextGraphColor,
-        },
-      }
+      { $set: { "characters.$.memberSince": nextMemberSince, "characters.$.graphColor": nextGraphColor } }
     );
 
-    const nameChanged = existingChar.name !== canonicalName;
+    // The scan exceptions, groups and finalized weeks follow the name, as /character rename does.
+    const nameChanged = existingChar.name !== finalName;
+    if (nameChanged) {
+      await renameCharacter(existingChar.name, finalName);
+      clearScanCache();
+    }
     const memberSinceChanged = existingChar.memberSince !== nextMemberSince;
     const graphColorChanged = existingChar.graphColor !== nextGraphColor;
 
     const detailsParts = [];
-    if (nameChanged) detailsParts.push(`Renamed from ${existingChar.name} to ${canonicalName}`);
-    if (memberSinceChanged) detailsParts.push(`Member Since updated from ${existingChar.memberSince || "—"} to ${nextMemberSince || "—"}`);
+    if (nameChanged) detailsParts.push(`Renamed from ${existingChar.name} to ${finalName}`);
+    if (memberSinceChanged) detailsParts.push(`Member Since updated from ${existingChar.memberSince || "-"} to ${nextMemberSince || "-"}`);
     if (graphColorChanged) {
       detailsParts.push(
         `Graph Color updated from ${graphColorName(existingChar.graphColor)} to ${graphColorName(nextGraphColor)}`
@@ -205,6 +218,31 @@ router.post("/admin/characters/transfer", async (req, res) => {
   }
 });
 
+// Every character the panel removes goes through the same unlink /character unlink uses, so each one
+// leaves a snapshot behind and shows up under Archived, restorable. With deleteSource the member's
+// other characters go with the user, and are unlinked the same way first.
+async function unlinkFromPanel(req, { userId, names, deleteSource, username }) {
+  const who = username || userId;
+  const actorId = getActorId(req);
+  const doc = await culvertSchema.findById(userId, { "characters.name": 1 }).lean();
+  const linked = (doc?.characters ?? []).map((c) => String(c.name));
+  const chosen = new Set(names.map((n) => n.toLowerCase()));
+
+  for (const name of linked) {
+    if (chosen.has(name.toLowerCase())) {
+      await unlinkCharacter({ ownerId: userId, name, actorId, note: `Unlinked from user ${who}` });
+    } else if (deleteSource) {
+      await unlinkCharacter({ ownerId: userId, name, actorId, note: `Removed with user ${who}` });
+    }
+  }
+
+  if (deleteSource) {
+    await culvertSchema.deleteOne({ _id: userId });
+    await writeActionLog(req, { action: "Delete User", target: who, category: "delete" });
+  }
+  clearScanCache();
+}
+
 router.delete("/admin/characters/batch", async (req, res) => {
   try {
     const userId = String(req.body?.userId ?? "").trim();
@@ -216,46 +254,7 @@ router.delete("/admin/characters/batch", async (req, res) => {
       return res.status(400).json({ error: "Invalid batch unlink payload" });
     }
 
-    // Snapshot all current char names BEFORE any modification so collateral chars can be logged
-    const userDoc = await culvertSchema.findById(userId, { "characters.name": 1 }).lean();
-    const allCharNames = (userDoc?.characters ?? []).map((c) => String(c.name));
-    const selectedLower = new Set(names.map((n) => n.toLowerCase()));
-    const collateralNames = allCharNames.filter((n) => !selectedLower.has(n.toLowerCase()));
-
-    // Pull all selected chars in a single update
-    await culvertSchema.findByIdAndUpdate(userId, {
-      $pull: {
-        characters: { name: { $in: names.map((n) => new RegExp(`^${escapeRegex(n)}$`, "i")) } },
-      },
-    });
-
-    if (deleteSource) {
-      await culvertSchema.deleteOne({ _id: userId });
-    }
-
-    // One log entry per selected char
-    for (const name of names) {
-      await writeActionLog(req, {
-        action: deleteSource ? "Unlink Character / Delete User" : "Unlink Character",
-        target: String(name),
-        details: deleteSource
-          ? `Deleted character ${String(name)} and its associated user ${username || userId}`
-          : `Unlinked character ${String(name)} from user ${username || userId}`,
-        category: "delete",
-      });
-    }
-
-    // One log entry per collateral char (deleted because the whole user was removed)
-    if (deleteSource) {
-      for (const name of collateralNames) {
-        await writeActionLog(req, {
-          action: "Unlink Character",
-          target: String(name),
-          category: "delete",
-        });
-      }
-    }
-
+    await unlinkFromPanel(req, { userId, names, deleteSource, username });
     res.json({ success: true });
   } catch (error) {
     fail(res, error, "batch unlinking characters");
@@ -266,26 +265,9 @@ router.delete("/admin/characters/:userId/:name", async (req, res) => {
   try {
     if (!isDiscordId(req.params.userId)) return res.status(400).json({ error: "Invalid user id" });
     const deleteSource = String(req.query.deleteSource ?? "").toLowerCase() === "true";
-    const safeName = escapeRegex(req.params.name);
+    const username = String(req.query.username ?? "").trim();
 
-    await culvertSchema.findByIdAndUpdate(req.params.userId, {
-      $pull: { characters: { name: { $regex: `^${safeName}$`, $options: "i" } } },
-    });
-
-    if (deleteSource) {
-      await culvertSchema.deleteOne({ _id: req.params.userId });
-    }
-
-    const unlinkUsername = String(req.query.username ?? "").trim();
-    await writeActionLog(req, {
-      action: deleteSource ? "Unlink Character / Delete User" : "Unlink Character",
-      target: String(req.params.name),
-      details: deleteSource
-        ? `Deleted character ${String(req.params.name)} and its associated user ${unlinkUsername || String(req.params.userId)}`
-        : `Unlinked character ${String(req.params.name)} from user ${unlinkUsername || String(req.params.userId)}`,
-      category: "delete",
-    });
-
+    await unlinkFromPanel(req, { userId: req.params.userId, names: [String(req.params.name)], deleteSource, username });
     res.json({ success: true });
   } catch (error) {
     fail(res, error, "deleting character");
@@ -294,13 +276,13 @@ router.delete("/admin/characters/:userId/:name", async (req, res) => {
 
 // Scores — embedded in characters within culvertSchema
 
-// Characters that /character unlink removed but that can still be put back. The unlink writes a full
+// Characters that /character unlink or the panel removed but that can still be put back. The unlink writes a full
 // snapshot into the action log, and the log expires after 90 days, so this window is exactly how long
 // a restore stays possible.
 router.get("/admin/archived-characters", async (req, res) => {
   try {
     const entries = await actionLogSchema
-      .find({ action: "Unlink Character", snapshot: { $ne: null } })
+      .find({ action: UNLINK_ACTION, snapshot: { $ne: null } })
       .sort({ timestamp: -1 })
       .limit(200)
       .lean();
@@ -311,18 +293,20 @@ router.get("/admin/archived-characters", async (req, res) => {
         .filter(Boolean)
     );
 
-    const seen = new Set();
-    const archived = [];
-
+    // Per name, the unlink a restore would put back (latestSnapshot in roster.js): the newest of its
+    // last ten that has scores, else the newest. A name that is linked again is no longer archived.
+    const byName = new Map();
     for (const entry of entries) {
-      const character = entry.snapshot?.character;
-      if (!character?.name) continue;
+      const key = entry.snapshot?.character?.name?.toLowerCase();
+      if (!key || live.has(key)) continue;
+      if (!byName.has(key)) byName.set(key, []);
+      if (byName.get(key).length < 10) byName.get(key).push(entry);
+    }
 
-      // Only the most recent unlink of a name can be restored, and a name that is linked again is no
-      // longer archived at all.
-      const key = character.name.toLowerCase();
-      if (seen.has(key) || live.has(key)) continue;
-      seen.add(key);
+    const archived = [];
+    for (const group of byName.values()) {
+      const entry = group.find((e) => e.snapshot.character.scores?.length) ?? group[0];
+      const character = entry.snapshot.character;
 
       const expiresAt = new Date(new Date(entry.timestamp).getTime() + ARCHIVE_WINDOW_DAYS * 86400000);
       archived.push({
@@ -341,6 +325,37 @@ router.get("/admin/archived-characters", async (req, res) => {
     res.json(archived);
   } catch (error) {
     fail(res, error, "fetching archived characters");
+  }
+});
+
+// The Archived view's Restore: exactly /character restore, through the same two calls, answered with
+// the refusal in the command's words.
+router.post("/admin/archived-characters/:name/restore", async (req, res) => {
+  try {
+    const name = canonicalName(String(req.params.name ?? "").trim());
+    if (!isValidCharacterName(name)) return res.status(400).json({ error: "Invalid character name" });
+
+    const found = await findRestorable(name);
+    if (found.refusal === "missing") {
+      return res.status(404).json({
+        error: `No restorable record of ${name}. Unlinks are only kept for ${ARCHIVE_WINDOW_DAYS} days`,
+      });
+    }
+    const restored = found.refusal ? found : await restoreSnapshot(found.entry, getActorId(req));
+    if (restored.refusal) {
+      return res.status(409).json({ error: `${restored.name} is already linked, so there is nothing to restore` });
+    }
+
+    clearScanCache();
+    res.json({
+      success: true,
+      name: restored.name,
+      ownerId: restored.ownerId,
+      scoreCount: restored.scoreCount,
+      exceptionCount: restored.exceptionCount,
+    });
+  } catch (error) {
+    fail(res, error, "restoring character");
   }
 });
 

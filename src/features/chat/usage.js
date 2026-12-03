@@ -1,17 +1,21 @@
 const usageSchema = require("../../schemas/usageSchema.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
+const timezone = require("dayjs/plugin/timezone");
 dayjs.extend(utc);
+dayjs.extend(timezone);
 const { MODEL_CHAIN } = require("./model.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // What every turn costs and what the day has spent so far. Nothing here knows how a turn is built,
 // only how to price one, which is why it can sit apart from the loop that calls it.
 
-// The chat key is on billing, so there is no daily ceiling to ration and nothing to run out of.
-// Counting stays: it is the only record of what a day actually cost.
+// What a day has cost is also what the daily ceiling in config/chat.js is checked against
+// (limits.js), so there is one count, not two.
 
-// USD per 1,000,000 tokens, from Anthropic's model pricing on 2026-10-29. Correct them there, not
+// USD per 1,000,000 tokens, from Anthropic's model pricing on 2026-10-29 (Sonnet 5.5's cache read
+// corrected to 0.10 on 2026-11-28). Correct them there, not
 // from memory. `cached` is the cache-read rate; cache writes (5-minute TTL) bill at 1.25x `in`.
 // Thinking bills at the output rate and is already inside output_tokens. claude-opus-5 is here
 // because it is where a refusal fallback can land, and Gemini because an empty balance lands there.
@@ -19,7 +23,7 @@ const { MODEL_CHAIN } = require("./model.js");
 // so the table can be filled in.
 const PRICES = {
   "claude-opus-5-5": { in: 4, out: 20, cached: 0.2 },
-  "claude-sonnet-5-5": { in: 2, out: 10, cached: 0.2 },
+  "claude-sonnet-5-5": { in: 2, out: 10, cached: 0.1 },
   "claude-opus-5": { in: 5, out: 25, cached: 0.5 },
   // Prompts over 100K tokens bill at 0.5 / 2.5; a chat request never gets near that.
   "claude-haiku-5-5": { in: 0.1, out: 0.5, cached: 0.01 },
@@ -39,20 +43,11 @@ async function loadUsage() {
   const day = quotaDay();
   if (usage?.day === day) return usage;
   const doc = await usageSchema.findById(day).lean().catch(() => null);
-  usage = { day, requests: { ...(doc?.requests ?? {}) }, tokens: { ...(doc?.tokens ?? {}) } };
+  usage = { day, requests: { ...(doc?.requests ?? {}) }, tokens: { ...(doc?.tokens ?? {}) }, turns: { ...(doc?.turns ?? {}) } };
   return usage;
 }
 
-const spentOn = (model) => usage.requests[usageKey(model)] ?? 0;
-
-const saveUsage = (update) => usageSchema.updateOne({ _id: usage.day }, { ...update, $set: { ...update.$set, updatedAt: new Date() } }, { upsert: true }).catch((err) => console.error("Error - Saku usage write failed:", err?.message));
-
-function countRequest(model) {
-  if (!usage) return;
-  const key = usageKey(model);
-  usage.requests[key] = (usage.requests[key] ?? 0) + 1;
-  saveUsage({ $inc: { [`requests.${key}`]: 1 } }); // fire and forget, a counter isn't worth the latency
-}
+const saveUsage = (update) => usageSchema.updateOne({ _id: usage.day }, { ...update, $set: { ...update.$set, updatedAt: new Date() } }, { upsert: true }).catch((err) => log.error("CHAT", "Saku usage write failed", err?.message));
 
 // The API reports a prompt in three disjoint parts: input_tokens (fresh), cache_read_input_tokens and
 // cache_creation_input_tokens. prompt is their sum, so the 💳 card and getUsage read the whole prompt.
@@ -88,12 +83,16 @@ function modelCost(model, t) {
 
 const turnCost = (turn) => Object.entries(turn.byModel).reduce((sum, [model, t]) => sum + modelCost(model, t), 0);
 
+// Requests are counted here too, under the model that served them, so a row's request count and its
+// tokens describe the same requests: counted by the chain model, a Gemini or refusal-fallback row
+// showed tokens with no requests. Fire and forget, a counter isn't worth the latency.
 function countTokens(model, meta) {
   if (!usage || !meta) return;
   const key = usageKey(model);
   const add = tokensOf(meta);
+  usage.requests[key] = (usage.requests[key] ?? 0) + 1;
   const current = (usage.tokens[key] ??= { prompt: 0, output: 0, cached: 0, written: 0 });
-  const inc = {};
+  const inc = { [`requests.${key}`]: 1 };
   // All four go in every time, zeros included. A cached count of 0 is the single most useful number
   // here, and skipping it would leave the field absent and indistinguishable from never measured.
   for (const [field, value] of Object.entries(add)) {
@@ -103,31 +102,49 @@ function countTokens(model, meta) {
   saveUsage({ $inc: inc });
 }
 
+// Chat turns per member today, for the daily cap. Kept in the day's document, so a restart does not
+// hand everyone a fresh allowance.
+function countMemberTurn(userId) {
+  if (!usage) return;
+  usage.turns[userId] = (usage.turns[userId] ?? 0) + 1;
+  saveUsage({ $inc: { [`turns.${userId}`]: 1 } });
+}
+const memberTurns = (userId) => usage?.turns?.[userId] ?? 0;
+
+// True for the one caller that first marks today's pause as reported, so the owner hears about it
+// once a day, restarts included. The day's document exists by then: it holds the spend that paused.
+async function claimPauseNotice() {
+  const result = await usageSchema.updateOne({ _id: usage.day, pauseNotified: { $ne: true } }, { $set: { pauseNotified: true } }).catch(() => null);
+  return Boolean(result?.modifiedCount);
+}
+
+// One row per model that ran today, with its requests, tokens and cost. A model missing from PRICES is
+// costed at the dearest chain rate and marked unpriced.
+function perModelUsage() {
+  return Object.entries(usage?.tokens ?? {}).map(([key, t]) => {
+    const model = MODEL_CHAIN.find((m) => usageKey(m) === key) ?? key.replace(/_/g, ".");
+    const tokens = { prompt: t.prompt ?? 0, cached: t.cached ?? 0, written: t.written ?? 0, output: t.output ?? 0 };
+    return { model, requests: usage.requests[key] ?? 0, ...tokens, priced: Boolean(PRICES[model]), usd: modelCost(model, tokens) };
+  });
+}
+
 // Sums the day's tokens against PRICES. Returns the models it couldn't price so a missing entry shows
 // up as a gap to fix instead of quietly understating the bill.
 function estimatedCost() {
-  let usd = 0;
-  const unpriced = [];
-  for (const [key, t] of Object.entries(usage?.tokens ?? {})) {
-    const model = MODEL_CHAIN.find((m) => usageKey(m) === key) ?? key.replace(/_/g, ".");
-    if (!PRICES[model]) {
-      unpriced.push(model);
-      continue;
-    }
-    usd += modelCost(model, { prompt: t.prompt ?? 0, cached: t.cached ?? 0, written: t.written ?? 0, output: t.output ?? 0 });
-  }
-  return { usd: Math.round(usd * 10000) / 10000, unpriced };
+  const rows = perModelUsage();
+  const usd = rows.filter((r) => r.priced).reduce((sum, r) => sum + r.usd, 0);
+  return { usd: Math.round(usd * 10000) / 10000, unpriced: rows.filter((r) => !r.priced).map((r) => r.model) };
 }
 
 module.exports = {
-  usageKey,
-  usage,
   loadUsage,
-  spentOn,
-  countRequest,
   countTurn,
   modelCost,
   turnCost,
   countTokens,
+  perModelUsage,
   estimatedCost,
+  countMemberTurn,
+  memberTurns,
+  claimPauseNotice,
 };

@@ -1,13 +1,16 @@
 const express = require("express");
 const culvertSchema = require("../schemas/culvertSchema.js");
 const userSchema = require("../schemas/userSchema.js");
-const { isDiscordId, writeActionLog, fail, getGuild } = require("./shared.js");
+const { isDiscordId, writeActionLog, fail, getGuild, getActorId } = require("./shared.js");
+const { clearScanCache } = require("./scanCache.js");
+const { unlinkCharacter } = require("../domain/culvert/roster.js");
 const { ROLES } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Guild members and their linked accounts.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
 
 // Users — culvertSchema documents (keyed by Discord user ID)
 
@@ -99,14 +102,39 @@ router.patch("/admin/users/:id", async (req, res) => {
   }
 });
 
+// Each of the user's characters is unlinked first, through the same unlink /character unlink uses, so
+// every one leaves a snapshot and shows under Archived, restorable for 90 days. The snapshot is written
+// before each removal; if one cannot be written, nothing more is removed and the call fails. Only the
+// culvert roster entry goes: levels, birthdays and the rest of the member's record stay.
 router.delete("/admin/users/:id", async (req, res) => {
+  const userId = String(req.params.id);
+  if (!isDiscordId(userId)) return res.status(400).json({ error: "Invalid user id" });
+  const username = String(req.query.username ?? "").trim();
+  const who = username || userId;
+  const actorId = getActorId(req);
+
+  let doc;
   try {
-    if (!isDiscordId(req.params.id)) return res.status(400).json({ error: "Invalid user id" });
-    const username = String(req.query.username ?? "").trim();
-    await culvertSchema.findByIdAndDelete(req.params.id);
+    doc = await culvertSchema.findById(userId, { "characters.name": 1 }).lean();
+  } catch (error) {
+    return fail(res, error, "deleting user");
+  }
+  for (const name of (doc?.characters ?? []).map((c) => String(c.name))) {
+    try {
+      await unlinkCharacter({ ownerId: userId, name, actorId, note: `Removed with user ${who}` });
+    } catch (error) {
+      clearScanCache();
+      log.error("API", `Error unlinking ${name} while deleting user ${userId}`, error);
+      return res.status(500).json({ error: `Could not keep a copy of ${name}, so the user was not deleted.` });
+    }
+  }
+
+  try {
+    await culvertSchema.deleteOne({ _id: userId });
+    clearScanCache();
     await writeActionLog(req, {
       action: "Delete User",
-      target: username || String(req.params.id),
+      target: who,
       category: "delete",
     });
     res.json({ success: true });

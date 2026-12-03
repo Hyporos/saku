@@ -8,8 +8,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 require("dotenv").config();
 const express = require("express");
+const mongoose = require("mongoose");
 const routes = require("./api/index.js");
-const { loadDstOffset, saveDstState, JOB_DEFINITIONS, computeNextRun, startAllJobs } = require("./scheduling/registry.js");
+const { SCHEDULE_TZ, JOB_DEFINITIONS, computeNextRun, startAllJobs } = require("./scheduling/registry.js");
+const { setBirthdays, setAnniversaries } = require("./scheduling/jobs.js");
+const { stopLatencyMonitor } = require("./scheduling/latencyMonitor.js");
+const { loadCommands } = require("./lib/loadCommands.js");
+const { hostingPlan, startWebapp } = require("./hosting.js");
+const { log } = require("./lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -33,22 +39,47 @@ function codeVersion() {
     return `no git here; newest file in src/ is from ${new Date(newest).toISOString().replace("T", " ").slice(0, 16)} UTC`;
   }
 }
-console.log(`Saku code version: ${codeVersion()} | chat model first: ${process.env.SAKU_CHAT_MODEL || "claude-opus-5-5 (default)"}`);
+// Last line of defence, not error handling: log whatever escaped and keep the bot, its jobs and the
+// API up. Node 22 exits on an unhandled rejection by default.
+process.on("unhandledRejection", (error) => log.error("SERVER", "Unhandled rejection", error));
+process.on("uncaughtException", (error) => log.error("SERVER", "Uncaught exception", error));
+
+log.info("SERVER", `Saku code version: ${codeVersion()} | chat model first: ${process.env.SAKU_CHAT_MODEL || "claude-opus-5-5 (default)"}`);
 
 const app = express();
-
-app.use(express.json({ limit: "50mb" }));
+app.set("case sensitive routing", true);
 
 // No CORS: nothing in a browser calls this API. The webapp reaches it server-side through its own
 // /bot/* proxy, and server-to-server requests ignore CORS entirely. Allowing every origin only made
 // the routes reachable from any page on the internet.
 
-const PORT = process.env.PORT || 25637;
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server Started at ${PORT}`);
+// Open, for an uptime pinger. Status and uptime only: nothing about the guild or its data.
+app.get("/health", (_req, res) => {
+  res.json({ status: client.isReady() ? "ok" : "starting", uptime: Math.round(process.uptime()) });
 });
 
+// Bodies are parsed inside the router, after its secret check.
 app.use("/api", routes);
+
+// With SERVE_WEBAPP on, the webapp is served from this process too and the API answers on localhost
+// only (hosting.js, docs/deploy.md).
+let plan;
+try {
+  plan = hostingPlan();
+} catch (error) {
+  log.error("SERVER", error.message);
+  process.exit(1);
+}
+const server = app.listen(plan.apiPort, plan.apiHost, () => {
+  log.info("SERVER", `Server Started at ${plan.apiHost}:${plan.apiPort}`);
+});
+// A bot with no API looks alive on Discord while the panel is dead, so a failed listen ends the
+// process and lets the host restart it.
+server.on("error", (error) => {
+  log.error("SERVER", `The API could not listen on port ${plan.apiPort}`, error);
+  process.exit(1);
+});
+let webServer = null;
 
 // Create a new client instance
 const client = new Client({
@@ -78,53 +109,20 @@ const client = new Client({
 app.set("client", client);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-// DST state & cron registry (see scheduling/registry.js)
+// Cron registry (see scheduling/registry.js)
 
-let dstOffset = loadDstOffset();
-
-// Keeps references to running CronJob instances so they can be stopped on DST toggle.
+// Keeps references to running CronJob instances so shutdown can stop them.
 const activeJobs = {};
 
-// Expose the cron registry so route handlers can read state and trigger DST toggles
-// via req.app.get("cronRegistry").
+// Expose the cron registry so route handlers can read it via req.app.get("cronRegistry").
 app.set("cronRegistry", {
-  getDstOffset: () => dstOffset,
-  setDstOffset: (newOffset) => {
-    dstOffset = newOffset;
-    saveDstState(newOffset);
-    startAllJobs(client, activeJobs, newOffset);
-  },
+  timeZone: SCHEDULE_TZ,
   getDefinitions: () => JOB_DEFINITIONS,
-  computeNextRun: (def) => computeNextRun(def, dstOffset),
+  computeNextRun,
 });
 
-startAllJobs(client, activeJobs, dstOffset);
-
 // Grab all of the slash command files
-client.commands = new Collection();
-
-const foldersPath = path.join(__dirname, "commands");
-const commandFolders = fs.readdirSync(foldersPath);
-
-for (const folder of commandFolders) {
-  const commandsPath = path.join(foldersPath, folder);
-  const commandFiles = fs
-    .readdirSync(commandsPath)
-    .filter((file) => file.endsWith(".js"));
-
-  for (const file of commandFiles) {
-    const filePath = path.join(commandsPath, file);
-    const command = require(filePath);
-
-    if ("data" in command && "execute" in command) {
-      client.commands.set(command.data.name, command);
-    } else {
-      console.log(
-        `Warning - The command at ${filePath} is missing a required "data" or "execute" property`
-      );
-    }
-  }
-}
+client.commands = new Collection(loadCommands().map((command) => [command.data.name, command]));
 
 // Grab all of the event handler files
 const eventsPath = path.join(__dirname, "events");
@@ -136,12 +134,72 @@ for (const file of eventFiles) {
   const filePath = path.join(eventsPath, file);
   const event = require(filePath);
 
-  if (event.once) {
-    client.once(event.name, (...args) => event.execute(...args));
-  } else {
-    client.on(event.name, (...args) => event.execute(...args));
-  }
+  // A handler's promise used to be dropped, so one rejection anywhere ended the whole process.
+  const run = (...args) =>
+    Promise.resolve()
+      .then(() => event.execute(...args))
+      .catch((error) => log.error("SERVER", `The ${event.name} handler failed`, error));
+  if (event.once) client.once(event.name, run);
+  else client.on(event.name, run);
 }
 
-// Log in to Discord with the bot's token
-client.login(process.env.DISCORD_TOKEN);
+// ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
+// Startup and shutdown
+
+// Jobs started here rather than in ready.js, so shutdown can stop every one of them.
+const otherJobs = [];
+
+// The database first: commands, jobs and the ready handler all read it, and a connect that was never
+// awaited left them waiting in mongoose's buffer, or failed as an unhandled rejection.
+async function start() {
+  // First, so a missing build or SESSION_SECRET stops the start at once, in plain words.
+  if (plan.webPort !== null) {
+    try {
+      webServer = await startWebapp(plan);
+    } catch (error) {
+      log.error("SERVER", `The webapp could not start: ${error.message}`);
+      process.exit(1);
+    }
+    webServer.on("error", (error) => log.error("SERVER", "The webapp server failed", error));
+    log.info("SERVER", `Webapp served on port ${plan.webPort}`);
+  }
+
+  try {
+    await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 15_000 });
+  } catch (error) {
+    log.error("SERVER", `Could not connect to MongoDB, check MONGO_URI: ${error.message}`);
+    process.exit(1);
+  }
+  log.info("SERVER", "Connected to MongoDB");
+
+  startAllJobs(client, activeJobs);
+  otherJobs.push(setBirthdays(client), setAnniversaries(client));
+
+  // Log in to Discord with the bot's token
+  await client.login(process.env.DISCORD_TOKEN);
+}
+
+// Stops taking new work, then closes the connections, so a restart from the panel does not cut a
+// write off halfway. Forced after ten seconds in case a close hangs.
+let stopping = false;
+async function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  log.info("SERVER", `${signal} received, shutting down`);
+  setTimeout(() => process.exit(0), 10_000).unref();
+
+  for (const job of [...Object.values(activeJobs), ...otherJobs]) job.stop();
+  stopLatencyMonitor();
+  server.close();
+  webServer?.close();
+  await client.destroy().catch((error) => log.error("SERVER", "Could not close the Discord client", error));
+  await mongoose.disconnect().catch((error) => log.error("SERVER", "Could not close MongoDB", error));
+  process.exit(0);
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+start().catch((error) => {
+  log.error("SERVER", "Saku could not start", error);
+  process.exit(1);
+});

@@ -6,7 +6,7 @@
 // finding every one of them, and a missed copy fails silently: the check just stops matching and
 // whoever it guarded quietly loses or gains access.
 //
-// The colour swatch emojis in commands/culvert/graphColor.js are deliberately NOT here. Each one is
+// The colour swatch emojis in commands/culvert/culvert.js are deliberately NOT here. Each one is
 // paired with the rgb value it represents in a single table, and splitting that table in half would
 // make it harder to keep straight, not easier.
 
@@ -35,6 +35,7 @@ const CHANNELS = {
   REMINDERS_SCAN: "1090002887410729090", // scan reminders and the checklist
   ANNOUNCEMENTS: "720002714683179070",
   CRASH_LOG: "1288222696731054120",
+  LATENCY: "1463623492015620137",
   EVENT: "1533969784855593040",
   MEMBER_LOG: "804899301632770078", // joins, leaves and nickname changes
   INTRODUCTIONS: "720002479005237258", // also where new members are welcomed
@@ -77,6 +78,7 @@ const isUnicodeStar = (name) => STAR_UNICODE.includes(name);
 
 const EMOJIS = {
   STAR: `<:star_saku:${EMOJI_IDS.STAR}>`,
+  SAKU: "<:Saku:1025139858995433532>",
   SAKU_SMUG: "<:sakuSmug:1113503249534820445>",
   SAKU_COP: "<:sakuCop:1112235079364788345>",
   UPTREND: "<:uptrend:1532546386497765416>",

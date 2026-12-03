@@ -1,46 +1,23 @@
-const path = require("node:path");
-const fs = require("node:fs");
 const { EmbedBuilder } = require("discord.js");
-const { CronJob } = require("cron");
-const { createScheduledJob } = require("./health.js");
-const { sendWeeklyChecklist } = require("../lib/checklist.js");
-const dayjs = require("dayjs");
-const utc = require("dayjs/plugin/utc");
-const timezone = require("dayjs/plugin/timezone");
+const { CronJob, CronTime } = require("cron");
+const { createScheduledJob, safeTick } = require("./health.js");
+const { sendWeeklyChecklist } = require("./checklist.js");
 const { CHANNELS, ROLES } = require("../config/ids.js");
-dayjs.extend(utc);
-dayjs.extend(timezone);
+const { ACCENT, SAKU_ICON } = require("../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-// DST persistence
+// Time zone
 //
-// dstOffset is 0 during Eastern Standard Time (UTC-5) and 1 during Eastern Daylight
-// Time (UTC-4). All baseHour values represent the target EST wall-clock hour; the
-// offset shifts the underlying cron expression so each announcement fires at the
-// same "meaningful" local time year-round. Toggle via Admin Panel → Scheduled Tasks.
+// Jobs run on Toronto wall-clock time, whatever zone the host is in (decision 21). cron works out
+// daylight saving itself, so a job set for 8:00 fires at 8:00 in Toronto all year. This replaced a
+// daylight saving offset the owner flipped by hand from the panel, kept in a file a deploy reset.
+// Monster Park and the weekly checklist follow the game's reset instead, 00:00 UTC all year
+// (decision 38): a definition with its own timeZone runs in that zone.
 
-const DST_STATE_FILE = path.join(__dirname, "../data/dst-state.json");
+const SCHEDULE_TZ = "America/Toronto";
+const RESET_TZ = "UTC";
 
-/**
- * Reads the persisted DST offset from disk. Returns 0 (EST) if the file is
- * absent or unreadable, which is the safe default.
- */
-const loadDstOffset = () => {
-  try {
-    return JSON.parse(fs.readFileSync(DST_STATE_FILE, "utf8")).dstOffset ?? 0;
-  } catch {
-    return 0;
-  }
-};
-
-/** Writes the current DST offset to disk so it survives bot restarts. */
-const saveDstState = (offset) => {
-  try {
-    fs.writeFileSync(DST_STATE_FILE, JSON.stringify({ dstOffset: offset }));
-  } catch (e) {
-    console.error("Error - Could not persist DST state:", e);
-  }
-};
+const timeZoneOf = (def) => def.timeZone ?? SCHEDULE_TZ;
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Job definitions
@@ -49,8 +26,9 @@ const remindersScanChannel = CHANNELS.REMINDERS_SCAN;
 const sakuChannel = CHANNELS.SAKU;
 const announcementsChannel = CHANNELS.ANNOUNCEMENTS;
 
-// Structured job registry. baseHour is the intended EST hour during Standard Time;
-// days is an array of day-of-week integers (0 = Sun … 6 = Sat), empty = every day.
+// Structured job registry. baseHour (and baseMinute) is the wall-clock time the job fires at in its
+// zone (timeZone, Toronto when unset); days is an array of day-of-week integers (0 = Sun … 6 = Sat) in
+// that zone, empty = every day.
 // The culvert reminders ran to a full definition per firing time, blocks that differed only in an hour
 // and a day. Built from a table instead, so a change to the wording is one edit, and adding a time is
 // one line.
@@ -83,8 +61,10 @@ const JOB_DEFINITIONS = [
     name: "Monster Park Reminder",
     channelId: announcementsChannel,
     channelName: "announcements",
-    baseHour: 19,
-    days: [6],
+    // The Sunday reset, Saturday 19:00 in a Toronto winter.
+    timeZone: RESET_TZ,
+    baseHour: 0,
+    days: [0],
     category: "mp",
     description: "Reminds members to collect Sunday boxes from Monster Park.",
     getMessage: () => ({
@@ -92,8 +72,8 @@ const JOB_DEFINITIONS = [
       embeds: [
         new EmbedBuilder()
           .setTitle("Spiegelmann's Watching")
-          .setDescription("Get your EXP coupons!")
-          .setColor(0xffc3c5),
+          .setFooter({ text: "Get your EXP coupons!", iconURL: SAKU_ICON })
+          .setColor(ACCENT),
       ],
     }),
   },
@@ -114,8 +94,10 @@ const JOB_DEFINITIONS = [
     name: "Weekly Checklist",
     channelId: remindersScanChannel,
     channelName: "reminders-scan",
-    baseHour: 19,
-    days: [3],
+    // The weekly Thursday reset, Wednesday 19:00 in a Toronto winter.
+    timeZone: RESET_TZ,
+    baseHour: 0,
+    days: [4],
     category: "reminder",
     type: "checklist",
     description: "Sends the weekly guild management checklist (gskills, scan, etc).",
@@ -125,46 +107,32 @@ const JOB_DEFINITIONS = [
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Scheduling helpers
 
-/**
- * Returns the next ISO run timestamp for a job definition in America/Toronto time.
- * Relies on the dayjs timezone plugin loaded at the top of this file.
- */
-const computeNextRun = (def, offset) => {
-  const effectiveHour = def.baseHour + offset;
-  const minute = def.baseMinute ?? 0;
-  const now = dayjs().tz("America/Toronto");
-  if (def.days.length === 0) {
-    let next = now.hour(effectiveHour).minute(minute).second(0).millisecond(0);
-    if (!next.isAfter(now)) next = next.add(1, "day");
-    return next.toISOString();
-  }
-  for (let i = 0; i <= 7; i++) {
-    const candidate = now.add(i, "day").hour(effectiveHour).minute(minute).second(0).millisecond(0);
-    if (def.days.includes(candidate.day()) && candidate.isAfter(now)) {
-      return candidate.toISOString();
-    }
-  }
-  return null;
+// The five-field cron expression for a job, read in the job's own zone (timeZoneOf).
+const cronExpressionOf = (def) => {
+  const daysPart = def.days.length > 0 ? def.days.join(",") : "*";
+  return `${def.baseMinute ?? 0} ${def.baseHour} * * ${daysPart}`;
 };
 
 /**
- * Stops all currently running jobs, then recreates and starts every job from
- * JOB_DEFINITIONS with the given DST offset applied to the cron expression.
- * Mutates the activeJobs map in-place so callers always hold a live reference.
+ * The next time a job fires, as an ISO timestamp in UTC. Worked out by cron itself from the same
+ * expression and zone the job runs on, so the panel can never show a different time from the one the
+ * job actually fires at.
  */
-const startAllJobs = (client, activeJobs, offset) => {
+const computeNextRun = (def) => new CronTime(cronExpressionOf(def), timeZoneOf(def)).sendAt().toUTC().toISO();
+
+/**
+ * Stops any jobs already in activeJobs, then creates and starts every job from JOB_DEFINITIONS, each
+ * in its own zone. Mutates the activeJobs map in place so callers always hold a live reference.
+ */
+const startAllJobs = (client, activeJobs) => {
   Object.values(activeJobs).forEach((j) => { try { j.stop(); } catch { /* ignore */ } });
   for (const def of JOB_DEFINITIONS) {
-    const daysPart = def.days.length > 0 ? def.days.join(",") : "*";
-    const minute = def.baseMinute ?? 0;
-    let job;
-
-    if (def.type === "checklist") {
-      job = new CronJob(`${minute} ${def.baseHour + offset} * * ${daysPart}`, () => sendWeeklyChecklist(client));
-    } else {
-      const schedule = `${minute} ${def.baseHour + offset} * * ${daysPart}`;
-      job = createScheduledJob(client, def.channelId, schedule, def.getMessage(offset));
-    }
+    const schedule = cronExpressionOf(def);
+    const zone = timeZoneOf(def);
+    const job =
+      def.type === "checklist"
+        ? new CronJob(schedule, safeTick(def.name, () => sendWeeklyChecklist(client)), null, false, zone)
+        : createScheduledJob(client, def.channelId, schedule, def.getMessage(), zone);
 
     job.start();
     activeJobs[def.id] = job;
@@ -173,4 +141,4 @@ const startAllJobs = (client, activeJobs, offset) => {
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-module.exports = { loadDstOffset, saveDstState, JOB_DEFINITIONS, computeNextRun, startAllJobs };
+module.exports = { SCHEDULE_TZ, RESET_TZ, JOB_DEFINITIONS, timeZoneOf, cronExpressionOf, computeNextRun, startAllJobs };

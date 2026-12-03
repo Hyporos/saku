@@ -7,34 +7,43 @@ const {
   ComponentType,
   MessageFlags,
 } = require("discord.js");
-const axios = require("axios");
 const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
-const exceptionSchema = require("../../schemas/exceptionSchema.js");
 const actionLogSchema = require("../../schemas/actionLogSchema.js");
-const weekSchema = require("../../schemas/weekSchema.js");
 const userSchema = require("../../schemas/userSchema.js");
 const starboardSchema = require("../../schemas/starboardSchema.js");
-const { nameMatch, getResetDates, RANKINGS_URL } = require("../../domain/culvert/utils.js");
+const { nameMatch, getResetDates, validWeek, lookupRankings, formatWeek, MAX_SCORE } = require("../../domain/culvert/utils.js");
+const {
+  canonicalName,
+  isValidCharacterName,
+  UNLINK_ACTION,
+  memberSinceFrom,
+  linkCharacter,
+  renameCharacter,
+  isLinked,
+  unlinkCharacter,
+  findRestorable,
+  restoreSnapshot,
+} = require("../../domain/culvert/roster.js");
+const { setWeekScore, snapshotNote } = require("../../domain/culvert/scores.js");
 const { planGroup, parseGroupList, GROUP_SIZE } = require("../../domain/culvert/scanMatch.js");
-const { readImage, fetchAttachment, GROUP_LIST_PROMPT } = require("../../features/scan/ocr.js");
+const { readImage, fetchAttachment, attachmentProblem, GROUP_LIST_PROMPT } = require("../../features/scan/ocr.js");
 const { CHANNELS, isBee } = require("../../config/ids.js");
 const { clearScanCache } = require("../../api/scanCache.js");
+const { logAction: recordAction } = require("../../lib/actionLog.js");
+const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Every operation that edits the roster, in one place: they all resolve a character the same way, all
 // write to the same collections, and all log the same shape.
 
-// MapleStory names are alphanumeric. Checked before anything reaches the database or the rankings API.
-const VALID_NAME = /^[A-Za-z0-9]{2,13}$/;
-
-// GMS opened in May 2005, so nothing predates it and nothing can join in the future.
-const GAME_LAUNCH = "2005-05-11";
-
-// The highest score in this database is a little over 1.1 million, so this is roughly double the real
-// ceiling: high enough never to reject a genuine score, low enough that a fat-fingered extra digit is
-// caught before it skews the guild median and every graph that reads it.
-const MAX_SCORE = 2000000;
+// Every roster change goes through here, so its console line is written once rather than in each
+// subcommand. The action log row is the lasting record; the line puts it in the live log.
+const logAction = (entry) => {
+  log.info("CULVERT", `${entry.action} ${entry.target}${entry.details ? ` - ${entry.details}` : ""}`);
+  return recordAction(entry);
+};
 
 // How far back a restore can reach, matching the action log's own expiry.
 const RESTORE_WINDOW_DAYS = 90;
@@ -50,8 +59,7 @@ const RESTORE_WINDOW_DAYS = 90;
  * @returns {Promise<string|null>} - The properly cased name, or null if it is not on the rankings.
  */
 async function lookupOnRankings(name) {
-  const { data } = await axios.get(RANKINGS_URL(name), { timeout: 10000 });
-  return data?.ranks?.[0]?.characterName ?? null;
+  return (await lookupRankings(name))[0]?.characterName ?? null;
 }
 
 // Resolve a name against the rankings, or explain why it could not be. Returns null once it has
@@ -61,14 +69,14 @@ async function resolveName(interaction, name, override, label, canOverride = tru
   try {
     const found = await lookupOnRankings(name);
     if (found) return found;
-    await interaction.editReply(
+    await replyError(interaction,
       `Error - The character **${name}** could not be found on the rankings. ${
         canOverride ? "Use `override` if the name is correct" : "Check the spelling"
       }`
     );
   } catch (error) {
-    console.error(`Error - /character ${label} could not reach the rankings:`, error?.message ?? error);
-    await interaction.editReply(
+    log.error("CULVERT", `/character ${label} could not reach the rankings`, error?.message ?? error);
+    await replyError(interaction,
       `Error - The rankings could not be reached right now. Try again shortly${canOverride ? ", or use `override`" : ""}`
     );
   }
@@ -97,7 +105,7 @@ async function linkedNames(focused) {
 async function restorableNames(focused) {
   const [entries, docs] = await Promise.all([
     actionLogSchema
-      .find({ action: "Unlink Character", snapshot: { $ne: null } }, { target: 1 })
+      .find({ action: UNLINK_ACTION, snapshot: { $ne: null } }, { target: 1 })
       .sort({ timestamp: -1 })
       .limit(100)
       .lean(),
@@ -118,14 +126,6 @@ async function restorableNames(focused) {
 // places before, each one having to remember the positional projection.
 const findOwner = (name) =>
   culvertSchema.findOne({ "characters.name": nameMatch(name) }, { "characters.$": 1 }).lean();
-
-const isLinked = (name) => culvertSchema.exists({ "characters.name": nameMatch(name) });
-
-const logAction = (fields) =>
-  actionLogSchema
-    .create({ ...fields, timestamp: new Date() })
-    // Never block the operation itself on a failed log.
-    .catch((error) => console.error("Error - Could not record the action:", error?.message ?? error));
 
 // Anything that destroys, moves or reinstates data asks first, and says exactly what is about to
 // happen. Cancel is always appended, so callers only describe the choices that go somewhere.
@@ -168,88 +168,34 @@ const confirm = async (interaction, content, label, style = ButtonStyle.Danger) 
 
 // ⎯⎯ Week snapshots ⎯⎯ //
 
-// A finalized week is served from its weekSchema snapshot rather than from the live characters, so an
-// edit that only touches the character is invisible to /graph, the guild median and /weekly. Anything
-// that changes a name or a score has to reach the snapshot too.
-async function renameInWeeks(oldName, newName) {
-  const result = await weekSchema.updateMany(
-    { "scores.name": nameMatch(oldName) },
-    { $set: { "scores.$[entry].name": newName } },
-    { arrayFilters: [{ "entry.name": nameMatch(oldName) }] }
-  );
-  return result.modifiedCount ?? 0;
-}
-
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
-// The most recent unlink that still has something worth putting back. An unlink of a character with no
-// scores writes a snapshot too, and taking the newest blindly would let that empty one hide a richer
-// one underneath it — which is exactly what happens when somebody is unlinked, relinked fresh, then
-// unlinked again.
-async function latestSnapshot(name) {
-  const entries = await actionLogSchema
-    .find({ action: "Unlink Character", target: nameMatch(name), snapshot: { $ne: null } })
-    .sort({ timestamp: -1 })
-    .limit(10)
-    .lean();
-
-  return entries.find((entry) => entry.snapshot?.character?.scores?.length) ?? entries[0] ?? null;
-}
-
-async function correctInWeek(week, name, score) {
-  const record = await weekSchema.findOne({ week }, { scores: 1, submitted: 1 }).lean();
-  if (!record) return false;
-
-  const scores = (record.scores ?? []).map((entry) => ({ name: entry.name, score: entry.score }));
-  const existing = scores.find((entry) => entry.name?.toLowerCase() === name.toLowerCase());
-  if (existing) existing.score = score;
-  else scores.push({ name, score });
-
-  // Kept in the order finalize wrote it in.
-  scores.sort((a, b) => b.score - a.score);
-
-  // `submitted` is finalize's own count and its definition belongs to finalize, so it is only nudged
-  // when this genuinely adds a scoring row that was not counted before. Editing an existing score
-  // leaves it alone.
-  const update = { scores };
-  if (!existing && score > 0) update.submitted = (record.submitted ?? 0) + 1;
-
-  // Written with an explicit update rather than save(), which cannot be trusted on a document that
-  // was fetched with a projection.
-  await weekSchema.updateOne({ week }, { $set: update });
-  return true;
-}
 
 // ⎯⎯ link ⎯⎯ //
 
 async function link(interaction) {
-  const nameOption = interaction.options.getString("character");
+  const nameOption = canonicalName(interaction.options.getString("character"));
   const userOption = interaction.options.getUser("discord_user");
   const memberSinceOption = interaction.options.getString("member_since");
   const override = interaction.options.getBoolean("override") ?? false;
 
-  if (!VALID_NAME.test(nameOption)) {
-    return interaction.reply(
-      `Error - **${nameOption}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
+  if (!isValidCharacterName(nameOption)) {
+    return replyError(interaction,
+      `Error - **${nameOption}** is not a valid character name. Names are 2-13 letters or numbers (accents are fine), nothing else`
     );
   }
 
-  const joined = dayjs(memberSinceOption);
-  if (!joined.isValid()) {
-    return interaction.reply(
+  const { date: joinDate, reason } = memberSinceFrom(memberSinceOption);
+  if (reason === "invalid") {
+    return replyError(interaction,
       `Error - The date **${memberSinceOption}** is not valid. Make sure that it is properly formatted (ex: April 28 2023 or 04-28-2023)`
     );
   }
-  // A join date in the future or before the game existed quietly breaks every tenure calculation
-  // that reads it later.
-  if (joined.isAfter(dayjs())) {
-    return interaction.reply(`Error - The date **${memberSinceOption}** is in the future`);
+  if (reason === "future") {
+    return replyError(interaction, `Error - The date **${memberSinceOption}** is in the future`);
   }
-  if (joined.isBefore(dayjs(GAME_LAUNCH))) {
-    return interaction.reply(`Error - The date **${memberSinceOption}** is before MapleStory existed`);
+  if (reason === "tooEarly") {
+    return replyError(interaction, `Error - The date **${memberSinceOption}** is before MapleStory existed`);
   }
-
-  const joinDate = joined.format("MMM DD, YYYY");
 
   // Deferred because the rankings lookup below is an external call to Nexon, and a slow one used to
   // outlive the three seconds Discord allows before the interaction is dropped.
@@ -260,22 +206,11 @@ async function link(interaction) {
   const resolvedName = await resolveName(interaction, nameOption, override, "link");
   if (!resolvedName) return;
 
-  if (await isLinked(resolvedName)) {
-    return interaction.editReply(`Error - The character **${resolvedName}** is already linked to a user`);
-  }
-
   // A link always starts the character from scratch. Putting an old history back is `/character
   // restore`'s job, so it stays there rather than being offered as a side effect of linking.
-  await culvertSchema.findOneAndUpdate(
-    { _id: userOption.id },
-    {
-      _id: userOption.id,
-      $addToSet: {
-        characters: { name: resolvedName, memberSince: joinDate, graphColor: "255,189,213", scores: [] },
-      },
-    },
-    { upsert: true }
-  );
+  if (!(await linkCharacter({ discordId: userOption.id, name: resolvedName, memberSince: joinDate }))) {
+    return replyError(interaction, `Error - The character **${resolvedName}** is already linked to a user`);
+  }
 
   await logAction({
     action: "Link Character",
@@ -299,9 +234,9 @@ async function link(interaction) {
 
   await culvertChannel
     .send(
-      `Welcome to Saku, ${userOption}! Your character **${resolvedName}** has just been linked to Saku's official discord bot.\n\nIn the ${culvertChannel} channel, you can view your culvert progression with various commands, such as \`/profile\` and \`/graph\`.\n\nSubmit your weekly scores with the \`/gpq\` command if you wish to view your stats early, otherwise they will be automatically submitted by the end of the week.\n\nTo learn more, use the \`/help\` command.`
+      `Welcome to Saku, ${userOption}! Your character **${resolvedName}** has just been linked to Saku's official discord bot.\n\nIn the ${culvertChannel} channel, you can view your culvert progression with various commands, such as \`/culvert profile\` and \`/culvert graph\`.\n\nSubmit your weekly scores with the \`/culvert gpq\` command if you wish to view your stats early, otherwise they will be automatically submitted by the end of the week.\n\nTo learn more, use the \`/help\` command.`
     )
-    .catch((error) => console.error("Error - Could not post the welcome message:", error?.message ?? error));
+    .catch((error) => log.error("CULVERT", "Could not post the welcome message", error?.message ?? error));
 }
 
 // ⎯⎯ unlink ⎯⎯ //
@@ -314,7 +249,7 @@ async function unlink(interaction) {
   const owner = await findOwner(nameOption);
 
   if (!owner) {
-    return interaction.reply(`Error - The character **${nameOption}** is not linked to any user`);
+    return replyError(interaction, `Error - The character **${nameOption}** is not linked to any user`);
   }
 
   // Already a plain object: findOwner reads lean, so this goes into the snapshot as-is.
@@ -330,29 +265,11 @@ async function unlink(interaction) {
   );
   if (!proceed) return;
 
-  // Captured before anything is removed, so a mistake can be undone rather than merely regretted.
-  const exceptions = await exceptionSchema.find({ name: nameMatch(character.name) }).lean();
-
-  const updated = await culvertSchema.findByIdAndUpdate(
-    owner._id,
-    { $pull: { characters: { name: nameMatch(character.name) } } },
-    { new: true }
-  );
-
-  // Delete the user document entirely if they have no more characters
-  if (updated && updated.characters.length === 0) await culvertSchema.deleteOne({ _id: owner._id });
-
-  // Remove any exceptions tied to this character name
-  await exceptionSchema.deleteMany({ name: nameMatch(character.name) });
-
-  await logAction({
-    action: "Unlink Character",
-    target: String(character.name),
-    details: `Removed ${scoreCount} score(s) from ${character.name} (owner ${owner._id})`,
-    category: "delete",
-    actorId: String(interaction.user.id),
-    snapshot: { ownerId: String(owner._id), character, exceptions },
-  });
+  const unlinked = await unlinkCharacter({ ownerId: owner._id, name: character.name, actorId: interaction.user.id });
+  if (!unlinked) {
+    return replyError(interaction, { content: `Error - The character **${character.name}** is not linked to any user`, components: [] });
+  }
+  clearScanCache();
 
   await interaction.editReply({
     content: `Unlinked and removed all of **${character.name}** (<@${owner._id}>)'s scores from the database`,
@@ -365,22 +282,20 @@ async function unlink(interaction) {
 async function restore(interaction) {
   const nameOption = interaction.options.getString("character");
 
-  // The same picker link uses, so an unlink of an emptied character cannot shadow the richer one
-  // underneath it here either.
-  const entry = await latestSnapshot(nameOption);
+  // An unlink of an emptied character cannot shadow the richer one underneath it (findRestorable).
+  const found = await findRestorable(nameOption);
 
-  if (!entry?.snapshot?.character) {
-    return interaction.reply(
+  if (found.refusal === "missing") {
+    return replyError(interaction,
       `Error - No restorable record of **${nameOption}**. Unlinks are only kept for ${RESTORE_WINDOW_DAYS} days, and anything unlinked before restore existed has no snapshot`
     );
   }
-
-  const { ownerId, character, exceptions = [] } = entry.snapshot;
-
-  if (await isLinked(character.name)) {
-    return interaction.reply(`Error - **${character.name}** is already linked, so there is nothing to restore`);
+  if (found.refusal === "linked") {
+    return replyError(interaction, `Error - **${found.name}** is already linked, so there is nothing to restore`);
   }
 
+  const { entry } = found;
+  const { ownerId, character, exceptions = [] } = entry.snapshot;
   const scoreCount = character.scores?.length ?? 0;
   const when = dayjs(entry.timestamp).format("MMM DD, YYYY");
 
@@ -395,29 +310,17 @@ async function restore(interaction) {
   );
   if (!proceed) return;
 
-  await culvertSchema.findOneAndUpdate(
-    { _id: ownerId },
-    { _id: ownerId, $addToSet: { characters: character } },
-    { upsert: true }
-  );
-
-  // The exceptions went with the character, so they come back with it.
-  for (const { _id, ...exception } of exceptions) {
-    await exceptionSchema
-      .findOneAndUpdate({ name: exception.name, exception: exception.exception }, exception, { upsert: true })
-      .catch(() => {});
+  const restored = await restoreSnapshot(entry, interaction.user.id);
+  if (restored.refusal) {
+    return replyError(interaction, {
+      content: `Error - **${restored.name}** is already linked, so there is nothing to restore`,
+      components: [],
+    });
   }
-
-  await logAction({
-    action: "Restore Character",
-    target: String(character.name),
-    details: `Restored ${character.name} to ${ownerId} with ${scoreCount} score(s), unlinked ${when}`,
-    category: "create",
-    actorId: String(interaction.user.id),
-  });
+  clearScanCache();
 
   await interaction.editReply({
-    content: `Restored **${character.name}** to <@${ownerId}> with ${plural(scoreCount, "score")}`,
+    content: `Restored **${restored.name}** to <@${ownerId}> with ${plural(restored.scoreCount, "score")}`,
     components: [],
   });
 }
@@ -425,13 +328,13 @@ async function restore(interaction) {
 // ⎯⎯ rename ⎯⎯ //
 
 async function rename(interaction) {
-  const oldNameOption = interaction.options.getString("old_name");
-  const newNameOption = interaction.options.getString("new_name");
+  const oldNameOption = canonicalName(interaction.options.getString("old_name"));
+  const newNameOption = canonicalName(interaction.options.getString("new_name"));
   const override = interaction.options.getBoolean("override") ?? false;
 
-  if (!VALID_NAME.test(newNameOption)) {
-    return interaction.reply(
-      `Error - **${newNameOption}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
+  if (!isValidCharacterName(newNameOption)) {
+    return replyError(interaction,
+      `Error - **${newNameOption}** is not a valid character name. Names are 2-13 letters or numbers (accents are fine), nothing else`
     );
   }
 
@@ -439,21 +342,21 @@ async function rename(interaction) {
   // separate queries all matching the same character.
   const owner = await findOwner(oldNameOption);
   if (!owner) {
-    return interaction.reply(`Error - The character **${oldNameOption}** is not linked to any user`);
+    return replyError(interaction, `Error - The character **${oldNameOption}** is not linked to any user`);
   }
   const oldName = owner.characters[0].name;
 
   // Renaming a character to the name it already has matched the "already linked" check against itself
   // and then reported a successful rename that changed nothing.
   if (oldName === newNameOption) {
-    return interaction.reply(`Error - **${oldName}** is already their name`);
+    return replyError(interaction, `Error - **${oldName}** is already their name`);
   }
 
   // Somebody else holding the name is a conflict; the character holding its own name is not, which is
   // what makes a capitalisation fix possible.
   const taken = await findOwner(newNameOption);
   if (taken && taken.characters[0].name.toLowerCase() !== oldName.toLowerCase()) {
-    return interaction.reply(`Error - The character **${newNameOption}** is already linked to a user`);
+    return replyError(interaction, `Error - The character **${newNameOption}** is already linked to a user`);
   }
 
   await interaction.deferReply();
@@ -465,24 +368,12 @@ async function rename(interaction) {
   // real capitalisation back from the rankings, which lands on the name it already had — so the write
   // changed nothing and it still announced a successful rename.
   if (resolvedName === oldName) {
-    return interaction.editReply(`Error - **${oldName}** is already their name`);
+    return replyError(interaction, `Error - **${oldName}** is already their name`);
   }
 
-  await culvertSchema.findOneAndUpdate(
-    { "characters.name": nameMatch(oldName) },
-    { $set: { "characters.$.name": resolvedName } }
-  );
-
-  // The scan exceptions, declared groups and finalized week snapshots all point at the old name, so
-  // they follow it. Without the snapshots, every week before the rename keeps the dead name and /scan reports the
-  // character as renamed or unlinked against its own history.
-  await exceptionSchema.updateMany({ name: nameMatch(oldName) }, { $set: { name: resolvedName } });
-  await Promise.all([
-    culvertSchema.updateMany({ "group.main": nameMatch(oldName) }, { $set: { "group.main": resolvedName } }),
-    culvertSchema.updateMany({ "group.scoresTo": nameMatch(oldName) }, { $set: { "group.scoresTo": resolvedName } }),
-    culvertSchema.updateMany({ "group.characters": nameMatch(oldName) }, { $set: { "group.characters.$": resolvedName } }),
-  ]);
-  const weeksTouched = await renameInWeeks(oldName, resolvedName);
+  // The scan exceptions, declared groups and finalized week snapshots follow the name too.
+  const { weeks: weeksTouched } = await renameCharacter(oldName, resolvedName);
+  clearScanCache();
 
   await logAction({
     action: "Rename Character",
@@ -504,7 +395,7 @@ async function changeid(interaction) {
   const newUser = interaction.options.getUser("new_user");
 
   if (oldUser.id === newUser.id) {
-    return interaction.reply("Error - Those are the same user");
+    return replyError(interaction, "Error - Those are the same user");
   }
 
   const [oldCulvert, oldLevels] = await Promise.all([
@@ -513,12 +404,12 @@ async function changeid(interaction) {
   ]);
 
   if (!oldCulvert && !oldLevels) {
-    return interaction.reply(`Error - The user **${oldUser.username}** does not have any data to move`);
+    return replyError(interaction, `Error - The user **${oldUser.username}** does not have any data to move`);
   }
 
   if (oldCulvert && (await culvertSchema.exists({ _id: newUser.id }))) {
-    return interaction.reply(
-      `Error - The user **${newUser.username}** already has culvert data. Please unlink their characters first or choose a different user.`
+    return replyError(interaction,
+      `Error - The user **${newUser.username}** already has culvert data. Please unlink their characters first or choose a different user`
     );
   }
 
@@ -599,11 +490,11 @@ async function changeid(interaction) {
       components: [],
     });
   } catch (error) {
-    console.error("Error - Could not change user ID:", error);
-    await interaction.editReply({
+    log.error("CULVERT", "Could not change user ID", error);
+    await replyError(interaction, {
       content:
         `Error - The move failed part way through. Nothing was lost: a full copy of **${oldUser.username}**'s data ` +
-        "was written to the action log before anything was touched, so it can be put back by hand.",
+        "was written to the action log before anything was touched, so it can be put back by hand",
       components: [],
     });
   }
@@ -618,10 +509,10 @@ async function correct(interaction) {
   const scoreOption = interaction.options.getInteger("score");
 
   if (!dateOption && !weekOption) {
-    return interaction.reply("Error - Pick a `week`, or give an exact `date`");
+    return replyError(interaction, "Error - Pick a `week`, or give an exact `date`");
   }
   if (dateOption && weekOption) {
-    return interaction.reply("Error - Pick either a `week` or a `date`, not both");
+    return replyError(interaction, "Error - Pick either a `week` or a `date`, not both");
   }
 
   // Choosing the week saves working out which Wednesday it was, which is where most of the
@@ -630,23 +521,19 @@ async function correct(interaction) {
   const date = weekOption === "this_week" ? reset : weekOption === "last_week" ? lastReset : dateOption;
 
   if (dateOption) {
-    // Check if the date is valid (formatted properly)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOption)) {
-      return interaction.reply(
+    const { reason } = validWeek(dateOption);
+    if (reason === "format") {
+      return replyError(interaction,
         `Error - The date **${dateOption}** is not valid. Make sure that it follows the 'YYYY-MM-DD' format`
       );
     }
-
-    // Check if the date is valid (lands on a Wednesday)
-    if (dayjs(dateOption).day() !== 3) {
-      return interaction.reply(
+    if (reason === "weekday") {
+      return replyError(interaction,
         `Error - The date **${dateOption}** is not valid. Make sure that the day lands on a Wednesday`
       );
     }
-
-    // A week that has not happened yet cannot have a score in it.
-    if (dayjs(dateOption).isAfter(dayjs(reset))) {
-      return interaction.reply(`Error - The week of **${dateOption}** hasn't happened yet`);
+    if (reason === "future") {
+      return replyError(interaction, `Error - The week of **${formatWeek(dateOption)}** hasn't happened yet`);
     }
   }
 
@@ -655,48 +542,31 @@ async function correct(interaction) {
   // already in hand.
   const owner = await findOwner(nameOption);
   if (!owner) {
-    return interaction.reply(`Error - The character **${nameOption}** is not linked to any user`);
+    return replyError(interaction, `Error - The character **${nameOption}** is not linked to any user`);
   }
 
   const character = owner.characters[0];
   const characterNameCased = character.name;
   const existing = character.scores?.find((score) => score.date === date);
 
-  if (existing) {
-    await culvertSchema.updateOne(
-      { "characters.name": nameMatch(nameOption) },
-      { $set: { "characters.$[nameElem].scores.$[dateElem].score": scoreOption } },
-      { arrayFilters: [{ "nameElem.name": nameMatch(nameOption) }, { "dateElem.date": date }] }
-    );
-  } else {
-    // $addToSet compared whole objects, so the same week could be inserted twice with two different
-    // scores. There is only ever one score per week, so it is pushed once and set thereafter.
-    await culvertSchema.updateOne(
-      { "characters.name": nameMatch(nameOption) },
-      { $push: { "characters.$[nameElem].scores": { score: scoreOption, date } } },
-      { arrayFilters: [{ "nameElem.name": nameMatch(nameOption) }] }
-    );
-  }
-
-  // A finalized week is served from its snapshot, so an edit that stops at the character never shows
-  // up in /graph, the guild median or /weekly. Done quietly: it is part of correcting a score, not a
-  // separate thing worth reporting.
-  await correctInWeek(date, characterNameCased, scoreOption);
+  // A finalized week's saved copy follows inside setWeekScore, quietly: it is part of correcting a
+  // score, not a separate thing worth reporting, so only the action log says so.
+  const { snapshot } = await setWeekScore(characterNameCased, date, scoreOption, owner._id);
 
   await logAction({
     action: existing ? "Edit Score" : "Create Score",
     target: String(characterNameCased),
-    details: existing
-      ? `Score updated from ${Number(existing.score)} to ${scoreOption} for ${date}`
-      : `Date: ${date} | Score: ${scoreOption}`,
+    details:
+      (existing ? `Score updated from ${Number(existing.score)} to ${scoreOption} for ${date}` : `Date: ${date} | Score: ${scoreOption}`) +
+      snapshotNote(snapshot),
     category: existing ? "edit" : "create",
     actorId: String(interaction.user.id),
   });
 
   await interaction.reply(
     existing
-      ? `${characterNameCased}'s score has been updated to **${scoreOption}** for the week of ${date}`
-      : `${characterNameCased}'s score of **${scoreOption}** has been created for the week of ${date}`
+      ? `${characterNameCased}'s score has been updated to **${scoreOption}** for the week of ${formatWeek(date)}`
+      : `${characterNameCased}'s score of **${scoreOption}** has been created for the week of ${formatWeek(date)}`
   );
 }
 
@@ -738,16 +608,15 @@ const GROUP_PICK_MS = 3 * 60 * 1000;
 // Reads the Group List window, keeps the names the rankings know, and asks which one is the main,
 // since the window doesn't say. Typed names come first and the screenshot fills the rest.
 async function groupFromScreenshot(interaction, { screenshot, typed, mainOption, scoresToOption, target, whose, quiet }) {
-  if (screenshot.contentType && !screenshot.contentType.startsWith("image/")) {
-    return interaction.reply({ content: "Error - `screenshot` must be an image", flags: MessageFlags.Ephemeral });
-  }
+  const problem = attachmentProblem(screenshot);
+  if (problem) return interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   const roster = await culvertSchema.find({}, { "characters.name": 1, group: 1 }).lean();
   const linked = (roster.find((user) => String(user._id) === target.id)?.characters ?? []).map((c) => c.name);
   if (linked.length === 0) {
     const { error } = planGroup({ discordId: target.id, main: "", roster });
-    return interaction.editReply({ content: `Error - ${error}`, ...quiet });
+    return replyError(interaction, { content: `Error - ${error}`, ...quiet });
   }
 
   let read;
@@ -755,8 +624,8 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
     const image = await fetchAttachment(screenshot);
     read = parseGroupList(await readImage({ prompt: GROUP_LIST_PROMPT, ...image }));
   } catch (error) {
-    console.error("Error - /character group could not read the screenshot:", error);
-    return interaction.editReply(error.quotaExhausted ? "Error - The image reader is busy right now. Give it a minute and try again." : "Error - Failed to read the screenshot.");
+    log.error("SCAN", "/character group could not read the screenshot", error);
+    return replyError(interaction, error.quotaExhausted ? "Error - The image reader is busy right now. Give it a minute and try again" : "Error - Failed to read the screenshot");
   }
 
   const seen = new Set(typed.map((name) => name.toLowerCase()));
@@ -765,7 +634,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
 
   const names = [];
   for (const name of candidates.slice(0, GROUP_SIZE)) {
-    if (!VALID_NAME.test(name)) {
+    if (!isValidCharacterName(name)) {
       dropped.push(`**${name}** (not a valid name)`);
       continue;
     }
@@ -773,8 +642,8 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
     try {
       found = await lookupOnRankings(name);
     } catch (error) {
-      console.error("Error - /character group could not reach the rankings:", error?.message ?? error);
-      return interaction.editReply("Error - The rankings could not be reached right now. Try again shortly");
+      log.error("CULVERT", "/character group could not reach the rankings", error?.message ?? error);
+      return replyError(interaction, "Error - The rankings could not be reached right now. Try again shortly");
     }
     if (!found) dropped.push(`**${name}** (not on the rankings)`);
     else if (!names.some((other) => other.toLowerCase() === found.toLowerCase())) names.push(found);
@@ -782,7 +651,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
   const droppedLine = dropped.length ? `\nLeft out: ${dropped.join(", ")}` : "";
 
   if (names.length === 0) {
-    return interaction.editReply({
+    return replyError(interaction, {
       content: `Error - No name in the screenshot was found on the rankings. Attach the Group List window, or type the names instead${droppedLine}`,
       ...quiet,
     });
@@ -790,7 +659,7 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
 
   // Checked now, so a name that belongs to someone else is reported before anyone picks a main.
   const check = planGroup({ discordId: target.id, main: names[0], alts: names.slice(1), scoresTo: scoresToOption, roster });
-  if (check.error) return interaction.editReply({ content: `Error - ${check.error}${droppedLine}`, ...quiet });
+  if (check.error) return replyError(interaction, { content: `Error - ${check.error}${droppedLine}`, ...quiet });
 
   const same = (a) => (b) => a.toLowerCase() === b.toLowerCase();
   let main =
@@ -844,13 +713,13 @@ async function groupFromScreenshot(interaction, { screenshot, typed, mainOption,
         scoresTo: scoresToOption,
         roster: fresh,
       });
-      if (plan.error) return await interaction.editReply({ content: `Error - ${plan.error}`, components: [], ...quiet });
+      if (plan.error) return await replyError(interaction, { content: `Error - ${plan.error}`, components: [], ...quiet });
 
       const previous = fresh.find((user) => String(user._id) === target.id)?.group ?? null;
       await saveGroup(interaction, { target, plan, previous, whose, quiet });
     } catch (error) {
-      console.error("Error - /character group could not save from the screenshot:", error);
-      await interaction.editReply({ content: "Error - Could not save the group", components: [] }).catch(() => {});
+      log.error("CULVERT", "/character group could not save from the screenshot", error);
+      await replyError(interaction, { content: "Error - Could not save the group", components: [] }).catch(() => {});
     }
   });
 
@@ -873,10 +742,7 @@ async function group(interaction) {
   const quiet = { allowedMentions: { parse: [] } };
 
   if (userOption && userOption.id !== interaction.user.id && !isBee(interaction.member, interaction.user.id)) {
-    return interaction.reply({
-      content: "Error - Only bees can set someone else's group. Leave `user` empty to set your own",
-      flags: MessageFlags.Ephemeral,
-    });
+    return replyError(interaction, "Error - Only bees can set someone else's group. Leave `user` empty to set your own");
   }
 
   const target = userOption ?? interaction.user;
@@ -884,10 +750,10 @@ async function group(interaction) {
   const whose = own ? "your" : `${target}'s`;
 
   if (clear && (mainOption || altOptions.length || scoresToOption || screenshot)) {
-    return interaction.reply("Error - Use `clear` on its own, without a main, other characters or a screenshot");
+    return replyError(interaction, "Error - Use `clear` on its own, without a main, other characters or a screenshot");
   }
   if (!mainOption && !screenshot && (altOptions.length || scoresToOption)) {
-    return interaction.reply("Error - Give the group's `main` or a `screenshot` too. Setting a group replaces the whole thing");
+    return replyError(interaction, "Error - Give the group's `main` or a `screenshot` too. Setting a group replaces the whole thing");
   }
 
   // ⎯⎯ View ⎯⎯ //
@@ -926,15 +792,15 @@ async function group(interaction) {
   }
 
   // ⎯⎯ Set ⎯⎯ //
-  const typed = [mainOption, ...altOptions].filter(Boolean);
-  const invalid = typed.find((name) => !VALID_NAME.test(name));
+  const typed = [mainOption, ...altOptions].filter(Boolean).map(canonicalName);
+  const invalid = typed.find((name) => !isValidCharacterName(name));
   if (invalid) {
-    return interaction.reply(
-      `Error - **${invalid}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
+    return replyError(interaction,
+      `Error - **${invalid}** is not a valid character name. Names are 2-13 letters or numbers (accents are fine), nothing else`
     );
   }
   const twice = typed.find((name, i) => typed.findIndex((other) => other.toLowerCase() === name.toLowerCase()) !== i);
-  if (twice) return interaction.reply(`Error - **${twice}** is in the group twice`);
+  if (twice) return replyError(interaction, `Error - **${twice}** is in the group twice`);
 
   if (screenshot) {
     return groupFromScreenshot(interaction, { screenshot, typed, mainOption, scoresToOption, target, whose, quiet });
@@ -947,7 +813,7 @@ async function group(interaction) {
   const linked = roster.find((user) => String(user._id) === target.id)?.characters ?? [];
   if (linked.length === 0) {
     const { error } = planGroup({ discordId: target.id, main: mainOption, roster });
-    return interaction.editReply({ content: `Error - ${error}`, ...quiet });
+    return replyError(interaction, { content: `Error - ${error}`, ...quiet });
   }
 
   // One at a time: resolveName answers the interaction itself on a miss, and two misses must not race.
@@ -965,7 +831,7 @@ async function group(interaction) {
     scoresTo: scoresToOption,
     roster,
   });
-  if (plan.error) return interaction.editReply({ content: `Error - ${plan.error}`, ...quiet });
+  if (plan.error) return replyError(interaction, { content: `Error - ${plan.error}`, ...quiet });
 
   const previous = roster.find((user) => String(user._id) === target.id)?.group ?? null;
   await saveGroup(interaction, { target, plan, previous, whose, quiet });
@@ -1136,12 +1002,8 @@ module.exports = {
     try {
       return await SUBCOMMANDS[sub](interaction);
     } catch (error) {
-      console.error(`Error - /character ${sub} failed:`, error);
-      const notice = { content: `Error - Could not complete \`/character ${sub}\``, flags: MessageFlags.Ephemeral };
-      await (interaction.deferred || interaction.replied
-        ? interaction.followUp(notice)
-        : interaction.reply(notice)
-      ).catch(() => {});
+      log.error("CULVERT", `/character ${sub} failed`, error);
+      await replyError(interaction, `Error - Could not complete \`/character ${sub}\``).catch(() => {});
     }
   },
 };

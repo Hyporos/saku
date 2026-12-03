@@ -19,6 +19,12 @@ const userSchema = new Schema(
       // month can't post them twice.
       type: Number,
     },
+    chatLogAcknowledged: {
+      // Told that their /chat questions and Saku's answers are posted to the staff log, and agreed.
+      // Set on the first /chat, so they are only asked once.
+      type: Boolean,
+      default: false,
+    },
     level: {
       type: Number,
       required: true,

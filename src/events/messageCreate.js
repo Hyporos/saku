@@ -2,6 +2,7 @@ const { Events } = require("discord.js");
 const userSchema = require("../schemas/userSchema.js");
 const { getRequiredExp } = require("../config/levels.js");
 const { NO_XP_CHANNELS } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -80,7 +81,7 @@ module.exports = {
             `${message.member?.nickname || message.author.username} has reached level **${newLevel}**!`
           );
         } catch (sendError) {
-          console.error("Failed to send level up message - ", sendError);
+          log.error("LEVEL", "Failed to send level up message", sendError);
         }
       }
 
@@ -96,7 +97,7 @@ module.exports = {
         { upsert: true, new: true }
       );
     } catch (error) {
-      console.error("Error - ", error);
+      log.error("LEVEL", "Could not award message XP", error);
     }
   },
 };

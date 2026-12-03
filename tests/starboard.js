@@ -1,5 +1,6 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
+const { testDbUri } = require("./testDb.js");
 const assert = require("node:assert");
 const starboardSchema = require("../src/schemas/starboardSchema.js");
 const { syncStarboard, forgetStarred, trackEdit, countStars, STAR_EMOJI_ID, STARBOARD_CHANNEL_ID } = require("../src/domain/starboard.js");
@@ -7,9 +8,9 @@ const { syncStarboard, forgetStarred, trackEdit, countStars, STAR_EMOJI_ID, STAR
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // The starboard's failures were all state failures: a count produced two different ways, a cache that
 // died with the process, two handlers racing to post the same message. None of them show up in a
-// single manual test, so the board is driven here against a stubbed Discord and the real database.
+// single manual test, so the board is driven here against a stubbed Discord and a real database.
 //
-// Run: node tests/starboard.js
+// Run: node tests/starboard.js, with MONGO_URI naming a database that ends in "-test"
 
 const TEST_MESSAGE = "990000000000000001";
 const TEST_CHANNEL = "111111111111111111";
@@ -63,6 +64,8 @@ function stubMessage(reactors, { id = TEST_MESSAGE, content = "a starred message
     author: { id: AUTHOR, username: "starred", displayName: "Starred", displayAvatarURL: () => "https://example.invalid/a.png" },
     member: { displayName: "Starred" },
     attachments: new Map(),
+    // A channel everyone can see, so the message is allowed onto the board.
+    channel: { isThread: () => false, guild: { roles: { everyone: {} } }, permissionsFor: () => ({ has: () => true }) },
     reactions: { cache: collection([star]) },
     guild: { channels: { cache: { get: (cid) => (cid === STARBOARD_CHANNEL_ID ? board : undefined) } } },
   };
@@ -82,7 +85,7 @@ const check = async (name, fn) => {
 };
 
 (async () => {
-  await mongoose.connect(process.env.MONGO_URI);
+  await mongoose.connect(testDbUri());
   const clean = () => starboardSchema.findByIdAndDelete(TEST_MESSAGE).catch(() => {});
   await clean();
 

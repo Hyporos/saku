@@ -1,6 +1,9 @@
 const { SlashCommandBuilder, AttachmentBuilder } = require("discord.js");
 const dayjs = require("dayjs");
 const culvertSchema = require("../../schemas/culvertSchema.js");
+const { formatWeek } = require("../../domain/culvert/utils.js");
+const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -59,7 +62,7 @@ module.exports = {
         .sort((a, b) => new Date(a.memberSince) - new Date(b.memberSince));
 
       if (!characters.length) {
-        return interaction.editReply("Error - There are no characters to export");
+        return replyError(interaction, "Error - There are no characters to export");
       }
 
       // Every week anyone scored in, newest last. The window is taken off the end so "last 12" means
@@ -88,7 +91,7 @@ module.exports = {
         name: `culvert-${dayjs().format("YYYY-MM-DD")}.csv`,
       });
 
-      const span = dates.length ? `${dates[0]} to ${dates[dates.length - 1]}` : "no weeks logged yet";
+      const span = dates.length ? `${formatWeek(dates[0])} to ${formatWeek(dates[dates.length - 1])}` : "no weeks logged yet";
 
       await interaction.editReply({
         content:
@@ -97,8 +100,8 @@ module.exports = {
         files: [attachment],
       });
     } catch (error) {
-      console.error("Error - Data could not be successfully exported", error);
-      await interaction.editReply("Error - Data could not be successfully exported").catch(() => {});
+      log.error("CULVERT", "Data could not be successfully exported", error);
+      await replyError(interaction, "Error - Data could not be successfully exported").catch(() => {});
     }
   },
 };

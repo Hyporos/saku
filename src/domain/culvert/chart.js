@@ -10,16 +10,18 @@ const {
 } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const weekSchema = require("../../schemas/weekSchema.js");
+const { ACCENT } = require("../../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Shared culvert chart + stats helpers, used by /weekly and the character graph.
 
 const GRAPH_COLOR = "255,189,213"; // primary pink (R,G,B)
-const ACCENT = 0xffc3c5; // Components V2 container accent
-const CHART_BG = "202222"; // graph background (hex, no #)
+const CHART_BG = "222328"; // graph background (hex, no #): the panel and card colour
 const GRAPH_RGBA = (a) => `rgba(${GRAPH_COLOR},${a})`;
 const GRID = "rgba(255,255,255,0.06)";
-const AXIS_TEXT = "rgba(255,255,255,0.5)";
+const DISCORD_URL_MAX = 2048;
+const GRAPH_FAILED = "Error - Couldn't draw the graph. Try again in a moment";
+const AXIS_TEXT = "rgba(255,255,255,0.6)"; // axis ticks and legend labels
 
 // ⎯⎯ Stats ⎯⎯ //
 
@@ -111,7 +113,8 @@ function chartScales(yTicks = {}) {
 
 // Renders a QuickChart config to an image URL. Uses the inline URL directly when short
 // enough (avoids a round-trip), only falling back to the short-URL API when the inline
-// config would exceed Discord's 2048-char image URL limit.
+// config would exceed Discord's 2048-char image URL limit. Null when neither gives a URL Discord
+// can show, so the panel says the graph couldn't be drawn instead of showing a broken picture.
 async function createChartUrl(config, rawFns = {}) {
   // QuickChart evaluates JS functions in the config, but JSON.stringify drops them — so
   // callers pass function bodies as strings under a token, spliced in here unquoted.
@@ -132,7 +135,7 @@ async function createChartUrl(config, rawFns = {}) {
   } catch {
     // fall through to the inline URL
   }
-  return inline;
+  return inline.length <= DISCORD_URL_MAX ? inline : null;
 }
 
 // One or more line series with the y-axis auto-fit to the data (never zero-anchored,
@@ -160,7 +163,7 @@ function buildLineChart(labels, series, { legend = false, yTicks = {}, datalabel
   }));
 
   const options = {
-    legend: legend ? { labels: { fontColor: "rgba(255,255,255,0.6)" } } : { display: false },
+    legend: legend ? { labels: { fontColor: AXIS_TEXT } } : { display: false },
     scales: chartScales({
       maxTicksLimit: 8,
       suggestedMin: lo >= 0 ? Math.max(0, lo - pad) : lo - pad,
@@ -194,13 +197,13 @@ function buildSpreadUrl(labels, p25, p50, p75) {
     data: {
       labels,
       datasets: [
-        { label: "25th %ile", data: p25, borderColor: GRAPH_RGBA(0.35), backgroundColor: GRAPH_RGBA(0.18), borderWidth: 1, pointRadius: 0, fill: false },
-        { label: "75th %ile", data: p75, borderColor: GRAPH_RGBA(0.35), backgroundColor: GRAPH_RGBA(0.18), borderWidth: 1, pointRadius: 0, fill: "-1" },
+        { label: "25th Percentile", data: p25, borderColor: GRAPH_RGBA(0.35), backgroundColor: GRAPH_RGBA(0.18), borderWidth: 1, pointRadius: 0, fill: false },
+        { label: "75th Percentile", data: p75, borderColor: GRAPH_RGBA(0.35), backgroundColor: GRAPH_RGBA(0.18), borderWidth: 1, pointRadius: 0, fill: "-1" },
         { label: "Median", data: p50, borderColor: GRAPH_RGBA(0.9), borderWidth: 2, pointRadius: 0, fill: false },
       ],
     },
     options: {
-      legend: { labels: { fontColor: "rgba(255,255,255,0.6)" } },
+      legend: { labels: { fontColor: AXIS_TEXT } },
       scales: chartScales(),
     },
   });
@@ -265,14 +268,14 @@ async function promptWeekCount(i, { customId, max, current, min = 2 }) {
 
   const n = parseInt(submit.fields.getTextInputValue("value").trim(), 10);
   if (!Number.isInteger(n) || n < min || n > max) {
-    return { submit, error: `Error - weeks must be a whole number between ${min} and ${max}.` };
+    return { submit, error: `Error - Weeks must be a whole number between ${min} and ${max}` };
   }
   return { submit, value: n };
 }
 
 module.exports = {
   GRAPH_COLOR,
-  ACCENT,
+  GRAPH_FAILED,
   computeStats,
   loadScoreIndex,
   loadFinalizedWeeks,

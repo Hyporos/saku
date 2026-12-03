@@ -2,6 +2,7 @@ const Anthropic = require("@anthropic-ai/sdk");
 const { GoogleGenAI } = require("@google/genai");
 const { isTransient, isOutOfCredits, geminiFallbackReady, creditsOut, benchCredits } = require("../../lib/transient.js");
 require("dotenv").config();
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Shared screenshot reader for /scan, /culvertping, /character group and the webapp scan route.
@@ -29,7 +30,12 @@ const BUSY_MESSAGE = "Error - Every image model is busy or down right now. Give 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const cooldowns = new Map();
 // The retry loop below owns retries, so the SDK's own are off. The key comes from ANTHROPIC_API_KEY.
-const client = new Anthropic({ timeout: 60000, maxRetries: 0 });
+// The key is not scoped to a workspace, so without the workspace header every request is a 400.
+const client = new Anthropic({
+  timeout: 90000,
+  maxRetries: 0,
+  defaultHeaders: process.env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } : undefined,
+});
 
 // Only used when the Anthropic balance is empty: the reader this replaced, at the same settings.
 const GEMINI_CHAIN = ["gemini-3.5-flash", "gemini-3.6-flash"];
@@ -95,6 +101,35 @@ Bellze
 BellzeBeast
 belzadena`;
 
+// What the image models accept. Anything else came back as a 400 after the paid call, shown as a bare
+// "failed to analyze", so it is refused up front with the reason.
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Why an image cannot be read, or null when it can.
+ *
+ * @param {{mimeType?: string, bytes?: number}} image
+ * @returns {string|null} - A message to show as-is.
+ */
+function imageProblem({ mimeType, bytes }) {
+  const type = String(mimeType ?? "").split(";")[0].trim().toLowerCase();
+  if (!IMAGE_TYPES.has(type)) return "Error - That file is not an image Saku can read. Send a PNG, JPG, GIF or WEBP screenshot.";
+  if (Number(bytes) > MAX_IMAGE_BYTES) return "Error - That image is over 5 MB. Crop it or save it smaller, then try again.";
+  return null;
+}
+
+// The same check for a Discord attachment, before anything is downloaded. Discord can leave the type
+// off, so the file's extension stands in for it.
+const EXTENSION_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+const attachmentType = (attachment) =>
+  attachment?.contentType || EXTENSION_TYPES[String(attachment?.name ?? "").split(".").pop().toLowerCase()];
+const attachmentProblem = (attachment) => imageProblem({ mimeType: attachmentType(attachment), bytes: attachment?.size });
+
+// The same check for base64 data, as the webapp sends it.
+const base64Problem = (data, mimeType) =>
+  imageProblem({ mimeType, bytes: Math.floor((String(data ?? "").replace(/=+$/, "").length * 3) / 4) });
+
 /**
  * Fetch a Discord attachment and return it as base64, ready for readImage.
  *
@@ -108,7 +143,7 @@ async function fetchAttachment(attachment) {
   if (!response.ok) throw new Error("Image fetch failed");
   return {
     data: Buffer.from(await response.arrayBuffer()).toString("base64"),
-    mimeType: attachment.contentType || "image/png",
+    mimeType: attachmentType(attachment) || "image/png",
   };
 }
 
@@ -172,12 +207,12 @@ async function readWithClaude({ prompt, data, mimeType = "image/png" }) {
         lastError = err;
         if (!err?.retryable && !isTransient(err)) throw err;
         if (attempt < attempts) {
-          console.warn(`Saku OCR: ${modelId} busy, retrying in ${RETRY_DELAY_MS}ms (attempt ${attempt} of ${attempts})`);
+          log.warn("SCAN", `${modelId} busy, retrying in ${RETRY_DELAY_MS}ms (attempt ${attempt} of ${attempts})`);
           await sleep(RETRY_DELAY_MS);
           continue;
         }
         cooldowns.set(modelId, Date.now() + COOLDOWN_MS);
-        console.warn(`Error - OCR model ${modelId} unavailable, trying the next one (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+        log.warn("SCAN", `OCR model ${modelId} unavailable, trying the next one (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
       }
     }
   }
@@ -201,7 +236,7 @@ async function readWithGemini({ prompt, data, mimeType = "image/png" }) {
       if (!isTransient(err)) throw err;
       lastError = err;
     }
-    console.warn(`Error - OCR model ${modelId} unavailable on the Gemini fallback, trying the next one (${(lastError?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+    log.warn("SCAN", `OCR model ${modelId} unavailable on the Gemini fallback, trying the next one (${(lastError?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
   }
   throw busyError(lastError);
 }
@@ -215,4 +250,12 @@ function busyError(cause) {
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-module.exports = { readImage, fetchAttachment, CULVERT_SCAN_PROMPT, CULVERTPING_PROMPT, GROUP_LIST_PROMPT };
+module.exports = {
+  readImage,
+  fetchAttachment,
+  attachmentProblem,
+  base64Problem,
+  CULVERT_SCAN_PROMPT,
+  CULVERTPING_PROMPT,
+  GROUP_LIST_PROMPT,
+};

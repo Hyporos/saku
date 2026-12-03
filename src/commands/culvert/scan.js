@@ -1,30 +1,21 @@
-const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType } = require("discord.js");
+const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const exceptionSchema = require("../../schemas/exceptionSchema.js");
-const actionLogSchema = require("../../schemas/actionLogSchema.js");
-const { getResetDates } = require("../../domain/culvert/utils.js");
-const {
-  resolveScan,
-  parseScanEntries,
-  displayScannedName,
-  saveScanScores,
-  saveLearned,
-  undoMainMappings,
-} = require("../../domain/culvert/scanMatch.js");
-const { readImage, fetchAttachment, CULVERT_SCAN_PROMPT } = require("../../features/scan/ocr.js");
+const { getResetDates, formatWeek } = require("../../domain/culvert/utils.js");
+const { resolveScan, parseScanEntries, displayScannedName, saveLearned, undoMainMappings } = require("../../domain/culvert/scanMatch.js");
+const { setWeekScores, snapshotNote } = require("../../domain/culvert/scores.js");
+const { readImage, fetchAttachment, attachmentProblem, CULVERT_SCAN_PROMPT } = require("../../features/scan/ocr.js");
+const { logAction } = require("../../lib/actionLog.js");
 const { isBee } = require("../../config/ids.js");
 const { clearScanCache } = require("../../api/scanCache.js");
+const { replyError } = require("../../lib/replies.js");
 require("dotenv").config();
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 // An interaction token lasts 15 minutes, so the undo button can't outlive it.
 const UNDO_WINDOW_MS = 14 * 60 * 1000;
-
-const logAction = (fields) =>
-  actionLogSchema
-    .create({ ...fields, timestamp: new Date() })
-    .catch((error) => console.error("Error - Could not record the action:", error?.message ?? error));
 
 const shown = (raw) => `\`${displayScannedName(raw)}\``;
 const number = (value) => (Number.isNaN(value) ? "NaN" : Number(value).toLocaleString());
@@ -119,12 +110,15 @@ module.exports = {
     const imageOption = interaction.options.getAttachment("attach");
     const weekOption = interaction.options.getString("week");
 
+    const problem = attachmentProblem(imageOption);
+    if (problem) return interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
+
     await interaction.deferReply();
-    await interaction.editReply("Preparing to analyze image...");
+    await interaction.editReply("Preparing to analyze image…");
 
     const { lastReset, reset } = getResetDates();
     const selectedWeek = weekOption === "this_week" ? reset : lastReset;
-    const weekLabel = weekOption === "this_week" ? `this week (${reset})` : `last week (${lastReset})`;
+    const weekLabel = weekOption === "this_week" ? `this week (${formatWeek(reset)})` : `last week (${formatWeek(lastReset)})`;
 
     // Read once: the whole scan is decided from this snapshot.
     const [roster, mappings] = await Promise.all([
@@ -136,33 +130,53 @@ module.exports = {
       await interaction.editReply(`${message} ${progress}%`);
     }
 
-    await updateProgress(10, "Analyzing image...");
+    await updateProgress(10, "Analyzing image…");
     const image = await fetchAttachment(imageOption);
 
     let lines;
     try {
-      await updateProgress(30, "Processing image...");
+      await updateProgress(30, "Processing image…");
       const text = await readImage({ prompt: CULVERT_SCAN_PROMPT, ...image });
       lines = text.trim().split(/\r?\n/);
     } catch (error) {
-      console.error("Error - OCR failed:", error);
-      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image.");
+      log.error("SCAN", "OCR failed", error);
+      return replyError(interaction, error.quotaExhausted ? error.message : "Error - Failed to analyze the image");
     }
 
-    await updateProgress(80, "Submitting scores...");
+    await updateProgress(80, "Submitting scores…");
 
     // Matching, learning and every rule about what may be saved live in domain/culvert/scanMatch.js,
     // shared with the webapp's scanner route.
     const { scores: rows } = parseScanEntries(lines);
     const result = resolveScan({ rows, roster, mappings, week: selectedWeek });
 
-    await saveScanScores(result.saves, selectedWeek);
+    const { snapshot } = await setWeekScores(result.saves, selectedWeek);
+    const note = snapshotNote(snapshot);
+    if (note) {
+      await logAction({
+        action: "Edit Finalized Week",
+        target: `Week of ${selectedWeek}`,
+        details: `/scan saved ${result.saves.length} score(s)${note}`,
+        category: "edit",
+        actorId: String(interaction.user.id),
+      });
+    }
     const learned = await saveLearned(result.learned, (entry) =>
       logAction({ ...entry, actorId: String(interaction.user.id) })
     );
-    if (learned.length > 0) clearScanCache(); // the webapp scanner caches mappings too
+    clearScanCache(); // the webapp scanner caches the roster, scores and mappings too
 
-    await updateProgress(100, "Submitting scores...");
+    const saved = result.rows.filter((r) => r.status === "saved");
+    const unread = saved.filter((r) => r.isNaN).length;
+    const unmatched = result.rows.filter((r) => r.status === "notFound" || r.status === "ambiguous").length;
+    log.info(
+      "SCAN",
+      `${saved.length - unread}/${result.rows.length} scores submitted for ${selectedWeek}` +
+        `${unmatched ? `, ${unmatched} unmatched` : ""}${unread ? `, ${unread} unreadable` : ""}` +
+        `${result.checks.length ? `, ${result.checks.length} held for a check` : ""}${learned.length ? `, ${learned.length} mains learned` : ""}`
+    );
+
+    await updateProgress(100, "Submitting scores…");
 
     const response = buildReport({ result, learned, weekLabel });
 

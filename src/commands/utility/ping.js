@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
+const { ACCENT, SAKU_ICON } = require("../../config/brand.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -37,10 +38,10 @@ module.exports = {
     const gateway = interaction.client.ws.ping;
 
     const pong = new EmbedBuilder()
-      .setColor(0xffc3c5)
+      .setColor(ACCENT)
       .setAuthor({
         name: "Pong!",
-        iconURL: "https://cdn.discordapp.com/attachments/1147319860481765500/1149549510066978826/Saku.png",
+        iconURL: SAKU_ICON,
       })
       .setDescription(
         `**Latency** - ${sent.createdTimestamp - interaction.createdTimestamp}ms\n` +

@@ -56,9 +56,8 @@ const starboardSchema = new Schema(
       default: [],
     },
     content: {
-      // The message text AS IT WAS when it hit the board. Discord is the source of truth for the
-      // live message, but not for history: an edited message silently rewrote what the board showed,
-      // and a deleted one took the record with it.
+      // The message text as the board shows it: stored when it hit the board and refreshed when the
+      // original is edited (decision 15), so a deleted message still leaves the record.
       type: String,
       default: "",
     },

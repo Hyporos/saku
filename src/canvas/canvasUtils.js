@@ -1,8 +1,15 @@
 const { createCanvas, loadImage, GlobalFonts } = require("@napi-rs/canvas");
 const { request } = require("undici");
 
-// Registered once for the whole process rather than once per canvas module.
-GlobalFonts.registerFromPath(require.resolve("../assets/fonts/Quicksand-Regular.ttf"), "Quicksand");
+const { PANEL_COLORS } = require("../config/brand.js");
+
+// Registered once for the whole process rather than once per canvas module. Karla is the panel's font
+// (decision 46); the cards only draw its Regular weight, so that is the one file shipped.
+GlobalFonts.registerFromPath(require.resolve("../assets/fonts/Karla-Regular.ttf"), "Karla");
+const font = (px) => `${px}px Karla`;
+
+// The two pictures are drawn as one rounded card in the panel's colour (decision 52, Panel feel).
+const CARD = { fill: PANEL_COLORS.panel, radius: 16, number: PANEL_COLORS.accent, label: "rgba(255, 255, 255, 0.85)" };
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Shared between the level card and the leaderboard: both draw a circular avatar, sanitize a display
@@ -19,16 +26,6 @@ function createHiDpiCanvas(width, height) {
   const context = canvas.getContext("2d");
   context.scale(SCALE, SCALE);
   return { canvas, context };
-}
-
-// ⎯⎯ Asset loading ⎯⎯ //
-
-// Backgrounds were re-read off disk and re-decoded on every single render. There are three of them
-// and they never change, so each one is decoded once and the same image is reused forever.
-const assets = new Map();
-function loadAsset(absolutePath) {
-  if (!assets.has(absolutePath)) assets.set(absolutePath, loadImage(absolutePath));
-  return assets.get(absolutePath);
 }
 
 // Avatars are cached by URL, which is safe because a Discord avatar URL contains the image hash: a
@@ -145,10 +142,22 @@ function fillRoundedRect(context, x, y, width, height, radius) {
   context.fill();
 }
 
+// Labels in the card's label colour and numbers in pink, drawn one after another from x. Each piece
+// is [text, isNumber].
+function drawTextRun(context, pieces, x, y, labelColor = CARD.label) {
+  for (const [text, isNumber] of pieces) {
+    context.fillStyle = isNumber ? CARD.number : labelColor;
+    context.fillText(text, x, y);
+    x += context.measureText(text).width;
+  }
+}
+
 module.exports = {
+  CARD,
   DEFAULT_AVATAR,
+  font,
   createHiDpiCanvas,
-  loadAsset,
+  drawTextRun,
   avatarFor,
   displayNameOf,
   fitText,

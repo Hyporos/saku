@@ -1,25 +1,26 @@
 const express = require("express");
-const fs = require("fs");
-const path = require("path");
-const dayjs = require("dayjs");
-const culvertSchema = require("../schemas/culvertSchema.js");
 const weekSchema = require("../schemas/weekSchema.js");
-const { readImage, CULVERT_SCAN_PROMPT } = require("../features/scan/ocr.js");
-const { getResetDates } = require("../domain/culvert/utils.js");
-const {
-  resolveScan,
-  parseScanEntries,
-  splitScannedName,
-  saveScanScores,
-  saveLearned,
-} = require("../domain/culvert/scanMatch.js");
+const { readImage, base64Problem, CULVERT_SCAN_PROMPT } = require("../features/scan/ocr.js");
+const { getResetDates, validWeek } = require("../domain/culvert/utils.js");
+const { resolveScan, parseScanEntries, splitScannedName, saveLearned } = require("../domain/culvert/scanMatch.js");
+const { setWeekScores, snapshotNote } = require("../domain/culvert/scores.js");
+const { finalizeWeek, writeRosterDump } = require("../domain/culvert/finalize.js");
 const { BACKUPS_DIR, writeActionLog, fail } = require("./shared.js");
 const { getScanBaseData, clearScanCache } = require("./scanCache.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Bulk score entry from screenshots: OCR, matching, logging and finalizing.
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
+
+// "this_week", "last_week" or an exact week. An exact date that is not a valid week is refused rather
+// than saved under a key nothing else reads.
+function weekFrom(week) {
+  const { reset, lastReset } = getResetDates();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(week ?? ""))) return validWeek(week).valid ? week : null;
+  return week === "this_week" ? reset : lastReset;
+}
 
 router.post("/admin/scanner/scan", async (req, res) => {
   try {
@@ -27,9 +28,12 @@ router.post("/admin/scanner/scan", async (req, res) => {
     if (!image || !image.data) {
       return res.status(400).json({ error: "No image provided" });
     }
+    const mimeType = image.mimeType || "image/png";
+    const problem = base64Problem(image.data, mimeType);
+    if (problem) return res.status(400).json({ error: problem.replace(/^Error - /, "") });
 
-    const { lastReset, reset } = getResetDates();
-    const selectedWeek = /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : (week === "this_week" ? reset : lastReset);
+    const selectedWeek = weekFrom(week);
+    if (!selectedWeek) return res.status(400).json({ error: "Invalid week" });
 
     // Fetch character/exception data and historical week snapshots in parallel.
     const [[allUsers, exceptions], historicalWeeks] = await Promise.all([
@@ -45,10 +49,10 @@ router.post("/admin/scanner/scan", async (req, res) => {
 
     let entryArray;
     try {
-      const text = await readImage({ prompt: CULVERT_SCAN_PROMPT, data: image.data, mimeType: image.mimeType || "image/png" });
+      const text = await readImage({ prompt: CULVERT_SCAN_PROMPT, data: image.data, mimeType });
       entryArray = text.trim().split(/\r?\n/);
     } catch (error) {
-      console.error("Error - OCR failed:", error);
+      log.error("API", "OCR failed", error);
       return res.status(502).json({ error: error.quotaExhausted ? error.message : "Failed to analyze the image" });
     }
 
@@ -57,9 +61,20 @@ router.post("/admin/scanner/scan", async (req, res) => {
     const { scores: rows } = parseScanEntries(entryArray);
     const result = resolveScan({ rows, roster: allUsers, mappings: exceptions, week: selectedWeek });
 
-    await saveScanScores(result.saves, selectedWeek);
+    const { snapshot } = await setWeekScores(result.saves, selectedWeek);
+    const note = snapshotNote(snapshot);
+    if (note) {
+      await writeActionLog(req, {
+        action: "Edit Finalized Week",
+        target: `Week of ${selectedWeek}`,
+        details: `Scanner saved ${result.saves.length} score(s)${note}`,
+        category: "scan",
+      });
+    }
     const learned = await saveLearned(result.learned, (entry) => writeActionLog(req, entry));
-    if (learned.length > 0) clearScanCache();
+    // Cleared after every save, not only after learning, so the next image's report (personal bests,
+    // checks) reads these scores. The write itself no longer depends on the cache being fresh.
+    clearScanCache();
 
     // A cell names two characters; either one appearing in a past week means this row was once active.
     const wasScanned = (raw) => {
@@ -96,7 +111,7 @@ router.post("/admin/scanner/scan", async (req, res) => {
       totalScanned: saved.length + unmatched.length,
     });
   } catch (error) {
-    console.error("Scanner error:", error);
+    log.error("API", "Scanner error", error);
     res.status(500).json({ error: "An unexpected error occurred during scanning" });
   }
 });
@@ -139,7 +154,7 @@ router.post("/admin/scanner/log", async (req, res) => {
     }
 
     for (const nf of notFound) {
-      parts.push(`${nf.name} (Not Found): —`);
+      parts.push(`${nf.name} (Not Found): -`);
     }
 
     await writeActionLog(req, {
@@ -150,7 +165,7 @@ router.post("/admin/scanner/log", async (req, res) => {
     });
     res.json({ ok: true });
   } catch (error) {
-    console.error("Scanner log error:", error);
+    log.error("API", "Scanner log error", error);
     res.status(500).json({ error: "Failed to log scan action" });
   }
 });
@@ -162,78 +177,24 @@ router.post("/admin/scanner/log", async (req, res) => {
 router.post("/admin/scanner/finalize", async (req, res) => {
   try {
     const { week, override } = req.body;
-    const { reset, lastReset } = getResetDates();
-    const selectedWeek = /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : (week === "this_week" ? reset : lastReset);
+    const selectedWeek = weekFrom(week);
+    if (!selectedWeek) return res.status(400).json({ error: "Invalid week" });
 
-    const charactersData = await culvertSchema.find({}, "characters");
-    const allCharacters = charactersData.flatMap((list) => list.characters);
+    const backup = async (data) => writeRosterDump(BACKUPS_DIR, selectedWeek, data);
 
-    const missedCharacters = allCharacters
-      .filter((character) => {
-        const hasNoScore = character.scores.every((score) => score.date !== selectedWeek);
-        const wasInGuild = !(selectedWeek === lastReset && dayjs(character.memberSince).isAfter(lastReset));
-        return hasNoScore && wasInGuild;
-      })
-      .map((character) => character.name)
-      .filter((name) => name && typeof name === "string" && name.trim());
-
-    if (missedCharacters.length > 0 && !override) {
-      return res.json({
-        success: false,
-        missedCharacters,
-        total: allCharacters.length,
-        submitted: allCharacters.length - missedCharacters.length,
-        week: selectedWeek,
-      });
-    }
-
-    // Create backup
-    const data = await culvertSchema.find({});
-    const jsonData = JSON.stringify(data, null, 2);
-    const backupFilename = `saku_culvert_${selectedWeek}_${Date.now()}.json`;
-
-    // Save backup to disk
-    fs.mkdirSync(BACKUPS_DIR, { recursive: true });
-    fs.writeFileSync(path.join(BACKUPS_DIR, backupFilename), jsonData, "utf-8");
-
-    const submitted = allCharacters.length - missedCharacters.length;
-    const total = allCharacters.length;
-
-    const summaryLine = `${submitted}/${total} scores submitted for week of ${selectedWeek}`;
-
-    const weekLabel = `Week of ${selectedWeek}`;
-    const overrideUsed = missedCharacters.length > 0 && !!override;
-
-    await writeActionLog(req, {
-      action: "Finalize Scores",
-      target: weekLabel,
-      details: `${summaryLine} | Backup: ${backupFilename}${overrideUsed ? " | Override: true" : ""}`,
-      category: "finalize",
+    const result = await finalizeWeek(selectedWeek, {
+      override: Boolean(override),
+      backup,
+      log: (entry) => writeActionLog(req, entry),
     });
 
-    // Build scores snapshot (all characters that have a score this week, sorted desc)
-    const scoresSnapshot = allCharacters
-      .filter((c) => c.scores.some((s) => s.date === selectedWeek))
-      .map((c) => {
-        const entry = c.scores.find((s) => s.date === selectedWeek);
-        return { name: c.name, score: entry.score };
-      })
-      .sort((a, b) => b.score - a.score);
-
-    // Upsert the week record
-    await weekSchema.findOneAndUpdate(
-      { week: selectedWeek },
-      { week: selectedWeek, finalized: true, override: overrideUsed, submitted, total, scores: scoresSnapshot, finalizedAt: new Date() },
-      { upsert: true, new: true }
-    );
-
     res.json({
-      success: true,
-      missedCharacters,
-      total,
-      submitted,
+      success: result.finalized,
+      missedCharacters: result.missed,
+      total: result.total,
+      submitted: result.submitted,
       week: selectedWeek,
-      backupFilename,
+      ...(result.finalized ? { backupFilename: result.backupName } : {}),
     });
   } catch (error) {
     fail(res, error, "Finalize error");

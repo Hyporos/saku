@@ -7,14 +7,15 @@ const {
   TextInputBuilder,
   TextInputStyle,
   ComponentType,
-  MessageFlags,
 } = require("discord.js");
 const { generateUserLevelCanvas } = require("../../canvas/userLevelCanvas.js");
 const { generateUserRankingsCanvas } = require("../../canvas/userRankingsCanvas.js");
 const { getDiscordUser, getDiscordUserRank } = require("../../domain/levels.js");
 const { getRequiredExp } = require("../../config/levels.js");
-const { createPaginationRow } = require("../../lib/pagination.js");
+const { createPaginationRow, nextPage } = require("../../lib/pagination.js");
 const userSchema = require("../../schemas/userSchema.js");
+const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Both subcommands live here. They used to be sibling files, which the command loader reads as
@@ -48,34 +49,39 @@ async function level(interaction) {
 
     await interaction.editReply({ files: [attachment] });
   } catch (error) {
-    console.error("Error - /user level failed:", error);
-    await interaction.editReply("Error - Could not retrieve user level").catch(() => {});
+    log.error("LEVEL", "/user level failed", error);
+    await replyError(interaction, "Error - Could not retrieve user level").catch(() => {});
   }
 }
 
 // ⎯⎯ /user leaderboard ⎯⎯ //
 
+// /birthday and the /chat log prompt create a user row for someone who has never posted; those rows stay off the board.
+const RANKED = { $or: [{ level: { $gt: 1 } }, { exp: { $gt: 0 } }] };
+
 // Which page the person running the command lands on, counted in the database rather than by walking
 // the whole collection looking for them.
 async function pageOfUser(userId) {
   const me = await userSchema.findById(userId).lean();
-  if (!me) return null;
-  const ahead = await userSchema.countDocuments({
-    $or: [{ level: { $gt: me.level } }, { level: me.level, exp: { $gt: me.exp } }],
-  });
-  return Math.ceil((ahead + 1) / USERS_PER_PAGE);
+  if (!me || (me.level <= 1 && !me.exp)) return null;
+  const rank = await getDiscordUserRank(me);
+  return rank && Math.ceil(rank / USERS_PER_PAGE);
 }
 
-// The shared pagination row, plus a jump straight to your own page. Disabled for anyone who has never
-// earned EXP, and while you are already looking at yourself.
-function paginationRow(page, maxPage, myPage) {
-  return createPaginationRow(page, maxPage).addComponents(
-    new ButtonBuilder()
-      .setCustomId("jumpToMe")
-      .setLabel("Jump to Me")
-      .setStyle(ButtonStyle.Success)
-      .setDisabled(!myPage || page === myPage)
-  );
+// The shared paging row with Go to Page in the middle, and a jump straight to your own page on a row of
+// its own (a row holds five buttons). Jump to Me is disabled for anyone who has never earned EXP, and
+// while you are already looking at yourself. `disabled` greys both rows out once the panel expires.
+function paginationRows(page, maxPage, myPage, disabled = false) {
+  return [
+    createPaginationRow(page, maxPage, { pageButton: "goTo", disabled }),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("jumpToMe")
+        .setLabel("Jump to Me")
+        .setStyle(ButtonStyle.Success)
+        .setDisabled(disabled || !myPage || page === myPage)
+    ),
+  ];
 }
 
 // A row's rank is its offset in the full sort, so it comes from the page number rather than from
@@ -85,7 +91,7 @@ function paginationRow(page, maxPage, myPage) {
 async function fetchUsersForPage(pageNum) {
   const skip = (pageNum - 1) * USERS_PER_PAGE;
   const dbUsers = await userSchema
-    .find({})
+    .find(RANKED)
     .sort({ level: -1, exp: -1 })
     .skip(skip)
     .limit(USERS_PER_PAGE)
@@ -101,7 +107,8 @@ async function leaderboard(interaction) {
 
     let page = 1;
 
-    const totalUsers = await userSchema.countDocuments({});
+    const totalUsers = await userSchema.countDocuments(RANKED);
+    if (totalUsers === 0) return interaction.editReply("-# Nobody has earned EXP yet.");
     const maxPage = Math.ceil(totalUsers / USERS_PER_PAGE) || 1;
 
     // Worked out once: the board does not move while the panel is open.
@@ -112,7 +119,7 @@ async function leaderboard(interaction) {
 
     const response = await interaction.editReply({
       files: [attachment],
-      components: [paginationRow(page, maxPage, myPage)],
+      components: paginationRows(page, maxPage, myPage),
     });
 
     // Redraws the board for whatever `page` currently is.
@@ -121,7 +128,7 @@ async function leaderboard(interaction) {
       const newAttachment = await generateUserRankingsCanvas(interaction, usersForPage, interaction.user.id);
       await interaction.editReply({
         files: [newAttachment],
-        components: [paginationRow(page, maxPage, myPage)],
+        components: paginationRows(page, maxPage, myPage),
       });
     };
 
@@ -142,7 +149,7 @@ async function leaderboard(interaction) {
             .setMinLength(1)
             .setMaxLength(3)
             .setRequired(true)
-            .setPlaceholder("Enter page number...");
+            .setPlaceholder("Enter page number…");
           modal.addComponents(new ActionRowBuilder().addComponents(pageInput));
 
           await i.showModal(modal);
@@ -161,10 +168,7 @@ async function leaderboard(interaction) {
 
           const pageNumber = parseInt(submitted.fields.getTextInputValue("page-number"));
           if (isNaN(pageNumber) || pageNumber < 1 || pageNumber > maxPage) {
-            await submitted.reply({
-              content: `Please enter a valid page number between 1 and ${maxPage}.`,
-              flags: MessageFlags.Ephemeral,
-            });
+            await replyError(submitted, `Error - Enter a page number between 1 and ${maxPage}`);
             return;
           }
 
@@ -181,35 +185,24 @@ async function leaderboard(interaction) {
         // didn't respond in time" is. Deferring first removes the deadline.
         await i.deferUpdate();
 
-        if (i.customId === "previous" && page > 1) page--;
-        else if (i.customId === "next" && page < maxPage) page++;
-        else if (i.customId === "jumpToMe" && myPage) page = myPage;
+        if (i.customId === "jumpToMe" && myPage) page = myPage;
+        else page = nextPage(i.customId, page, maxPage);
 
         await showPage();
       } catch (err) {
-        console.error("Error - Could not switch pages: ", err);
-        if (!i.replied && !i.deferred) {
-          await i
-            .reply({ content: "Error - Could not switch pages", flags: MessageFlags.Ephemeral })
-            .catch(() => {});
-        }
+        log.error("LEVEL", "Could not switch pages", err);
+        await replyError(i, "Error - Could not switch pages").catch(() => {});
       }
     });
 
-    // When the collector ends, remove the buttons. Guarded because the message can easily be gone by
-    // the time the two minutes are up.
+    // When the collector ends, grey the buttons out in place. Guarded because the message can easily be
+    // gone by the time the two minutes are up.
     collector.on("end", async () => {
-      await interaction.editReply({ components: [] }).catch(() => {});
+      await interaction.editReply({ components: paginationRows(page, maxPage, myPage, true) }).catch(() => {});
     });
   } catch (error) {
-    console.error(error);
-    if (interaction.deferred || interaction.replied) {
-      await interaction.editReply("Error - Could not retrieve rankings").catch(() => {});
-    } else {
-      await interaction
-        .reply({ content: "Error - Could not retrieve rankings", flags: MessageFlags.Ephemeral })
-        .catch(() => {});
-    }
+    log.error("LEVEL", "/user rankings failed", error);
+    await replyError(interaction, "Error - Could not retrieve rankings").catch(() => {});
   }
 }
 

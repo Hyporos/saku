@@ -1,14 +1,18 @@
 {
   "name": "bot",
   "version": "1.0.0",
+  "private": true,
   "description": "",
-  "main": "index.js",
+  "main": "src/index.js",
   "scripts": {
     "dev": "node --disable-warning=DEP0040 src/index.js",
     "deploy-commands": "node --disable-warning=DEP0040 src/deploy-commands.js",
+    "test": "node tests/run.js",
     "test-chat": "node --disable-warning=DEP0040 tests/chatRegression.js",
     "test-graph": "node --disable-warning=DEP0040 tests/graphWeeks.js",
     "test-starboard": "node --disable-warning=DEP0040 tests/starboard.js",
+    "dedupe-week-scores": "node --disable-warning=DEP0040 scripts/dedupeWeekScores.js",
+    "clear-old-chat-memory": "node --disable-warning=DEP0040 scripts/clearOldChatMemory.js",
     "starboard-backfill": "node --disable-warning=DEP0040 scripts/starboardBackfill.js",
     "test-birthday": "node --disable-warning=DEP0040 tests/birthdayTiming.js",
     "test-canvas": "node --disable-warning=DEP0040 tests/canvas.js",
@@ -16,25 +20,35 @@
     "test-api": "node --disable-warning=DEP0040 tests/api.js",
     "test-chat-modules": "node --disable-warning=DEP0040 tests/chatModules.js",
     "test-scan-match": "node --disable-warning=DEP0040 tests/scanMatch.js",
-    "test-symbols": "node --disable-warning=DEP0040 tests/undefinedSymbols.js"
+    "test-symbols": "node --disable-warning=DEP0040 tests/undefinedSymbols.js",
+    "test-emote-repair": "node --disable-warning=DEP0040 tests/emoteRepair.js",
+    "test-guard": "node --disable-warning=DEP0040 tests/guardUnit.js",
+    "test-event": "node --disable-warning=DEP0040 tests/event.js",
+    "test-starboard-race": "node --disable-warning=DEP0040 tests/starboardRace.js",
+    "test-birthdays": "node --disable-warning=DEP0040 tests/birthdays.js",
+    "test-anniversary": "node --disable-warning=DEP0040 tests/anniversary.js",
+    "test-ocr": "node --disable-warning=DEP0040 tests/ocr.js",
+    "test-levels": "node --disable-warning=DEP0040 tests/levels.js",
+    "test-logs": "node --disable-warning=DEP0040 tests/logTags.js"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.3.0",
-    "@google/genai": "^2.31.0",
-    "@napi-rs/canvas": "^0.1.65",
-    "axios": "^1.5.0",
-    "cron": "^3.1.6",
-    "dayjs": "^1.11.9",
-    "discord.js": "^14.13.0",
-    "dotenv": "^16.3.1",
-    "express": "^4.19.2",
-    "mongoose": "^7.5.0",
-    "undici": "^7.2.0"
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@google/genai": "^2.32.0",
+    "@napi-rs/canvas": "^0.1.100",
+    "axios": "^1.21.1",
+    "cron": "^3.5.0",
+    "dayjs": "^1.11.23",
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-rate-limit": "^7.5.1",
+    "mongoose": "^7.8.14",
+    "undici": "^7.30.2"
   },
   "devDependencies": {
-    "acorn": "^8.16.0"
+    "acorn": "^8.19.0"
   }
 }

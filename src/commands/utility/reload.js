@@ -1,6 +1,8 @@
 const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const fs = require("node:fs");
 const path = require("node:path");
+const { replyError } = require("../../lib/replies.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Swaps a command's code out without restarting the bot. It reloads the HANDLER only: anything that
@@ -50,10 +52,7 @@ module.exports = {
     const command = interaction.client.commands.get(commandOption);
 
     if (!command) {
-      return interaction.reply({
-        content: `Error - Could not find the command \`/${commandOption}\``,
-        flags: MessageFlags.Ephemeral,
-      });
+      return replyError(interaction, `Error - Could not find the command \`/${commandOption}\``);
     }
 
     // Resolved on its own, because a wrong category used to throw straight out of require.resolve,
@@ -62,10 +61,7 @@ module.exports = {
     try {
       resolved = require.resolve(`../${categoryOption}/${command.data.name}.js`);
     } catch {
-      return interaction.reply({
-        content: `Error - \`/${command.data.name}\` is not in the \`${categoryOption}\` category`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return replyError(interaction, `Error - \`/${command.data.name}\` is not in the \`${categoryOption}\` category`);
     }
 
     // The live collection is only touched once the new copy has loaded cleanly. The old order deleted
@@ -89,11 +85,8 @@ module.exports = {
       // Put the working copy back, so a bad edit costs nothing: the command keeps running the version
       // it had before rather than disappearing.
       if (cached) require.cache[resolved] = cached;
-      console.error(error);
-      await interaction.reply({
-        content: `Error - Could not reload the command \`/${command.data.name}\`:\n\`${error.message}\``,
-        flags: MessageFlags.Ephemeral,
-      });
+      log.error("CMD", `/reload could not reload /${command.data.name}`, error);
+      await replyError(interaction, `Error - Could not reload the command \`/${command.data.name}\`:\n\`${error.message}\``);
     }
   },
 };

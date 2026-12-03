@@ -50,7 +50,7 @@ const partialMember = () => ({
   check("a partial member whose displayName getter throws is survivable", displayNameOf(partialMember()) === "Unknown");
 
   const context = createCanvas(10, 10).getContext("2d");
-  context.font = "24px Quicksand";
+  context.font = "24px Karla";
   const fitted = fitText(context, "A".repeat(200), 200);
   check("a long name is ellipsized to fit", context.measureText(fitted).width <= 200 && fitted.endsWith("…"));
   check("a short name is left alone", fitText(context, "Brian", 200) === "Brian");

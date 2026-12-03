@@ -3,13 +3,22 @@ const path = require("node:path");
 const acorn = require("acorn");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
-// Every identifier a file uses must be one it declares, imports, or gets from the language.
+// Two things that a file split breaks silently, neither of which `node --check`, a load sweep, or any
+// behavioural test will catch. Both have already shipped here.
 //
-// Splitting a big file is how this breaks: the code moves, the `require` at the top does not follow,
-// and nothing complains. `node --check` passes, the module loads, and the failure waits until that one
-// line runs — which, if it sits inside a catch, may be never. Splitting routes.js left api/characters.js
-// calling axios with no import, inside a try/catch that swallowed the ReferenceError, so renames
-// silently stopped picking up a character's real capitalisation. Nothing else in the suite saw it.
+// 1. AN IDENTIFIER WITH NO DECLARATION. The code moves, the `require` at the top does not follow it.
+//    The module still parses and still loads; the failure waits until that one line runs, and if it
+//    sits inside a catch, possibly forever. Splitting routes.js left api/characters.js calling axios
+//    with no import inside a `catch {}` commented "fallback to requested name", so renames quietly
+//    stopped picking up a character's real capitalisation. It also dropped writeActionLog and mongoose
+//    from two other files, where it surfaced only as a 500.
+//
+// 2. AN EXPORTED BINDING THAT GETS REASSIGNED. `module.exports = { x }` copies the VALUE of x at
+//    require time. Reassigning x later moves this file's binding and nobody else's, so every importer
+//    keeps whatever x was at load — usually null. Inside one file the same code is correct, which is
+//    exactly why splitting introduces it. features/chat/usage.js did this with `let usage = null`, and
+//    the getUsage tool threw "Cannot read properties of null" on every single call. Export a container
+//    that gets mutated, or a getter — never a `let` you intend to reassign.
 
 let failures = 0;
 const check = (name, ok, detail = "") => {
@@ -177,6 +186,43 @@ for (const file of walk(path.join(ROOT, "src"))) {
 
   const missing = [...free.entries()].map(([name, line]) => `${name} (L${line})`);
   check(rel, missing.length === 0, missing.length ? missing.join(", ") : "");
+
+  // ⎯⎯ 2. Exported bindings that get reassigned ⎯⎯ //
+  // A top-level `let`/`var` that is both exported and assigned to somewhere in the file. Importers
+  // get a snapshot of whatever it held at require time and never see the reassignment.
+  const mutable = new Set();
+  for (const stmt of ast.body) {
+    if (stmt.type !== "VariableDeclaration" || stmt.kind === "const") continue;
+    for (const d of stmt.declarations) namesInPattern(d.id, []).forEach((n) => mutable.add(n));
+  }
+  if (!mutable.size) continue;
+
+  const exportBlock = (src.match(/module\.exports\s*=\s*\{([\s\S]*?)\}/) ?? ["", ""])[1];
+  const exported = new Set(
+    exportBlock
+      .split(",")
+      .map((s) => s.split(":")[0].trim())
+      .filter((s) => /^[A-Za-z_$][\w$]*$/.test(s))
+  );
+  if (!exported.size) continue;
+
+  const reassigned = new Map();
+  const findAssignments = (node) => {
+    if (!node || typeof node.type !== "string") return;
+    if (node.type === "AssignmentExpression" && node.left.type === "Identifier" && mutable.has(node.left.name)) {
+      reassigned.set(node.left.name, node.loc.start.line);
+    }
+    for (const key of Object.keys(node)) {
+      if (key === "loc") continue;
+      const value = node[key];
+      if (Array.isArray(value)) value.forEach((c) => c && typeof c.type === "string" && findAssignments(c));
+      else if (value && typeof value.type === "string") findAssignments(value);
+    }
+  };
+  findAssignments(ast);
+
+  const dead = [...exported].filter((n) => reassigned.has(n)).map((n) => `${n} (reassigned L${reassigned.get(n)})`);
+  check(`${rel} exports no reassigned binding`, dead.length === 0, dead.join(", "));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");

@@ -1,6 +1,8 @@
 const { EmbedBuilder } = require("discord.js");
 const starboardSchema = require("../schemas/starboardSchema.js");
 const { CHANNELS, EMOJI_IDS, EMOJIS, isUnicodeStar } = require("../config/ids.js");
+const { ACCENT } = require("../config/brand.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Everything the starboard does, in one place. Adding a star, removing one, deleting the original and
@@ -78,8 +80,29 @@ async function fetchFullReaction(reaction) {
 // that both looked up an empty cache and both posted, which is the other half of how duplicates got
 // into the channel.
 const inFlight = new Set();
+// A star that lands mid-sync is not dropped: the message is synced once more when the running one
+// ends, which re-counts from Discord. At most one rerun is queued per message, with the latest options.
+const rerun = new Map();
 
 // ⎯⎯ What can be starred ⎯⎯ //
+
+// Discord's channel type number for a private thread. Kept as a number so domain/ needs nothing more
+// from discord.js.
+const PRIVATE_THREAD = 12;
+
+// The board is public, so only messages everyone could already read reach it (decision 15): the
+// @everyone role has View Channel there. A thread takes its parent's answer; a private thread never
+// counts, since only the people in it can read it.
+function isPublicChannel(channel) {
+  if (!channel) return false;
+  if (channel.isThread?.()) {
+    if (channel.type === PRIVATE_THREAD) return false;
+    return isPublicChannel(channel.parent);
+  }
+  const everyone = channel.guild?.roles?.everyone;
+  if (!everyone) return false;
+  return Boolean(channel.permissionsFor?.(everyone)?.has("ViewChannel"));
+}
 
 // The board is a record of what the guild reacted to at the time, so stars close after a month.
 // Without a window, anyone can trawl a year of history and vote up their own favourites long after
@@ -192,7 +215,7 @@ function buildEmbed(message, existing = null) {
       name: displayNameOf(message, "unknown"),
       iconURL: message.author?.displayAvatarURL?.() ?? undefined,
     })
-    .setColor(0xffc3c5)
+    .setColor(ACCENT)
     .setDescription(description)
     // A real timestamp renders the date and time in each viewer's own timezone. The old footer baked
     // in whatever timezone the bot host happened to be in, which was never anyone's, and later spent
@@ -215,7 +238,11 @@ const header = (count, channelId) => `${STAR_EMOJI} **${count}** <#${channelId}>
 // history, risks deleting a chunk of the channel over a miscount nobody asked us to act on.
 async function syncStarboard(message, { reason = "reaction", allowRemoval = true } = {}) {
   if (!message?.guild || message.channelId === STARBOARD_CHANNEL_ID) return;
-  if (inFlight.has(message.id)) return;
+  if (inFlight.has(message.id)) {
+    // A live removal stays allowed even if the boot sweep (removal off) queues behind it.
+    rerun.set(message.id, { reason, allowRemoval: allowRemoval || Boolean(rerun.get(message.id)?.allowRemoval) });
+    return;
+  }
   inFlight.add(message.id);
 
   try {
@@ -228,16 +255,19 @@ async function syncStarboard(message, { reason = "reaction", allowRemoval = true
 
     // Never posted and still short of the bar: nothing to do.
     if (!existing && count < THRESHOLD) return;
+    // Never posted and from a channel not everyone can see: it stays where it was said. A post that is
+    // already on the board from such a channel is kept and still follows its stars and edits.
+    if (!existing && !isPublicChannel(message.channel)) return;
 
     if (existing) {
       if (count < UNPOST_BELOW) {
         if (!allowRemoval) {
-          console.warn(`Starboard: ${message.id} is down to ${count} stars but removal is off for ${reason}, leaving it up`);
+          log.warn("STAR", `${message.id} is down to ${count} stars but removal is off for ${reason}, leaving it up`);
           return;
         }
         await board.messages.delete(existing.starboardId).catch(() => {});
         await starboardSchema.findByIdAndDelete(message.id);
-        console.log(`Starboard: removed ${message.id}, down to ${count} stars (${reason})`);
+        log.info("STAR", `removed ${message.id}, down to ${count} stars (${reason})`);
         return;
       }
       if (count === existing.count) return; // nothing moved, don't spend an edit
@@ -247,7 +277,7 @@ async function syncStarboard(message, { reason = "reaction", allowRemoval = true
         // Someone deleted the starboard post by hand. Forget it rather than editing a ghost forever,
         // and let it be posted fresh if it is still above the bar.
         await starboardSchema.findByIdAndDelete(message.id);
-        if (count >= THRESHOLD) await syncStarboardFresh(message, board, starrers, reason);
+        if (count >= THRESHOLD && isPublicChannel(message.channel)) await syncStarboardFresh(message, board, starrers, reason);
         return;
       }
       await post.edit({ content: header(count, message.channelId), embeds: [buildEmbed(message, existing)] });
@@ -261,9 +291,15 @@ async function syncStarboard(message, { reason = "reaction", allowRemoval = true
 
     await syncStarboardFresh(message, board, starrers, reason);
   } catch (err) {
-    console.error(`Error - Starboard sync failed for ${message?.id}:`, err?.message ?? err);
+    log.error("STAR", `Sync failed for ${message?.id}`, err?.message ?? err);
   } finally {
     inFlight.delete(message.id);
+    // In finally because most paths above leave with an early return.
+    const queued = rerun.get(message.id);
+    if (queued) {
+      rerun.delete(message.id);
+      await syncStarboard(message, queued);
+    }
   }
 }
 
@@ -291,24 +327,32 @@ async function syncStarboardFresh(message, board, starrers, reason) {
     },
     { upsert: true }
   );
-  console.log(`Starboard: posted ${message.id} with ${count} stars (${reason})`);
+  log.info("STAR", `posted ${message.id} with ${count} stars (${reason})`);
 }
 
-// An edit to a message that is already on the board. The post is refreshed so the board is not
-// showing text that no longer exists, and the change is recorded so the embed can admit to it.
+// An edit to a message that is already on the board. The post and the stored copy (what /starboard
+// random shows) are both refreshed, so neither keeps text the author took out (decision 15), and the
+// change is recorded so the embed can admit to it.
 async function trackEdit(message) {
   const entry = await starboardSchema.findById(message.id).lean().catch(() => null);
   if (!entry) return;
-  if ((message.content ?? "") === (entry.content ?? "")) return; // an embed loading is not an edit
+  const now = snapshot(message);
+  const sameText = now.content === (entry.content ?? "");
+  // Discord re-signs attachment links on every fetch, so the query string is left out of the compare.
+  const files = (list) => (list ?? []).map((a) => String(a.url).split("?")[0]).join("\n");
+  const sameFiles = files(now.attachments) === files(entry.attachments);
+  if (sameText && sameFiles) return; // an embed loading is not an edit
 
-  await starboardSchema.findByIdAndUpdate(message.id, { $set: { editedAt: new Date(), updatedAt: new Date() } });
+  await starboardSchema.findByIdAndUpdate(message.id, {
+    $set: { ...now, recoveredFromPost: false, editedAt: new Date(), updatedAt: new Date() },
+  });
   const board = message.guild?.channels?.cache?.get(STARBOARD_CHANNEL_ID);
   const post = await board?.messages?.fetch(entry.starboardId).catch(() => null);
   if (!post) return;
   await post
     .edit({ content: header(entry.count, entry.channelId), embeds: [buildEmbed(message, { ...entry, editedAt: new Date() })] })
     .catch(() => {});
-  console.log(`Starboard: ${message.id} was edited after being starred, post refreshed`);
+  log.info("STAR", `${message.id} was edited after being starred, post refreshed`);
 }
 
 // The original being deleted leaves a starboard post pointing at nothing, so take it down with it.
@@ -318,7 +362,7 @@ async function forgetStarred(messageId, client) {
   const board = client.channels.cache.get(STARBOARD_CHANNEL_ID);
   await board?.messages?.delete(entry.starboardId).catch(() => {});
   await starboardSchema.findByIdAndDelete(messageId).catch(() => {});
-  console.log(`Starboard: original ${messageId} was deleted, took its post down too`);
+  log.info("STAR", `original ${messageId} was deleted, took its post down too`);
 }
 
 // ⎯⎯ Startup catch-up ⎯⎯ //
@@ -346,7 +390,7 @@ async function reconcileStarboard(client, { lookbackMessages = 100 } = {}) {
       const originalId = originalIdOf(post);
       if (!originalId) continue;
       if (seenOriginals.has(originalId)) {
-        console.warn(`Starboard: ${originalId} appears twice in the channel (posts ${seenOriginals.get(originalId)} and ${post.id}), left alone for a human to pick`);
+        log.warn("STAR", `${originalId} appears twice in the channel (posts ${seenOriginals.get(originalId)} and ${post.id}), left alone for a human to pick`);
         continue;
       }
       seenOriginals.set(originalId, post.id);
@@ -383,9 +427,9 @@ async function reconcileStarboard(client, { lookbackMessages = 100 } = {}) {
       }
       await new Promise((r) => setTimeout(r, 200));
     }
-    console.log(`Starboard catch-up: adopted ${adopted} existing posts, checked ${checked} starred messages, corrected ${changed}`);
+    log.info("STAR", `Catch-up: adopted ${adopted} existing posts, checked ${checked} starred messages, corrected ${changed}`);
   } catch (err) {
-    console.error("Error - Starboard catch-up failed:", err?.message ?? err);
+    log.error("STAR", "Catch-up failed", err?.message ?? err);
   }
 }
 
@@ -401,6 +445,7 @@ module.exports = {
   originalIdOf,
   starRejection,
   rejectStar,
+  isPublicChannel,
   messageUrl,
   STARBOARD_CHANNEL_ID,
   STAR_EMOJI,

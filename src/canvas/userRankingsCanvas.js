@@ -1,25 +1,31 @@
 const { AttachmentBuilder } = require("discord.js");
 const { loadImage } = require("@napi-rs/canvas");
 const { request } = require("undici");
-const { createHiDpiCanvas, loadAsset, displayNameOf, fitText, drawCircularImage, DEFAULT_AVATAR } = require("./canvasUtils.js");
-
-const BACKGROUNDS = {
-  first: require.resolve("../assets/canvas/user-rankings-first.png"),
-  other: require.resolve("../assets/canvas/user-rankings-other.png"),
-};
+const {
+  CARD,
+  font,
+  createHiDpiCanvas,
+  displayNameOf,
+  fitText,
+  drawCircularImage,
+  fillRoundedRect,
+  DEFAULT_AVATAR,
+} = require("./canvasUtils.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
 const WIDTH = 500;
 const HEIGHT = 550;
 const AVATAR = { x: 85, size: 35 };
-const ROW_HEIGHT = 52.4;
-const ROW_TOP = 22;
+// Each row is a band of ROW.step; the podium washes and the "you are here" glow fill the inner box.
+const ROW = { top: 15, step: 52, x: 15, width: 470, inset: 4, height: 44, radius: 10 };
+const DIVIDER = { x: 30, width: 440, color: "rgba(194, 194, 194, 0.1)" };
 const NAME_X = AVATAR.x + AVATAR.size + 10;
 const LEVEL_X = WIDTH - 200;
-// "Unknown Member" measures 153px at 18px Quicksand, so the budget has to clear that or the longest
-// name on the board is the one that gets cut.
 const NAME_MAX_WIDTH = LEVEL_X - NAME_X - 6;
+// Gold, silver and bronze, brightest at the left and gone by three quarters across
+const PODIUM_WASH = ["rgba(234, 179, 8, 0.13)", "rgba(194, 194, 194, 0.10)", "rgba(205, 127, 50, 0.12)"];
+const YOU_WASH = "rgba(255, 195, 197, 0.22)";
 
 // Members are still looked up one id at a time, exactly as they always have been. Every attempt to
 // make this cleverer — batching it, putting a shorter clock on it — ended with real people rendering
@@ -85,28 +91,21 @@ async function resolveRow(guild, user) {
   return { member, avatar };
 }
 
-// ⎯⎯ "You are here" ⎯⎯ //
+// ⎯⎯ Row washes ⎯⎯ //
 
-// Measured off the background art rather than guessed, so the highlight lands exactly on a row instead
-// of near one. The top three rows carry gold, silver and bronze washes of their own; this is the same
-// idea in the accent colour, for whoever ran the command.
-const ROW = { x: 20, width: 460, top: 20, height: 40, step: 52.33, radius: 10 };
-
-function drawYouAreHere(context, index) {
-  const y = ROW.top + index * ROW.step;
-
-  // Brightest at the coloured edge and gone by three quarters across, which is how the podium washes
-  // in the artwork behave.
-  const glow = context.createLinearGradient(ROW.x, 0, ROW.x + ROW.width * 0.75, 0);
-  glow.addColorStop(0, "rgba(255, 195, 197, 0.22)");
-  glow.addColorStop(1, "rgba(255, 195, 197, 0)");
+function drawWash(context, index, color) {
+  const x = ROW.x;
+  const y = ROW.top + index * ROW.step + ROW.inset;
+  const wash = context.createLinearGradient(x, 0, x + ROW.width * 0.75, 0);
+  wash.addColorStop(0, color);
+  wash.addColorStop(1, "rgba(0, 0, 0, 0)");
 
   context.save();
   context.beginPath();
-  context.roundRect(ROW.x, y, ROW.width, ROW.height, ROW.radius);
+  context.roundRect(x, y, ROW.width, ROW.height, ROW.radius);
   context.clip();
-  context.fillStyle = glow;
-  context.fillRect(ROW.x, y, ROW.width, ROW.height);
+  context.fillStyle = wash;
+  context.fillRect(x, y, ROW.width, ROW.height);
   context.restore();
 }
 
@@ -115,30 +114,35 @@ function drawYouAreHere(context, index) {
 async function generateUserRankingsCanvas(interaction, users, highlightId = null) {
   const { canvas, context } = createHiDpiCanvas(WIDTH, HEIGHT);
 
-  // Get the first user's rank to determine the page
-  const isFirstPage = users.length > 0 ? users[0].rankPosition <= 10 : true;
+  context.fillStyle = CARD.fill;
+  fillRoundedRect(context, 0, 0, WIDTH, HEIGHT, CARD.radius);
 
-  // Create and stretch the background image to fit the canvas
-  const background = await loadAsset(isFirstPage ? BACKGROUNDS.first : BACKGROUNDS.other);
-  context.drawImage(background, 0, 0, WIDTH, HEIGHT);
-
-  // Drawn straight after the background so it sits under the avatars and text rather than over them.
+  // The top three keep their soft wash; whoever ran the command gets the same idea in pink. Both sit
+  // under the avatars and text.
+  users.forEach((user, i) => {
+    const rank = user.rankPosition || i + 1;
+    if (rank <= PODIUM_WASH.length) drawWash(context, i, PODIUM_WASH[rank - 1]);
+  });
   const mine = highlightId ? users.findIndex((user) => user._id === highlightId) : -1;
-  if (mine !== -1) drawYouAreHere(context, mine);
+  if (mine !== -1) drawWash(context, mine, YOU_WASH);
 
   const resolved = await Promise.all(users.map((user) => resolveRow(interaction.guild, user)));
 
-  // Draw a row for each of the top 10 users
   for (let i = 0; i < users.length; i++) {
     const user = users[i];
     const rank = user.rankPosition || i + 1;
-    const y = ROW_TOP + i * ROW_HEIGHT;
+    const top = ROW.top + i * ROW.step;
+    const y = top + (ROW.step - AVATAR.size) / 2;
     const baseline = y + AVATAR.size / 2 + 7;
     const { member, avatar } = resolved[i];
 
-    // Draw the ranking number
-    context.font = "18px Quicksand";
-    context.fillStyle = "rgba(255, 255, 255, 0.85)";
+    if (i > 0) {
+      context.fillStyle = DIVIDER.color;
+      context.fillRect(DIVIDER.x, top, DIVIDER.width, 1);
+    }
+
+    context.font = font(18);
+    context.fillStyle = CARD.label;
     context.fillText(`#${rank}`, 40, baseline);
 
     drawCircularImage(context, avatar, AVATAR.x, y, AVATAR.size);
@@ -148,15 +152,12 @@ async function generateUserRankingsCanvas(interaction, users, highlightId = null
     const name = member ? displayNameOf(member, "Unknown Member") : user.username || "Unknown Member";
     context.fillText(fitText(context, name, NAME_MAX_WIDTH), NAME_X, baseline);
 
-    // Draw the user's level and exp on the same line
-    context.font = "16px Quicksand";
+    context.font = font(16);
     context.fillStyle = "#ffffff";
-    context.fillText(`Level:`, LEVEL_X, baseline);
-    context.fillStyle = "#ffc3c5";
+    context.fillText("Level:", LEVEL_X, baseline);
+    context.fillText("EXP:", WIDTH - 115, baseline);
+    context.fillStyle = CARD.number;
     context.fillText(`${user.level}`, WIDTH - 153, baseline);
-    context.fillStyle = "#ffffff";
-    context.fillText(`EXP:`, WIDTH - 115, baseline);
-    context.fillStyle = "#ffc3c5";
     context.fillText(`${user.exp}`, WIDTH - 78, baseline);
   }
 
