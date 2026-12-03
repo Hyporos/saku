@@ -24,7 +24,6 @@ const TAGS = [
   "MEMBER", // joins, leaves, nickname changes
   "EVENT", // guild events and mob counts
   "CRON", // scheduled jobs: birthdays, anniversaries, reminders, the checklist
-  "LATENCY", // the channel latency monitor
   "API", // http routes the webapp calls
 ];
 

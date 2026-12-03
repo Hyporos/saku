@@ -12,7 +12,6 @@ const mongoose = require("mongoose");
 const routes = require("./api/index.js");
 const { SCHEDULE_TZ, JOB_DEFINITIONS, computeNextRun, startAllJobs } = require("./scheduling/registry.js");
 const { setBirthdays, setAnniversaries } = require("./scheduling/jobs.js");
-const { stopLatencyMonitor } = require("./scheduling/latencyMonitor.js");
 const { loadCommands } = require("./lib/loadCommands.js");
 const { hostingPlan, startWebapp } = require("./hosting.js");
 const { log } = require("./lib/log.js");
@@ -189,7 +188,6 @@ async function shutdown(signal) {
   setTimeout(() => process.exit(0), 10_000).unref();
 
   for (const job of [...Object.values(activeJobs), ...otherJobs]) job.stop();
-  stopLatencyMonitor();
   server.close();
   webServer?.close();
   await client.destroy().catch((error) => log.error("SERVER", "Could not close the Discord client", error));
