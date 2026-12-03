@@ -10,6 +10,7 @@ require("dotenv").config();
 const express = require("express");
 const routes = require("./api/index.js");
 const { loadDstOffset, saveDstState, JOB_DEFINITIONS, computeNextRun, startAllJobs } = require("./scheduling/registry.js");
+const { log } = require("./lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -21,10 +22,9 @@ app.use(express.json({ limit: "50mb" }));
 // /bot/* proxy, and server-to-server requests ignore CORS entirely. Allowing every origin only made
 // the routes reachable from any page on the internet.
 
-const PORT = process.env.PORT || 25637;
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server Started at ${PORT}`);
-});
+// Bound silently: ready.js reports the port alongside the login, so this doesn't need its own line.
+// A bind that fails still throws EADDRINUSE loudly on its own.
+app.listen(routes.API_PORT, "0.0.0.0");
 
 app.use("/api", routes);
 
@@ -97,9 +97,7 @@ for (const folder of commandFolders) {
     if ("data" in command && "execute" in command) {
       client.commands.set(command.data.name, command);
     } else {
-      console.log(
-        `Warning - The command at ${filePath} is missing a required "data" or "execute" property`
-      );
+      log.warn("SERVER", `${filePath} is missing a "data" or "execute" export, skipped`);
     }
   }
 }
@@ -119,6 +117,27 @@ for (const file of eventFiles) {
   } else {
     client.on(event.name, (...args) => event.execute(...args));
   }
+}
+
+// Nothing was catching these before, so an unhandled rejection took the process down leaving only
+// the host's crash file: no tag, no message, no idea which subsystem was mid-flight. Logged rather
+// than swallowed, and the process is still allowed to exit on a genuine uncaught exception, because
+// carrying on from an unknown state is how you get a bot that is up but quietly broken.
+process.on("unhandledRejection", (reason) => {
+  log.error("SERVER", "unhandled promise rejection", reason instanceof Error ? reason : new Error(String(reason)));
+});
+
+process.on("uncaughtException", (err) => {
+  log.error("SERVER", "uncaught exception, shutting down", err);
+  process.exit(1);
+});
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    log.info("SERVER", `${signal} received, shutting down`);
+    client.destroy();
+    process.exit(0);
+  });
 }
 
 // Log in to Discord with the bot's token

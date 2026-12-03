@@ -12,6 +12,40 @@ dayjs.extend(updateLocale);
 // ("Jo(n" is an unterminated group).
 const REGEX_CHARS = /[.*+?^${}()|[\]\\]/g;
 
+// Letters from any script plus decimal digits, and nothing else. This was an ASCII-only pattern, on
+// the assumption that MapleStory names are alphanumeric — they are not. Beár is a real level 291
+// character on the Heroic rankings and the API answers for that exact name, so /character link and
+// /character rename rejected a legitimate member before the rankings lookup that would have confirmed
+// them ever ran, with an error that read as though the member had typed their own name wrong.
+//
+// It stays a whitelist rather than becoming a blocklist because every name reaching it is about to be
+// interpolated into a Mongo regex, a rankings URL and Discord markdown. Excluding whitespace and
+// punctuation outright is what keeps all three safe; the rankings lookup afterwards is what decides
+// whether the name is real.
+const VALID_NAME = /^[\p{L}\p{Nd}]{2,13}$/u;
+
+/**
+ * The one form of a name that is safe to compare, look up and store.
+ *
+ * An accented name arrives composed or decomposed depending on where it was typed or pasted from, and
+ * the two are different strings. Decomposed, "Beár" is five code points ending in a combining acute:
+ * it fails the letter class, it counts as five characters against the length limit, and Nexon answers
+ * `totalCount: 0` for it while answering for the composed form. Every one of those is a wrong answer
+ * for the same name, so composing is the first thing that happens to it.
+ *
+ * @param {string} name - A character name as typed, pasted or read from an API.
+ * @returns {string} - The NFC form, or an empty string for a missing name.
+ */
+const canonicalName = (name) => String(name ?? "").normalize("NFC");
+
+/**
+ * Whether a name can be written to the roster at all.
+ *
+ * @param {string} name - A character name as typed.
+ * @returns {boolean}
+ */
+const isValidCharacterName = (name) => VALID_NAME.test(canonicalName(name));
+
 // The official rankings, which is where a character's real capitalisation, class and level come from.
 // This query string was written out in five separate files — /character, /profile, Saku's chat, and
 // two API routes — so the day Nexon changes it, five things break and four of them are somewhere
@@ -34,8 +68,14 @@ const RANKINGS_PAGE = (name) =>
  * a lookup still lands when someone types Rally for RaIly. Anything reading that collection has to key
  * through this exact function — a plain toLowerCase() misses 73 of the 202 names currently linked.
  *
+ * NOT unique per character. It strips accents, and accented names are real (Beár and bear are two
+ * different level 290+ characters), so distinct roster entries can fold to one key. It is fine for
+ * "did the user probably mean this name", which is all the OCR matcher asks of it. It is wrong as an
+ * identity: characterMetaSchema uses it as _id, so such a pair shares one cached class and level row
+ * and the later fetch overwrites the earlier one.
+ *
  * @param {string} name - The character name to normalize.
- * @returns {string} - The normalized key.
+ * @returns {string} - A lookup key, which may be shared by more than one character.
  */
 
 function normalizeName(name) {
@@ -127,6 +167,8 @@ function getResetDates() {
 
 module.exports = {
   normalizeName,
+  canonicalName,
+  isValidCharacterName,
   nameMatch,
   RANKINGS_URL,
   RANKINGS_PAGE,

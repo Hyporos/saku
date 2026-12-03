@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const actionLogSchema = require("../schemas/actionLogSchema.js");
 const path = require("path");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Constants, validators and helpers shared by every resource file under this folder. Anything used by
@@ -72,7 +73,7 @@ const getActorId = (req) => {
  * @param {string} what - What was being attempted, for the log line: "fetching users".
  */
 const fail = (res, error, what) => {
-  console.error(`Error ${what}:`, error);
+  log.error("API", `${what}`, error);
   res.status(500).json({ error: "Internal Server Error" });
 };
 

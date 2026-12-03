@@ -53,7 +53,10 @@ async function buildCases() {
   const ranked = [...lastWeekScores].sort((a, b) => b.score - a.score);
   const top = ranked[0];
   const names = new Set(chars.flatMap((d) => (d.characters ?? []).map((c) => c.name)));
-  const adeles = meta.filter((m) => /^adele$/i.test(m.job ?? "")).length;
+  // Only characters still on the roster: the meta cache keeps classes for people who have left, and
+  // counting those failed a correct 21 against a stale 24.
+  const onRoster = new Set([...names].map((n) => n.toLowerCase()));
+  const adeles = meta.filter((m) => /^adele$/i.test(m.job ?? "") && onRoster.has(String(m.name ?? m._id).toLowerCase())).length;
   const nextReset = dayjs(lastReset).add(1, "week").format("MMMM D");
 
   const cases = [

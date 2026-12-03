@@ -1,4 +1,5 @@
 const userSchema = require("../schemas/userSchema.js");
+const { log } = require("../lib/log.js");
 
 /**
  * Get a user from the database by their Discord ID
@@ -12,7 +13,9 @@ async function getDiscordUser(userId) {
     const user = await userSchema.findOne({ _id: userId });
     return user;
   } catch (error) {
-    console.error("Error - User is not registered in the database");
+    // Not a failure: anyone who has never spoken has no row yet, which is the normal case for most
+    // of the server. Logged at debug so it stops reading as something that went wrong.
+    log.debug("LEVEL", "user has no xp record yet");
     return null;
   }
 }
@@ -33,7 +36,7 @@ async function getDiscordUserRank({ level, exp }) {
     });
     return ahead + 1;
   } catch (error) {
-    console.error("Error - Could not rank the user:", error?.message ?? error);
+    log.error("LEVEL", "Could not rank the user", error);
     return null;
   }
 }

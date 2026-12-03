@@ -7,6 +7,8 @@ const { startLatencyMonitor } = require("../scheduling/latencyMonitor.js");
 const { refreshRosterMeta, refreshServerExtras, setChatCommandId } = require("../features/chat/index.js");
 const { reconcileStarboard } = require("../domain/starboard.js");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
+const { API_PORT } = require("../api/index.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -20,26 +22,26 @@ module.exports = {
     // Connect to the database
     mongoose.connect(process.env.MONGO_URI);
 
-    // Warm the caches everything else reads from, so nothing depends on a lazy fetch later. Members
-    // back the roster's person search and pronoun lookups; emotes back Saku's own emote list and the
-    // repair pass that rebuilds a misspelled :name: into a real one, which silently deletes emotes if
-    // the cache is empty. Channels and roles arrive with the gateway payload, so they only get counted.
+    // Members are the one thing the gateway does not hand over: GUILD_CREATE carries channels, roles
+    // and the full emoji list, but members arrive one at a time as they speak, so the roster's person
+    // search and pronoun lookups need this explicit fetch. Emotes used to be fetched here too — they
+    // were already in the cache from the gateway, so that call fetched 316 emotes the bot had.
     const guild = await client.guilds.fetch(GUILD_ID);
-    const [members, emojis, commands] = await Promise.all([
+    const [members, commands, scheduledEvents] = await Promise.all([
       guild.members.fetch(),
-      guild.emojis.fetch(),
       // Commands are registered globally, so their ids live on the application. Only needed so a
       // slash command can be written as a clickable </chat:id> link instead of plain text.
       client.application.commands.fetch().catch(() => null),
+      // Awaited so its count lands in the one cache line below rather than trailing after it.
+      refreshServerExtras(guild),
     ]);
     setChatCommandId(commands?.find((c) => c.name === "chat")?.id);
 
-    // Display event responses
-    console.log(`Ready! Logged in as ${client.user.tag}`);
-    console.log(
-      `Cache warmed: ${members.size} members, ${emojis.size} emotes ` +
-        `(${emojis.filter((e) => /^saku/i.test(e.name)).size} saku*), ${guild.channels.cache.size} channels, ${guild.roles.cache.size} roles`
-    );
+    const emojis = guild.emojis.cache;
+    log.info("SERVER", `Saku is online — API running on ${API_PORT}!`);
+    log.info("SERVER", `Warmed ${members.size} members, ${emojis.size} emotes ` +
+        `${guild.channels.cache.size} channels, ` +
+        `${guild.roles.cache.size} roles, ${scheduledEvents} events`);
 
     // Report a recent crash to the server, if any
     if (os.hostname() !== "DESKTOP-15LSGET") {
@@ -50,17 +52,17 @@ module.exports = {
     await setBirthdays(client);
     setAnniversaries(client);
 
-    // Start the server latency monitor
-    await startLatencyMonitor(client);
+    // The channel pings only get through from a host that can reach the MapleStory servers on 8585,
+    // which the dev machine cannot — every round failed there and the embed said so to the whole
+    // channel. Off by env rather than by deletion, because whether it works is a property of where
+    // the bot is running, not of the code: set LATENCY_MONITOR=off where it can't connect.
+    if (process.env.LATENCY_MONITOR !== "off") {
+      await startLatencyMonitor(client);
+    }
 
     // Top up Saku's cached class/level data for the roster (slow, in the background)
     refreshRosterMeta();
     setInterval(refreshRosterMeta, 24 * 60 * 60 * 1000);
-
-    // Prime the guild's pinned notes and scheduled events for Saku's chat context. No interval: the
-    // chat path already refreshes this on its own TTL when someone talks, so a timer here was a
-    // second schedule for one cache that would drift the moment that TTL changed.
-    refreshServerExtras(guild);
 
     // Catch up the starboard on everything that happened while the process was down. Reaction events
     // only arrive while connected, so a message that crossed the threshold during a restart was

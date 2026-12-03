@@ -1,5 +1,6 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const Anthropic = require("@anthropic-ai/sdk");
 const { isTransient } = require("../../lib/transient.js");
+const { log } = require("../../lib/log.js");
 require("dotenv").config();
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -14,9 +15,13 @@ require("dotenv").config();
 // and no lite tier: if all of them are down, an error the bee can retry beats a bad read nobody
 // questions. Scanning happens right after Thursday reset, when getting it right matters most.
 
-// 3.5-flash leads because it reads a guild list as accurately as 3.6-flash in about half the time,
-// and a scan is a burst of images where that difference is felt. 3.6-flash sits right behind it.
-const MODEL_CHAIN = ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-2.5-flash"];
+// Opus leads because a scan is a few images a week, so even at Opus rates a whole scan costs cents,
+// and the cheapest thing here by far is not writing a wrong score. SAKU_OCR_MODEL jumps the queue.
+const MODEL_CHAIN = [...new Set([process.env.SAKU_OCR_MODEL, "claude-opus-5-5", "claude-sonnet-5-5"].filter(Boolean))];
+// Medium rather than chat's low: reading a dense table is exactly where a second look pays off.
+const EFFORT = process.env.SAKU_OCR_EFFORT || "medium";
+// A full guild page is ~200 lines of output, with thinking on top of that.
+const MAX_TOKENS = 8000;
 const PRIMARY_ATTEMPTS = 3; // only the primary is worth waiting on; below it, one try each
 const RETRY_DELAY_MS = 1500;
 const COOLDOWN_MS = 60 * 1000; // a per-minute limit clears on its own, so don't bench for long
@@ -24,7 +29,13 @@ const BUSY_MESSAGE = "Error - Every image model is busy or down right now. Give 
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const cooldowns = new Map();
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// A key that isn't scoped to one workspace has to name the workspace it bills on every request.
+const ai = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
+  timeout: 90000,
+  maxRetries: 0, // retries are the chain's job below, so the SDK's own would only double the wait
+  defaultHeaders: process.env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } : undefined,
+});
 
 // The prompt lives with the reader because /scan and the webapp scan route must parse a screenshot
 // the same way. They each had their own byte-identical copy, so a tuning fix (a new ellipsis rule, a
@@ -91,10 +102,9 @@ async function fetchAttachment(attachment) {
  * @param {string} options.prompt - The extraction instructions.
  * @param {string} options.data - Base64 image data.
  * @param {string} [options.mimeType] - Image mime type, defaults to image/png.
- * @param {number} [options.temperature] - Sampling temperature, omit for the model default.
  * @returns {Promise<string>} The model's raw text response.
  */
-async function readImage({ prompt, data, mimeType = "image/png", temperature }) {
+async function readImage({ prompt, data, mimeType = "image/png" }) {
   const ready = MODEL_CHAIN.filter((m) => Date.now() > (cooldowns.get(m) ?? 0));
   const chain = ready.length ? ready : MODEL_CHAIN; // all benched, so try anyway
 
@@ -103,11 +113,30 @@ async function readImage({ prompt, data, mimeType = "image/png", temperature }) 
     const attempts = index === 0 ? PRIMARY_ATTEMPTS : 1;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
-        const model = genAI.getGenerativeModel({ model: modelId, ...(temperature === undefined ? {} : { generationConfig: { temperature } }) });
-        const result = await model.generateContent([{ inlineData: { data, mimeType } }, prompt]);
-        const text = (await result.response).text();
-        // A vision model can burn its whole budget on thinking and answer with nothing. That's worth
-        // another go rather than failing the scan, so it takes the retry path with the rate limits.
+        const result = await ai.beta.messages.create({
+          model: modelId,
+          max_tokens: MAX_TOKENS,
+          output_config: { effort: EFFORT },
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "image", source: { type: "base64", media_type: mimeType, data } },
+                { type: "text", text: prompt },
+              ],
+            },
+          ],
+        });
+        // A cut-off list would silently drop everyone below the cut, so it is treated as a failed read.
+        if (result.stop_reason === "max_tokens") throw new Error(`${modelId} ran out of output tokens mid-list`);
+        const text = result.content
+          .filter((b) => b.type === "text")
+          .map((b) => b.text)
+          .join("");
+        // An empty answer is worth another go rather than failing the scan, so it takes the retry
+        // path with the rate limits.
         if (!text?.trim()) {
           const empty = new Error("Empty response from the image model");
           empty.retryable = true;
@@ -119,12 +148,12 @@ async function readImage({ prompt, data, mimeType = "image/png", temperature }) 
         lastError = err;
         if (!err?.retryable && !isTransient(err)) throw err;
         if (attempt < attempts) {
-          console.warn(`Saku OCR: ${modelId} busy, retrying in ${RETRY_DELAY_MS}ms (attempt ${attempt} of ${attempts})`);
+          log.warn("SCAN", `${modelId} busy, retrying in ${RETRY_DELAY_MS}ms (attempt ${attempt} of ${attempts})`);
           await sleep(RETRY_DELAY_MS);
           continue;
         }
         cooldowns.set(modelId, Date.now() + COOLDOWN_MS);
-        console.warn(`Error - OCR model ${modelId} unavailable, trying the next one (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+        log.warn("SCAN", `model ${modelId} unavailable, trying the next one (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
       }
     }
   }

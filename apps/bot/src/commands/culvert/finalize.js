@@ -3,6 +3,7 @@ const culvertSchema = require("../../schemas/culvertSchema.js");
 const weekSchema = require("../../schemas/weekSchema.js");
 const { getResetDates } = require("../../domain/culvert/utils.js");
 const dayjs = require("dayjs");
+const { log } = require("../../lib/log.js");
 
 module.exports = {
   tier: "bee",
@@ -97,6 +98,13 @@ module.exports = {
         { upsert: true, new: true }
       );
 
+      const guildTotal = scoresSnapshot.reduce((sum, s) => sum + s.score, 0);
+      log.info(
+        "CULVERT",
+        `week ${weekOption} finalized: ${submitted}/${total} submitted, guild total ${guildTotal.toLocaleString()}` +
+          `${overrideUsed ? " (override used)" : ""}`
+      );
+
       // Handle responses
       await interaction.followUp({
         content: `${
@@ -111,7 +119,7 @@ module.exports = {
         files: [attachment],
       });
     } catch (error) {
-      console.error("Error - Could not export collection to JSON:", error);
+      log.error("CULVERT", "Could not export collection to JSON", error);
       interaction.followUp("Error - Could not export collection to JSON.");
     }
   },

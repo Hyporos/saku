@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
+const { log } = require("../lib/log.js");
 dayjs.extend(utc);
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -16,7 +17,7 @@ dayjs.extend(utc);
 function checkForCrashes(channel) {
   fs.readdir("/home/container/.apollo/crashes", (err, files) => {
     if (err) {
-      console.error("Error - Cannot find the crash log directory");
+      log.error("SERVER", "Cannot find the crash log directory");
       return;
     }
 
@@ -70,7 +71,7 @@ const createScheduledJob = (client, channelId, schedule, message) => {
     const channel = client.channels.cache.get(channelId);
 
     if (!channel) {
-      console.log(`Error - Channel ${channelId} not found`);
+      log.warn("SERVER", `crash report channel ${channelId} not found`);
     }
 
     const messageContent = typeof message === 'function' ? message() : message;

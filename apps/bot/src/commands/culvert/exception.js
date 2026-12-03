@@ -29,6 +29,11 @@ module.exports = {
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
   async execute(interaction) {
+    // Discord closes the interaction after three seconds, and there are three database round trips
+    // between here and the reply. It fits today because the collections are small; a slow moment
+    // turns the whole command into "The application did not respond".
+    await interaction.deferReply();
+
     // Parse the command arguments
     const nameOption = interaction.options.getString("name");
     const exceptionOption = interaction.options.getString("exception");
@@ -39,7 +44,7 @@ module.exports = {
     });
 
     if (exceptionExists) {
-      return interaction.reply(
+      return interaction.editReply(
         `Error - The exception **${exceptionOption}** has already been made`
       );
     }
@@ -65,7 +70,7 @@ module.exports = {
     }
 
     // Handle responses
-    interaction.reply(
+    await interaction.editReply(
       `**${exceptionOption}** has been set as an exception for **${nameOption}**`
     );
   },

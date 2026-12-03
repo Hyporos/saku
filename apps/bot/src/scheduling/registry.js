@@ -8,6 +8,7 @@ const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
 const { CHANNELS, ROLES } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -38,7 +39,7 @@ const saveDstState = (offset) => {
   try {
     fs.writeFileSync(DST_STATE_FILE, JSON.stringify({ dstOffset: offset }));
   } catch (e) {
-    console.error("Error - Could not persist DST state:", e);
+    log.error("CRON", "Could not persist DST state", e);
   }
 };
 

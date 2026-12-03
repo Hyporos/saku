@@ -13,6 +13,7 @@ const {
 const starboardSchema = require("../../schemas/starboardSchema.js");
 const { STAR_EMOJI, THRESHOLD, messageUrl } = require("../../domain/starboard.js");
 const { GUILD_ID, CHANNELS, EMOJIS } = require("../../config/ids.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -150,7 +151,7 @@ async function top(interaction) {
 
       await i.editReply(await view());
     } catch (err) {
-      console.error("Error - /starboard top interaction failed:", err);
+      log.error("STAR", "/starboard top interaction failed", err);
     }
   });
 
@@ -271,7 +272,7 @@ module.exports = {
       if (sub === "user") return await user(interaction);
       if (sub === "random") return await random(interaction);
     } catch (err) {
-      console.error(`Error - /starboard ${sub} failed:`, err);
+      log.error("STAR", `/starboard ${sub} failed`, err);
       const notice = { content: "Error - the starboard didn't load. Try again in a moment.", flags: MessageFlags.Ephemeral };
       await (interaction.deferred || interaction.replied ? interaction.followUp(notice) : interaction.reply(notice)).catch(() => {});
     }

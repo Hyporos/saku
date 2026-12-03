@@ -2,7 +2,7 @@ require("dotenv").config();
 const mongoose = require("mongoose");
 const culvertSchema = require("../src/schemas/culvertSchema.js");
 const { loadScoreIndex, loadFinalizedWeeks } = require("../src/domain/culvert/chart.js");
-const { applyCap, viewCap } = require("../src/commands/culvert/graph.js");
+const { applyCap, viewCap } = require("../src/commands/culvert/culvert.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // /graph week-count clamping. Rank and Median can only reach as far back as the guild has finalized

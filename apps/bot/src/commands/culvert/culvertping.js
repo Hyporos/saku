@@ -3,6 +3,7 @@ const culvertSchema = require("../../schemas/culvertSchema.js");
 const { nameMatch } = require("../../domain/culvert/utils.js");
 const { matchScannedName, loadScanRoster } = require("../../domain/culvert/scanMatch.js");
 const { readImage, fetchAttachment, CULVERTPING_PROMPT } = require("../../features/scan/ocr.js");
+const { log } = require("../../lib/log.js");
 require("dotenv").config();
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -46,8 +47,8 @@ module.exports = {
 
       await interaction.editReply("Processing names...");
     } catch (error) {
-      console.error("Gemini API Error:", error);
-      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image with Gemini API.");
+      log.error("CULVERT", "/culvertping failed", error);
+      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image.");
     }
 
     // Array to store users who need to run culvert

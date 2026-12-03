@@ -1,5 +1,6 @@
 const { Events, EmbedBuilder } = require("discord.js");
 const { CHANNELS } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -25,7 +26,7 @@ module.exports = {
     }
 
     // Create the log embed
-    const log = new EmbedBuilder()
+    const embed = new EmbedBuilder()
       .setColor(0x85b0ff)
       .setAuthor({
         name: `${newMember.user.username}`,
@@ -43,6 +44,10 @@ module.exports = {
       });
 
     // Handle responses
-    logChannel.send({ embeds: [log] });
+    logChannel.send({ embeds: [embed] });
+    log.info(
+      "MEMBER",
+      `${newMember.user.username} renamed ${oldMember.nickname ?? oldMember.user.username} -> ${newMember.nickname ?? newMember.user.username}`
+    );
   },
 };

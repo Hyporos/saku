@@ -2,7 +2,7 @@ const { Schema, model, models } = require("mongoose");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
-// Saku's daily Gemini usage tally, one document per quota day: request counts and token totals per
+// Saku's daily chat usage tally, one document per quota day: request counts and token totals per
 // model. The API never reports what a day has cost, so it is counted here instead. Survives restarts;
 // expires after 30 days.
 const usageSchema = new Schema(
@@ -18,7 +18,7 @@ const usageSchema = new Schema(
       default: {},
     },
     tokens: {
-      // Per model token totals, keyed by model id: { prompt, output, thinking, cached }. Requests
+      // Per model token totals, keyed by model id: { prompt, output, cached, written }. Requests
       // alone say nothing about the bill once billing is on, since a request's cost is dominated by
       // the static system prompt and by how much the model chose to think.
       type: Object,

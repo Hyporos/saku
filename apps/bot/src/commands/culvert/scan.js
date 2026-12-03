@@ -1,9 +1,11 @@
 const { SlashCommandBuilder } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
-const { isScoreSubmitted, getResetDates, nameMatch } = require("../../domain/culvert/utils.js");
+const { getResetDates, nameMatch } = require("../../domain/culvert/utils.js");
 const { matchScannedName, loadScanRoster, parseScanEntries } = require("../../domain/culvert/scanMatch.js");
+const { writeScore } = require("../../domain/culvert/scores.js");
 const { readImage, fetchAttachment, CULVERT_SCAN_PROMPT } = require("../../features/scan/ocr.js");
 const dayjs = require("dayjs");
+const { log } = require("../../lib/log.js");
 require("dotenv").config();
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
@@ -73,8 +75,8 @@ module.exports = {
 
       await updateProgress(70, "Submitting scores...");
     } catch (error) {
-      console.error("Gemini API Error:", error);
-      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image with Gemini API.");
+      log.error("SCAN", "/scan failed", error);
+      return interaction.editReply(error.quotaExhausted ? error.message : "Error - Failed to analyze the image.");
     }
 
     await updateProgress(80, "Submitting scores...");
@@ -109,70 +111,11 @@ module.exports = {
       if (character && (!character.memberSince || dayjs(character.memberSince).isBefore(dayjs(selectedWeek).add(1, 'week')))) {
         successCount++;
 
-        // Check if a score has already been set for the selected week
-        const scoreExists = await isScoreSubmitted(
-          character.name,
-          selectedWeek
-        );
-
         // Shared object, so the NaN and zero lists pick this up too.
         validCharacter.name = character.name;
         validCharacter.discordId = userDiscordId;
 
-        if (!scoreExists) {
-          // Create a new score on the selected character
-          await culvertSchema.findOneAndUpdate(
-            {
-              "characters.name": validCharacter?.name || "",
-            },
-            {
-              $addToSet: {
-                "characters.$[nameElem].scores": {
-                  score: !isNaN(validCharacter.score)
-                    ? validCharacter.score
-                    : 0,
-                  date: selectedWeek,
-                },
-              },
-            },
-            {
-              arrayFilters: [
-                {
-                  "nameElem.name": character?.name || "",
-                },
-              ],
-              new: true,
-            }
-          );
-        } else {
-          // Update an existing score on the selected character
-          await culvertSchema.findOneAndUpdate(
-            {
-              "characters.name": character?.name || "",
-              "characters.scores.date": selectedWeek,
-            },
-            {
-              $set: {
-                "characters.$[nameElem].scores.$[dateElem].score": !isNaN(
-                  validCharacter.score
-                )
-                  ? validCharacter.score
-                  : 0,
-              },
-            },
-            {
-              arrayFilters: [
-                {
-                  "nameElem.name": character?.name || "",
-                },
-                {
-                  "dateElem.date": selectedWeek,
-                },
-              ],
-              new: true,
-            }
-          );
-        }
+        await writeScore(character.name, selectedWeek, !isNaN(validCharacter.score) ? validCharacter.score : 0);
 
         // Find the character's best (highest) score
         const sortedScores = [...character.scores].sort(
@@ -224,6 +167,12 @@ module.exports = {
 
       return content;
     }
+
+    log.info(
+      "SCAN",
+      `${successCount - NaNScores.length}/${validScores.length} scores submitted for ${selectedWeek}` +
+        `${notFoundChars.length ? `, ${notFoundChars.length} unmatched` : ""}${NaNScores.length ? `, ${NaNScores.length} unreadable` : ""}`
+    );
 
     // Display the list of characters which were read
     let response = `Submitted **${successCount - NaNScores.length}/${

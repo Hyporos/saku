@@ -14,15 +14,20 @@ const actionLogSchema = require("../../schemas/actionLogSchema.js");
 const weekSchema = require("../../schemas/weekSchema.js");
 const userSchema = require("../../schemas/userSchema.js");
 const starboardSchema = require("../../schemas/starboardSchema.js");
-const { nameMatch, getResetDates, RANKINGS_URL } = require("../../domain/culvert/utils.js");
+const {
+  nameMatch,
+  getResetDates,
+  canonicalName,
+  isValidCharacterName,
+  RANKINGS_URL,
+} = require("../../domain/culvert/utils.js");
+const { writeScore } = require("../../domain/culvert/scores.js");
 const { CHANNELS } = require("../../config/ids.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Every operation that edits the roster, in one place: they all resolve a character the same way, all
 // write to the same collections, and all log the same shape.
-
-// MapleStory names are alphanumeric. Checked before anything reaches the database or the rankings API.
-const VALID_NAME = /^[A-Za-z0-9]{2,13}$/;
 
 // GMS opened in May 2005, so nothing predates it and nothing can join in the future.
 const GAME_LAUNCH = "2005-05-11";
@@ -61,7 +66,7 @@ async function resolveName(interaction, name, override, label) {
       `Error - The character **${name}** could not be found on the rankings. Use \`override\` if the name is correct`
     );
   } catch (error) {
-    console.error(`Error - /character ${label} could not reach the rankings:`, error?.message ?? error);
+    log.error("CULVERT", `/character ${label} could not reach the rankings`, error);
     await interaction.editReply(
       "Error - The rankings could not be reached right now. Try again shortly, or use `override`"
     );
@@ -115,11 +120,16 @@ const findOwner = (name) =>
 
 const isLinked = (name) => culvertSchema.exists({ "characters.name": nameMatch(name) });
 
-const logAction = (fields) =>
-  actionLogSchema
+// Every roster mutation goes through here, so the console line lives here too rather than in each of
+// the six subcommands. The database row is the durable record; this is so the change is visible in
+// the live log next to whatever else was happening at the time.
+const logAction = (fields) => {
+  log.info("CULVERT", `${fields.action} ${fields.target}${fields.details ? ` — ${fields.details}` : ""}`);
+  return actionLogSchema
     .create({ ...fields, timestamp: new Date() })
     // Never block the operation itself on a failed log.
-    .catch((error) => console.error("Error - Could not record the action:", error?.message ?? error));
+    .catch((error) => log.error("CULVERT", "Could not record the action", error));
+};
 
 // Anything that destroys, moves or reinstates data asks first, and says exactly what is about to
 // happen. Cancel is always appended, so callers only describe the choices that go somewhere.
@@ -217,14 +227,14 @@ async function correctInWeek(week, name, score) {
 // ⎯⎯ link ⎯⎯ //
 
 async function link(interaction) {
-  const nameOption = interaction.options.getString("character");
+  const nameOption = canonicalName(interaction.options.getString("character"));
   const userOption = interaction.options.getUser("discord_user");
   const memberSinceOption = interaction.options.getString("member_since");
   const override = interaction.options.getBoolean("override") ?? false;
 
-  if (!VALID_NAME.test(nameOption)) {
+  if (!isValidCharacterName(nameOption)) {
     return interaction.reply(
-      `Error - **${nameOption}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
+      `Error - **${nameOption}** is not a valid character name. Names are 2-13 letters or numbers, with no spaces or symbols`
     );
   }
 
@@ -293,9 +303,9 @@ async function link(interaction) {
 
   await culvertChannel
     .send(
-      `Welcome to Saku, ${userOption}! Your character **${resolvedName}** has just been linked to Saku's official discord bot.\n\nIn the ${culvertChannel} channel, you can view your culvert progression with various commands, such as \`/profile\` and \`/graph\`.\n\nSubmit your weekly scores with the \`/gpq\` command if you wish to view your stats early, otherwise they will be automatically submitted by the end of the week.\n\nTo learn more, use the \`/help\` command.`
+      `Welcome to Saku, ${userOption}! Your character **${resolvedName}** has just been linked to Saku's official discord bot.\n\nIn the ${culvertChannel} channel, you can view your culvert progression with various commands, such as \`/culvert profile\` and \`/culvert graph\`.\n\nSubmit your weekly scores with the \`/culvert gpq\` command if you wish to view your stats early, otherwise they will be automatically submitted by the end of the week.\n\nTo learn more, use the \`/help\` command.`
     )
-    .catch((error) => console.error("Error - Could not post the welcome message:", error?.message ?? error));
+    .catch((error) => log.error("CULVERT", "Could not post the welcome message", error));
 }
 
 // ⎯⎯ unlink ⎯⎯ //
@@ -423,13 +433,13 @@ async function restore(interaction) {
 // ⎯⎯ rename ⎯⎯ //
 
 async function rename(interaction) {
-  const oldNameOption = interaction.options.getString("old_name");
-  const newNameOption = interaction.options.getString("new_name");
+  const oldNameOption = canonicalName(interaction.options.getString("old_name"));
+  const newNameOption = canonicalName(interaction.options.getString("new_name"));
   const override = interaction.options.getBoolean("override") ?? false;
 
-  if (!VALID_NAME.test(newNameOption)) {
+  if (!isValidCharacterName(newNameOption)) {
     return interaction.reply(
-      `Error - **${newNameOption}** is not a valid character name. Names are 2-13 letters and numbers, nothing else`
+      `Error - **${newNameOption}** is not a valid character name. Names are 2-13 letters or numbers, with no spaces or symbols`
     );
   }
 
@@ -592,7 +602,7 @@ async function changeid(interaction) {
       components: [],
     });
   } catch (error) {
-    console.error("Error - Could not change user ID:", error);
+    log.error("CULVERT", "Could not change user ID", error);
     await interaction.editReply({
       content:
         `Error - The move failed part way through. Nothing was lost: a full copy of **${oldUser.username}**'s data ` +
@@ -655,21 +665,9 @@ async function correct(interaction) {
   const characterNameCased = character.name;
   const existing = character.scores?.find((score) => score.date === date);
 
-  if (existing) {
-    await culvertSchema.updateOne(
-      { "characters.name": nameMatch(nameOption) },
-      { $set: { "characters.$[nameElem].scores.$[dateElem].score": scoreOption } },
-      { arrayFilters: [{ "nameElem.name": nameMatch(nameOption) }, { "dateElem.date": date }] }
-    );
-  } else {
-    // $addToSet compared whole objects, so the same week could be inserted twice with two different
-    // scores. There is only ever one score per week, so it is pushed once and set thereafter.
-    await culvertSchema.updateOne(
-      { "characters.name": nameMatch(nameOption) },
-      { $push: { "characters.$[nameElem].scores": { score: scoreOption, date } } },
-      { arrayFilters: [{ "nameElem.name": nameMatch(nameOption) }] }
-    );
-  }
+  // `existing` above is still read, because the reply distinguishes a correction from a new score.
+  // The write no longer branches on it: that branch is what allowed two rows for one week.
+  await writeScore(nameOption, date, scoreOption);
 
   // A finalized week is served from its snapshot, so an edit that stops at the character never shows
   // up in /graph, the guild median or /weekly. Done quietly: it is part of correcting a score, not a
@@ -826,7 +824,7 @@ module.exports = {
     try {
       return await SUBCOMMANDS[sub](interaction);
     } catch (error) {
-      console.error(`Error - /character ${sub} failed:`, error);
+      log.error("CULVERT", `/character ${sub} failed`, error);
       const notice = { content: `Error - Could not complete \`/character ${sub}\``, flags: MessageFlags.Ephemeral };
       await (interaction.deferred || interaction.replied
         ? interaction.followUp(notice)

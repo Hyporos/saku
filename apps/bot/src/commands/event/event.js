@@ -9,6 +9,7 @@ const {
 } = require("discord.js");
 const eventSchema = require("../../schemas/eventSchema.js");
 const { CHANNELS, EMOJIS, isBee } = require("../../config/ids.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // All four subcommands live here. They used to be sibling files, which the command loader reads as
@@ -46,6 +47,7 @@ async function add(interaction) {
   }
 
   const total = user.mobcount.toLocaleString();
+  log.info("EVENT", `+${count.toLocaleString()} mobs for ${targetUser.username}, now ${total}`);
   await interaction.reply(
     isSelf
       ? `You've added ${count.toLocaleString()} mobs to your total count! You now have ${total} mobs.`
@@ -71,6 +73,7 @@ async function subtract(interaction) {
   // Floored at zero: subtracting more than someone has should empty their count, not owe them mobs.
   user.mobcount = Math.max(0, user.mobcount - count);
   await user.save();
+  log.info("EVENT", `-${count.toLocaleString()} mobs for ${targetUser.username}, now ${user.mobcount.toLocaleString()}`);
 
   await interaction.reply(
     `Subtracted ${count.toLocaleString()} mobs from <@${targetUser.id}>'s total count.\nThey now have ${user.mobcount.toLocaleString()} mobs.`
@@ -263,7 +266,7 @@ module.exports = {
     try {
       await SUBCOMMANDS[interaction.options.getSubcommand()](interaction);
     } catch (error) {
-      console.error("Error - /event failed:", error);
+      log.error("EVENT", "/event failed", error);
       // Only reply if nothing has been sent yet: /event leaderboard defers, and replying to a
       // deferred interaction throws a second error on top of the first.
       const notice = "Error - Could not execute event command";

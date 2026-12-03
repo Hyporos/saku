@@ -6,7 +6,7 @@
 // finding every one of them, and a missed copy fails silently: the check just stops matching and
 // whoever it guarded quietly loses or gains access.
 //
-// The colour swatch emojis in commands/culvert/graphColor.js are deliberately NOT here. Each one is
+// The colour swatch emojis in commands/culvert/culvert.js are deliberately NOT here. Each one is
 // paired with the rgb value it represents in a single table, and splitting that table in half would
 // make it harder to keep straight, not easier.
 
@@ -38,7 +38,7 @@ const CHANNELS = {
   CRASH_LOG: "1288222696731054120",
   LATENCY: "1463623492015620137",
   EVENT: "1533969784855593040",
-  MEMBER_LOG: "804899301632770078", // joins, leaves and nickname changes
+  MEMBER_LOG: "804899301632770078", // #server-log: joins, leaves, nickname changes and /chat exchanges
   INTRODUCTIONS: "720002479005237258", // also where new members are welcomed
 };
 

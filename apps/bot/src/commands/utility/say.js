@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, ChannelType, MessageFlags } = require("discord.js");
 const actionLogSchema = require("../../schemas/actionLogSchema.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -22,6 +23,11 @@ module.exports = {
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
   async execute(interaction) {
+    // Sending to another channel and writing the action log both happen before this can answer, and
+    // either can be slow enough to lose the interaction. Ephemeral because the relayed message is
+    // already public in the target channel; the confirmation is only for whoever sent it.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
     // Parse the command arguments
     const message = interaction.options.getString("message");
     const channel = interaction.options.getChannel("channel");
@@ -48,19 +54,16 @@ module.exports = {
           actorId: interaction.user.id,
         })
         // A failed log must not report the message as failed, because it did send.
-        .catch((error) => console.error("Error - Could not record /say:", error?.message ?? error));
+        .catch((error) => log.error("CMD", "Could not record /say", error));
 
-      await interaction.reply({
+      await interaction.editReply({
         content: `Message has been successfully sent in ${channel.toString()}`,
-        flags: MessageFlags.Ephemeral,
       });
     } catch (error) {
       // The old version swallowed this entirely, so a permission problem in the target channel looked
       // identical to a message Discord rejected.
-      console.error("Error - /say could not send:", error?.message ?? error);
-      await interaction
-        .reply({ content: "Error - Message could not be sent", flags: MessageFlags.Ephemeral })
-        .catch(() => {});
+      log.error("CMD", "/say could not send", error);
+      await interaction.editReply({ content: "Error - Message could not be sent" }).catch(() => {});
     }
   },
 };

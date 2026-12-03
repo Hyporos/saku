@@ -2,6 +2,7 @@ const { Events } = require("discord.js");
 const userSchema = require("../schemas/userSchema.js");
 const { getRequiredExp } = require("../config/levels.js");
 const { NO_XP_CHANNELS } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -74,13 +75,16 @@ module.exports = {
       if (updatedExp >= requiredExp) {
         updatedExp -= requiredExp;
         newLevel++;
+        // Only the level up, never the XP itself: XP is awarded on nearly every message and would
+        // bury everything else in the log within an hour.
+        log.info("LEVEL", `${message.member?.displayName ?? message.author.username} reached level ${newLevel}`);
 
         try {
           await message.channel.send(
             `${message.member?.nickname || message.author.username} has reached level **${newLevel}**!`
           );
         } catch (sendError) {
-          console.error("Failed to send level up message - ", sendError);
+          log.error("LEVEL", "could not send the level up message", sendError);
         }
       }
 
@@ -96,7 +100,7 @@ module.exports = {
         { upsert: true, new: true }
       );
     } catch (error) {
-      console.error("Error - ", error);
+      log.error("LEVEL", "awarding message xp failed", error);
     }
   },
 };

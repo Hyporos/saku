@@ -6,6 +6,7 @@ const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 const timezone = require("dayjs/plugin/timezone");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -33,7 +34,7 @@ const announceBirthdays = async (client) => {
     if (!users.length) return;
 
     const channel = client.channels.cache.get(BIRTHDAY_CHANNEL_ID);
-    if (!channel) return console.error("Error - Birthday message channel not found");
+    if (!channel) return log.error("CRON", "Birthday message channel not found");
 
     const guild = channel.guild;
     // Anyone who has left is skipped rather than mentioned as a stale ping.
@@ -56,9 +57,9 @@ const announceBirthdays = async (client) => {
 
     await channel.send({ embeds: [embed] });
     await User.updateMany({ _id: { $in: present.map((u) => u._id) } }, { $set: { birthdayAnnouncedYear: year } });
-    console.log(`Saku birthdays: announced ${present.length} for ${now.format("MMMM YYYY")}`);
+    log.info("CRON", `announced ${present.length} for ${now.format("MMMM YYYY")}`);
   } catch (error) {
-    console.error("Error - Could not announce birthdays:", error);
+    log.error("CRON", "Could not announce birthdays", error);
   }
 };
 
@@ -101,7 +102,7 @@ const setAnniversaries = (client) => {
       try {
         const guild = client.guilds.cache.get(GUILD_ID);
         if (!guild) {
-          console.error("Error - Guild not found for anniversary check");
+          log.error("CRON", "Guild not found for anniversary check");
           return;
         }
 
@@ -138,7 +139,7 @@ const setAnniversaries = (client) => {
 
         const channel = client.channels.cache.get(ANNIVERSARY_CHANNEL_ID);
         if (!channel) {
-          console.error("Error - Anniversary channel not found");
+          log.error("CRON", "Anniversary channel not found");
           return;
         }
 
@@ -160,8 +161,9 @@ const setAnniversaries = (client) => {
           });
 
         channel.send({ embeds: [embed] });
+        log.info("CRON", `announced ${celebrants.length} guild anniversar${celebrants.length === 1 ? "y" : "ies"}`);
       } catch (error) {
-        console.error("Error - Could not send anniversary announcements:", error);
+        log.error("CRON", "Could not send anniversary announcements", error);
       }
     },
     null,

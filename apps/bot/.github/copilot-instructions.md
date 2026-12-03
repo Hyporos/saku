@@ -164,7 +164,9 @@ These IDs are hardcoded and must remain consistent:
 
 ## Express API
 
-- Runs on port **25637** alongside the bot process.
+- Runs alongside the bot process on `process.env.PORT`, falling back to **25637**. Locally the bot's
+  `.env` sets `PORT=3000`, which is what the webapp's `LOCAL_BOT_API_URL` points at; production is
+  25637 (`BOT_API_URL`). "Server Started at 3000" at boot is that env var, not a wrong default.
 - Routes live one file per resource under `src/api/`, all mounted under `/api` by `api/index.js`.
 - The shared-secret gate is applied **once** in `api/index.js` and covers every route, read ones
   included — `/getAll` alone returns every character and their full score history. Do not re-apply it

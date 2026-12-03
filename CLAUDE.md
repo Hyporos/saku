@@ -126,7 +126,7 @@ module.exports = {
 
 ### Routes
 
-- Bot serves its own Express API at port **25637**
+- Bot serves its own Express API on `process.env.PORT`, defaulting to **25637**. Locally `PORT=3000` (matching the webapp's `LOCAL_BOT_API_URL`); production uses 25637
 - Admin identity passed via `x-admin-user-id` request header
 - Scan endpoint accepts ISO date strings; falls back to `lastReset` if not a valid date
 - Historical week names queried from `weekSchema` for "renamed or unlinked" detection

@@ -15,6 +15,7 @@ const { getDiscordUser, getDiscordUserRank } = require("../../domain/levels.js")
 const { getRequiredExp } = require("../../config/levels.js");
 const { createPaginationRow } = require("../../lib/pagination.js");
 const userSchema = require("../../schemas/userSchema.js");
+const { log } = require("../../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Both subcommands live here. They used to be sibling files, which the command loader reads as
@@ -48,7 +49,7 @@ async function level(interaction) {
 
     await interaction.editReply({ files: [attachment] });
   } catch (error) {
-    console.error("Error - /user level failed:", error);
+    log.error("LEVEL", "/user level failed", error);
     await interaction.editReply("Error - Could not retrieve user level").catch(() => {});
   }
 }
@@ -187,7 +188,7 @@ async function leaderboard(interaction) {
 
         await showPage();
       } catch (err) {
-        console.error("Error - Could not switch pages: ", err);
+        log.error("LEVEL", "Could not switch pages", err);
         if (!i.replied && !i.deferred) {
           await i
             .reply({ content: "Error - Could not switch pages", flags: MessageFlags.Ephemeral })
@@ -202,7 +203,7 @@ async function leaderboard(interaction) {
       await interaction.editReply({ components: [] }).catch(() => {});
     });
   } catch (error) {
-    console.error(error);
+    log.error("LEVEL", "/user rankings failed", error);
     if (interaction.deferred || interaction.replied) {
       await interaction.editReply("Error - Could not retrieve rankings").catch(() => {});
     } else {

@@ -27,7 +27,7 @@ src/
 
   features/           self-contained features that own their whole pipeline
     chat/             Saku's AI (see "The chat feature" below)
-    scan/ocr.js       Gemini OCR: the reader, both prompts, attachment fetching
+    scan/ocr.js       Claude OCR: the reader, both prompts, attachment fetching
 
   scheduling/         registry.js (cron jobs + DST), jobs.js, health.js, latencyMonitor.js
   api/                the Express API the webapp consumes (see "The API" below)
@@ -121,7 +121,7 @@ served. If you add or rename a route, update that list in the same change.
 
 | File | Lines | Purpose |
 |---|---|---|
-| `model.js` | ~79 | Which models to try and in what order, thinking config, the Gemini client |
+| `model.js` | ~55 | Which models to try and in what order, effort, the Anthropic client |
 | `usage.js` | ~150 | Daily cost ledger: prices a request, tracks what the day has spent |
 | `emotes.js` | ~103 | Emote rationing, the channel-request detector, `:name:` repair |
 | `index.js` | ~2,527 | Everything else, including `askSaku` — the turn loop |

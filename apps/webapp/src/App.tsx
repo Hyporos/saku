@@ -20,7 +20,7 @@ const AppLayout = ({ children, noFooter = false }: { children: React.ReactNode; 
   </div>
 );
 
-// Redirect to /login if unauthenticated; redirect to / if bee access is required
+// Redirect to /login if unauthenticated; redirect to /dashboard if bee access is required
 // but the user isn't a bee. Shows a blank loading state while the session resolves.
 const OWNER_ID = import.meta.env.VITE_OWNER_ID as string | undefined;
 const ProtectedRoute = ({
@@ -45,9 +45,18 @@ const ProtectedRoute = ({
     requireBee &&
     !(user.isBee || user.id === OWNER_ID)
   )
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
 
   return <>{children}</>;
+};
+
+// Bees land on the panel, everyone else on their own dashboard
+const Home = () => {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  const canUsePanel = user.isBee || user.id === OWNER_ID;
+  return <Navigate to={canUsePanel ? "/admin" : "/dashboard"} replace />;
 };
 
 // All /admin/* routes render the same component — extract once to avoid repeating
@@ -71,10 +80,8 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
 
-          {/* Root redirects to admin */}
-          <Route path="/" element={<Navigate to="/admin" replace />} />
+          <Route path="/" element={<Home />} />
 
-          {/* Dashboard still accessible directly */}
           <Route
             path="/dashboard"
             element={
@@ -98,7 +105,7 @@ function App() {
           <Route path="/admin/scheduled-tasks"   element={<AdminRoute />} />
 
           {/* Catch-all redirect */}
-          <Route path="*" element={<Navigate to="/admin" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </BrowserRouter>
       </AuthProvider>

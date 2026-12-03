@@ -45,7 +45,7 @@ for (const [name, command] of commands) {
 check("every declared tier is public/bee/owner", failures === 0);
 
 // ⎯⎯ Bee commands ⎯⎯ //
-for (const name of ["character", "exception", "scan", "culvertping", "finalize", "wos", "export", "say", "guildprofile", "weekly"]) {
+for (const name of ["character", "exception", "scan", "culvertping", "finalize", "wos", "export", "say", "weekly"]) {
   const command = commands.get(name);
   check(`/${name} is bee`, command && tierOf(command) === "bee", command ? tierOf(command) : "MISSING");
 }
@@ -64,10 +64,10 @@ check("...a bee is allowed subtract", allowed(event, { bee: true }, "subtract"))
 check("...but a member can still use /event add", allowed(event, {}, "add"));
 
 // ⎯⎯ Culvert vs friends ⎯⎯ //
-const gpq = commands.get("gpq");
-check("/gpq is a culvert command", Boolean(gpq.culvert));
-check("...refused to friends", !allowed(gpq, { friend: true }));
-check("...allowed to members", allowed(gpq, {}));
+const culvert = commands.get("culvert");
+check("/culvert is a culvert command", Boolean(culvert.culvert));
+check("...refused to friends", !allowed(culvert, { friend: true }, "gpq"));
+check("...allowed to members", allowed(culvert, {}, "gpq"));
 check("/roll is not culvert, so friends keep it", allowed(commands.get("roll"), { friend: true }));
 
 // ⎯⎯ A bee command refuses a plain member ⎯⎯ //

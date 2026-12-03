@@ -1,6 +1,7 @@
 const { EmbedBuilder } = require("discord.js");
 const starboardSchema = require("../schemas/starboardSchema.js");
 const { CHANNELS, EMOJI_IDS, EMOJIS, isUnicodeStar } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Everything the starboard does, in one place. Adding a star, removing one, deleting the original and
@@ -232,12 +233,12 @@ async function syncStarboard(message, { reason = "reaction", allowRemoval = true
     if (existing) {
       if (count < UNPOST_BELOW) {
         if (!allowRemoval) {
-          console.warn(`Starboard: ${message.id} is down to ${count} stars but removal is off for ${reason}, leaving it up`);
+          log.warn("STAR", `${message.id} is down to ${count} stars but removal is off for ${reason}, leaving it up`);
           return;
         }
         await board.messages.delete(existing.starboardId).catch(() => {});
         await starboardSchema.findByIdAndDelete(message.id);
-        console.log(`Starboard: removed ${message.id}, down to ${count} stars (${reason})`);
+        log.info("STAR", `removed ${message.id}, down to ${count} stars (${reason})`);
         return;
       }
       if (count === existing.count) return; // nothing moved, don't spend an edit
@@ -261,7 +262,7 @@ async function syncStarboard(message, { reason = "reaction", allowRemoval = true
 
     await syncStarboardFresh(message, board, starrers, reason);
   } catch (err) {
-    console.error(`Error - Starboard sync failed for ${message?.id}:`, err?.message ?? err);
+    log.error("STAR", `sync failed for ${message?.id}`, err);
   } finally {
     inFlight.delete(message.id);
   }
@@ -291,7 +292,7 @@ async function syncStarboardFresh(message, board, starrers, reason) {
     },
     { upsert: true }
   );
-  console.log(`Starboard: posted ${message.id} with ${count} stars (${reason})`);
+  log.info("STAR", `posted ${message.id} with ${count} stars (${reason})`);
 }
 
 // An edit to a message that is already on the board. The post is refreshed so the board is not
@@ -308,7 +309,7 @@ async function trackEdit(message) {
   await post
     .edit({ content: header(entry.count, entry.channelId), embeds: [buildEmbed(message, { ...entry, editedAt: new Date() })] })
     .catch(() => {});
-  console.log(`Starboard: ${message.id} was edited after being starred, post refreshed`);
+  log.info("STAR", `${message.id} was edited after being starred, post refreshed`);
 }
 
 // The original being deleted leaves a starboard post pointing at nothing, so take it down with it.
@@ -318,7 +319,7 @@ async function forgetStarred(messageId, client) {
   const board = client.channels.cache.get(STARBOARD_CHANNEL_ID);
   await board?.messages?.delete(entry.starboardId).catch(() => {});
   await starboardSchema.findByIdAndDelete(messageId).catch(() => {});
-  console.log(`Starboard: original ${messageId} was deleted, took its post down too`);
+  log.info("STAR", `original ${messageId} was deleted, took its post down too`);
 }
 
 // ⎯⎯ Startup catch-up ⎯⎯ //
@@ -346,7 +347,7 @@ async function reconcileStarboard(client, { lookbackMessages = 100 } = {}) {
       const originalId = originalIdOf(post);
       if (!originalId) continue;
       if (seenOriginals.has(originalId)) {
-        console.warn(`Starboard: ${originalId} appears twice in the channel (posts ${seenOriginals.get(originalId)} and ${post.id}), left alone for a human to pick`);
+        log.warn("STAR", `${originalId} appears twice in the channel (posts ${seenOriginals.get(originalId)} and ${post.id}), left alone for a human to pick`);
         continue;
       }
       seenOriginals.set(originalId, post.id);
@@ -383,9 +384,9 @@ async function reconcileStarboard(client, { lookbackMessages = 100 } = {}) {
       }
       await new Promise((r) => setTimeout(r, 200));
     }
-    console.log(`Starboard catch-up: adopted ${adopted} existing posts, checked ${checked} starred messages, corrected ${changed}`);
+    log.info("STAR", `adopted ${adopted} existing posts, checked ${checked} starred messages, corrected ${changed}`);
   } catch (err) {
-    console.error("Error - Starboard catch-up failed:", err?.message ?? err);
+    log.error("STAR", "catch-up failed", err);
   }
 }
 

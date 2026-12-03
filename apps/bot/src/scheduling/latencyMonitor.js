@@ -3,6 +3,7 @@ const net = require("net");
 const fs = require("fs");
 const path = require("path");
 const { CHANNELS, GUILD_ID } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -21,7 +22,7 @@ function loadChannelIps() {
     if (!Array.isArray(ips) || ips.length === 0) throw new Error("no ips listed");
     return { ips, port: Number(parsed.port) || 8585 };
   } catch (error) {
-    console.error(`Error - Could not read ${CHANNEL_IPS_FILE}: ${error.message}`);
+    log.error("LATENCY", `could not read ${CHANNEL_IPS_FILE}`, error);
     return { ips: [], port: 8585 };
   }
 }
@@ -56,7 +57,7 @@ function loadMessageId() {
       return data.messageId || null;
     }
   } catch (error) {
-    console.error("Error loading latency message ID:", error);
+    log.error("LATENCY", "loading latency message ID", error);
   }
   return null;
 }
@@ -343,12 +344,10 @@ function buildUnreachableEmbed(formattedTime) {
 
 // Start the latency monitor
 async function startLatencyMonitor(client) {
-  console.log("Starting High Latency Channel Monitor...");
-
   // No list means loadChannelIps already logged why. Starting a loop that pings nothing every ten
   // seconds forever would only bury that, so it stops here instead.
   if (ipAddresses.length === 0) {
-    console.error(`Error - High Latency Monitor not started: no channel IPs in ${CHANNEL_IPS_FILE}`);
+    log.error("LATENCY", `not started: no channel IPs in ${CHANNEL_IPS_FILE}`);
     return;
   }
 
@@ -368,14 +367,17 @@ async function startLatencyMonitor(client) {
 
   let postedMessage = null;
 
-  // Try to load existing message
+  // Reuse the analysis message from the last run if it's still there, so a restart edits the same
+  // embed instead of leaving a trail of dead ones. A miss is not worth its own line — the first ping
+  // below posts a fresh message, and the single startup line says which of the two happened.
+  let loadedExisting = false;
   const savedMessageId = loadMessageId();
   if (savedMessageId) {
     try {
       postedMessage = await targetChannel.messages.fetch(savedMessageId);
-      console.log("Loaded existing High Latency analysis message");
+      loadedExisting = true;
     } catch (error) {
-      console.log("Could not fetch saved message, will create new one");
+      // message was deleted, or the channel moved out of reach — a new one gets posted below
     }
   }
 
@@ -416,7 +418,9 @@ async function startLatencyMonitor(client) {
       // which left the last good embed sitting in the channel looking current, so the one state that
       // needs a human is the one nobody could see. Now it says so in the channel itself.
       const allDown = ipAddresses.length > 0 && stats.failedChannels.length === ipAddresses.length;
-      if (allDown) console.error(`High Latency Monitor: all ${ipAddresses.length} channels failed on port ${port}`);
+      // Expected wherever the host cannot reach the MapleStory servers on this port, which is why the
+    // monitor is switched off by env on the dev machine rather than deleted. Not an error there.
+    if (allDown) log.warn("LATENCY", `all ${ipAddresses.length} channels failed on port ${port}`);
 
       const embed = allDown
         ? buildUnreachableEmbed(formattedTime)
@@ -426,25 +430,27 @@ async function startLatencyMonitor(client) {
       if (!postedMessage) {
         postedMessage = await targetChannel.send({ embeds: [embed] });
         saveMessageId(postedMessage.id);
-        console.log("Created new High Latency analysis message");
+        log.info("LATENCY", "created a new analysis message");
       } else {
         // A message someone deleted can never be edited again. Without dropping the reference the
         // edit throws every round forever and the monitor goes quiet, so it is forgotten here and
         // the next round posts a fresh one.
         await postedMessage.edit({ embeds: [embed] }).catch((error) => {
-          console.error("High Latency Monitor: could not edit the analysis message, posting a new one:", error?.message);
+          log.error("LATENCY", "could not edit the analysis message, posting a new one", error);
           postedMessage = null;
         });
       }
     } catch (error) {
-      console.error("Error in High Latency monitor loop:", error);
+      log.error("LATENCY", "monitor loop failed", error);
     }
   }, 10000);
 
-  // Initial ping right away
-  pingLoop._onTimeout();
+  // Initial ping right away, awaited so "started successfully" means the embed is actually up rather
+  // than merely scheduled — and so the line below can say a new message was created, not that one is
+  // about to be.
+  await pingLoop._onTimeout();
 
-  console.log("High Latency Channel Monitor started successfully");
+  log.info("LATENCY", `High Latency Channel Monitor started successfully (${loadedExisting ? "loaded existing message" : "created new message"})`);
 }
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //

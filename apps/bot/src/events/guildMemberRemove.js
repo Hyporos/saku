@@ -3,6 +3,7 @@ const dayjs = require("dayjs");
 const relativeTime = require("dayjs/plugin/relativeTime");
 dayjs.extend(relativeTime);
 const { CHANNELS } = require("../config/ids.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
@@ -31,7 +32,7 @@ module.exports = {
     // Create the log embed
     const joinedAt = dayjs().from(dayjs(member.joinedAt), true);
 
-    const log = new EmbedBuilder()
+    const embed = new EmbedBuilder()
       .setColor(0xff8585)
       .setAuthor({
         name: `${member.user.username}`,
@@ -49,6 +50,7 @@ module.exports = {
       });
 
     // Handle responses
-    logChannel.send({ embeds: [log] });
+    logChannel.send({ embeds: [embed] });
+    log.info("MEMBER", `${member.user.username} left after ${joinedAt}`);
   },
 };

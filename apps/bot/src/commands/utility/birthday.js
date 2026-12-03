@@ -68,18 +68,23 @@ module.exports = {
   // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 
   async execute(interaction) {
+    // Every path here reads the user document before it can answer, so the reply is deferred rather
+    // than raced against Discord's three second window. Ephemeral, as all of this command's replies
+    // are: a birthday is nobody else's business.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
     const sub = interaction.options.getSubcommand();
 
     if (sub === "clear") {
       const existing = await userSchema.findById(interaction.user.id, "birthdayMonth").lean();
       if (!existing?.birthdayMonth) {
-        return interaction.reply({ content: "You don't have a birthday saved.", flags: MessageFlags.Ephemeral });
+        return interaction.editReply({ content: "You don't have a birthday saved." });
       }
       await userSchema.updateOne(
         { _id: interaction.user.id },
         { $unset: { birthdayMonth: "", birthdayAnnouncedYear: "" } }
       );
-      return interaction.reply({ content: "Your birthday has been removed.", flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: "Your birthday has been removed." });
     }
 
     const month = interaction.options.getInteger("month");
@@ -100,9 +105,8 @@ module.exports = {
     // Only counts as already wished if the marker survived, which it doesn't when the month changed.
     const alreadyWished = !moved && existing?.birthdayAnnouncedYear === dayjs().tz(BIRTHDAY_TZ).year();
 
-    await interaction.reply({
+    await interaction.editReply({
       content: `Your birthday is set to **${name}**. ${announcementTiming(month, alreadyWished)}`,
-      flags: MessageFlags.Ephemeral,
     });
   },
 };

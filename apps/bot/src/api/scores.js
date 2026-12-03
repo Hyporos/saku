@@ -1,6 +1,7 @@
 const express = require("express");
 const culvertSchema = require("../schemas/culvertSchema.js");
 const { escapeRegex, isIsoDate, writeActionLog, fail, objectId } = require("./shared.js");
+const { writeScore } = require("../domain/culvert/scores.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Individual culvert scores, by character+date or by score id.
@@ -41,16 +42,15 @@ router.post("/admin/scores", async (req, res) => {
     if (!character || !isIsoDate(date) || !Number.isFinite(score) || score < 0) {
       return res.status(400).json({ error: "Invalid score payload" });
     }
-    const safeCharacter = escapeRegex(character);
-    await culvertSchema.findOneAndUpdate(
-      { "characters.name": named(safeCharacter) },
-      { $push: { "characters.$.scores": { date, score } } }
-    );
+    // Was an unconditional $push, so posting a week the character already had added a second row for
+    // it rather than correcting the first. The admin UI offers "add score" for any week, so that was
+    // reachable by hand as well as by the scanner.
+    const outcome = await writeScore(character, date, score);
     await writeActionLog(req, {
-      action: "Create Score",
+      action: outcome === "created" ? "Create Score" : "Edit Score",
       target: character,
       details: `Date: ${date} | Score: ${score}`,
-      category: "create",
+      category: outcome === "created" ? "create" : "edit",
     });
     res.json({ success: true });
   } catch (error) {

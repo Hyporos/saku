@@ -7,8 +7,10 @@ const weekSchema = require("../schemas/weekSchema.js");
 const { readImage, CULVERT_SCAN_PROMPT } = require("../features/scan/ocr.js");
 const { getResetDates } = require("../domain/culvert/utils.js");
 const { matchScannedName, parseScanEntries, exceptionMapper } = require("../domain/culvert/scanMatch.js");
+const { scoreWriteOps } = require("../domain/culvert/scores.js");
 const { BACKUPS_DIR, writeActionLog, fail } = require("./shared.js");
 const { getScanBaseData } = require("./scanCache.js");
+const { log } = require("../lib/log.js");
 
 // ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ //
 // Bulk score entry from screenshots: OCR, matching, logging and finalizing.
@@ -41,8 +43,6 @@ router.post("/admin/scanner/scan", async (req, res) => {
     const linkedNames = [];
     // name(lower) → { char fields + discordId } — used instead of per-char findOne()
     const charDetailMap = new Map();
-    // names that already have a score this week — replaces per-char isScoreSubmitted()
-    const hasScoreThisWeek = new Set();
 
     for (const user of allUsers) {
       for (const char of user.characters ?? []) {
@@ -50,19 +50,16 @@ router.post("/admin/scanner/scan", async (req, res) => {
         const key = char.name.toLowerCase();
         linkedNames.push(key);
         charDetailMap.set(key, { ...char, discordId: user._id });
-        if (char.scores?.some((s) => String(s.date) === String(selectedWeek))) {
-          hasScoreThisWeek.add(key);
-        }
       }
     }
 
     let entryArray;
     try {
-      const text = await readImage({ prompt: CULVERT_SCAN_PROMPT, data: image.data, mimeType: image.mimeType || "image/png", temperature: 0 });
+      const text = await readImage({ prompt: CULVERT_SCAN_PROMPT, data: image.data, mimeType: image.mimeType || "image/png" });
       entryArray = text.trim().split(/\r?\n/);
     } catch (error) {
-      console.error("Gemini API Error:", error);
-      return res.status(502).json({ error: error.quotaExhausted ? error.message : "Failed to analyze image with Gemini AI" });
+      log.error("API", "scan request failed", error);
+      return res.status(502).json({ error: error.quotaExhausted ? error.message : "Failed to analyze image" });
     }
 
     // Parse entries. Shared with /scan so both read a screenshot the same way; NaNScores and
@@ -96,25 +93,12 @@ router.post("/admin/scanner/scan", async (req, res) => {
         validCharacter.discordId = userDiscordId;
 
         const scoreValue = !isNaN(validCharacter.score) ? validCharacter.score : 0;
-        // hasScoreThisWeek replaces the per-character isScoreSubmitted() aggregation pipeline
-        const scoreExists = hasScoreThisWeek.has(character.name.toLowerCase());
-        if (!scoreExists) {
-          bulkOps.push({
-            updateOne: {
-              filter: { "characters.name": character.name },
-              update: { $addToSet: { "characters.$[nameElem].scores": { score: scoreValue, date: selectedWeek } } },
-              arrayFilters: [{ "nameElem.name": character.name }],
-            },
-          });
-        } else {
-          bulkOps.push({
-            updateOne: {
-              filter: { "characters.name": character.name, "characters.scores.date": selectedWeek },
-              update: { $set: { "characters.$[nameElem].scores.$[dateElem].score": scoreValue } },
-              arrayFilters: [{ "nameElem.name": character.name }, { "dateElem.date": selectedWeek }],
-            },
-          });
-        }
+        // Both statements, unconditionally. Choosing between them from a set read once before this
+        // loop is what produced the duplicates: nothing queued here could see what the rest of the
+        // batch was inserting, and two screenshots uploaded in parallel each decided the week was
+        // still empty. The pair is inert in whichever case does not apply, so there is nothing to
+        // decide and nothing to read first.
+        bulkOps.push(...scoreWriteOps(character.name, selectedWeek, scoreValue));
 
         const sortedScores = [...character.scores].sort((a, b) => b.score - a.score);
         const bestScore = sortedScores[0]?.score || 0;
@@ -167,7 +151,7 @@ router.post("/admin/scanner/scan", async (req, res) => {
       totalScanned,
     });
   } catch (error) {
-    console.error("Scanner error:", error);
+    log.error("API", "Scanner error", error);
     res.status(500).json({ error: "An unexpected error occurred during scanning" });
   }
 });
@@ -221,7 +205,7 @@ router.post("/admin/scanner/log", async (req, res) => {
     });
     res.json({ ok: true });
   } catch (error) {
-    console.error("Scanner log error:", error);
+    log.error("API", "Scanner log error", error);
     res.status(500).json({ error: "Failed to log scan action" });
   }
 });

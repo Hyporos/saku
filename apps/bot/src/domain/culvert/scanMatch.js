@@ -22,8 +22,13 @@ const escapeRegex = (value) => String(value).replace(REGEX_CHARS, "\\$&");
 
 // The scanned side is normalized with the same folding used everywhere else names are compared, so
 // there is one answer to "are these the same name" rather than one per caller. It also strips accents,
-// which only ever helps here: a linked name cannot contain one (link rejects anything outside
-// [A-Za-z0-9]), so the only accents in play are ones OCR invented.
+// which is mostly what you want here, because OCR invents them constantly.
+//
+// A linked name CAN contain a real one though — Beár is on the roster — so stripping is not free: an
+// accented name and its unaccented twin fold to the same key, and both are real characters. That is
+// survivable here, because candidatesFor returns every hit and pickCandidate prefers the one that
+// contains the whole scanned name. It is NOT survivable where the fold is used as a primary key; see
+// normalizeName in utils.js.
 const fold = (value) => normalizeName(value);
 
 /**

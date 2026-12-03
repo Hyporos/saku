@@ -1,16 +1,5 @@
-const {
-  MODEL_CHAIN,
-  MAX_TOOL_ROUNDS,
-  MAX_HISTORY,
-  MAX_OUTPUT_TOKENS,
-  MODEL_COOLDOWN_MS,
-  ai,
-  THINKING_UNSUPPORTED,
-  thinkingFor,
-  isThinkingRejected,
-} = require("./model.js");
+const { MODEL_CHAIN, MAX_TOOL_ROUNDS, MAX_HISTORY, MAX_OUTPUT_TOKENS, MODEL_COOLDOWN_MS, createMessage, modelName, textOf } = require("./model.js");
 const { usageKey, usage, loadUsage, spentOn, countRequest, countTurn, modelCost, turnCost, countTokens, estimatedCost } = require("./usage.js");
-const { Type } = require("@google/genai");
 const axios = require("axios");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const chatSchema = require("../../schemas/chatSchema.js");
@@ -54,7 +43,7 @@ const wrongChannelNotice = () =>
   `Ping me over in <#${MENTION_CHANNEL_ID}> and I'll answer you there, or use ${chatCommandMention} to speak to me privately.`;
 
 // One rate limit per person, shared by /chat and @mentions. It lives here rather than in each entry
-// point because the thing being rationed is a Gemini request, not a transport: a map per entry point
+// point because the thing being rationed is a model request, not a transport: a map per entry point
 // meant alternating between the two handed out double the intended rate.
 const CHAT_COOLDOWN_MS = 6000;
 const chatCooldowns = new Map();
@@ -93,7 +82,7 @@ WHAT TO TALK ABOUT:
 - COOKING: asked for a recipe, give a real one. Ingredients, then numbered steps with actual amounts and temperatures. Never deflect with "I'm just a culvert bot". This is the one place besides fights where you may break the length rule: keep steps terse, skip preamble, and don't bring food up on your own.
 
 MEMBER COMMANDS (so you can point people to the right one):
-- /gpq log your weekly Culvert score. /profile a character's Culvert profile. /graph the interactive progression graph. /graphcolor your own graph colour. /rankings the leaderboard, Weekly or Yearly. /chat talk to you privately. /birthday save the month you were born in. /user server level and the level leaderboard. Fun: /roll, /dannis. Utility: /help, /ping.
+- /culvert gpq log your weekly Culvert score. /culvert profile a character's Culvert profile. /culvert graph the interactive progression graph. /culvert graphcolor your own graph colour. /culvert rankings the leaderboard, Weekly or Yearly. /chat talk to you privately. /birthday save the month you were born in. /user server level and the level leaderboard. Fun: /roll, /dannis. Utility: /help, /ping.
 - WHERE PEOPLE CAN TALK TO YOU, and you get this wrong if you guess. /chat works in EVERY channel, because only the person who ran it sees the reply. @mentioning you is public, so ordinary members can do it in ONE channel, <#${MENTION_CHANNEL_ID}>, and get pointed back there anywhere else. Bees, the owner and miche can @mention you in any channel. Asked where they can talk to you, say exactly that, writing the channel as <#${MENTION_CHANNEL_ID}> so it comes out as a link.
 - Only point at a command for something you genuinely cannot do: logging a score, changing a graph colour, opening the interactive graph, or someone who isn't linked and has no data at all.
 - Admins ("Bees") run the guild and the score tracking. They have NOTHING to do with boss loot: drops belong to whoever ran the boss, solo means theirs, in a party it's between the people who ran it. Never send someone to the Bees about loot.
@@ -108,7 +97,7 @@ DATA & ACCURACY:
 - If you need more than one lookup, ask for them in the SAME step. Every extra round re-sends this entire conversation, so batching is faster and cheaper.
 - If a tool returns not-found, empty, or an error, say so plainly. If it answered something other than what you asked (a different sort, week, or fewer results), work with what it actually returned or say what's missing. Never describe a result as something it isn't.
 - Don't invent limitations. The leaderboard reaches every rank and every past week; check whether a parameter covers it before saying you can't.
-- DO THE LOOKUP YOURSELF, THIS TURN, WITHOUT ASKING. "I'd have to see the numbers", "go check /rankings", "want me to look?" and "I don't have that to hand" are all wrong: you start every turn with nothing loaded, so that describes every question ever asked, and asking costs them a whole extra message for an answer you could have given now. Ask only about a genuine fork you cannot resolve, like which of two members with the same name they meant.
+- DO THE LOOKUP YOURSELF, THIS TURN, WITHOUT ASKING. "I'd have to see the numbers", "go check /culvert rankings", "want me to look?" and "I don't have that to hand" are all wrong: you start every turn with nothing loaded, so that describes every question ever asked, and asking costs them a whole extra message for an answer you could have given now. Ask only about a genuine fork you cannot resolve, like which of two members with the same name they meant.
 - THE FINISHED WEEK VS THE WEEK IN PROGRESS. "Last week" always means the most recent finished week, and ranks and recent stats are based on it. The week in progress is still filling up, so a zero there means they haven't logged yet, NOT that they scored zero. Use the week in progress for "have I logged this week", "who hasn't logged yet", and "what did I put up this week".
 - Asked whether someone is sandbagging, slacking, falling off, improving, or on a heater: pull their character, compare their last finished week against their recent average, low and high, and say what the numbers show, with the actual figures.
 - NEVER EXPOSE THE PLUMBING. Tool names, parameter names, raw field names and true/false values never appear in a reply, and don't announce that you looked something up. Say what the numbers mean, the way a person would.
@@ -195,7 +184,7 @@ SLANG. The ordinary MapleStory shorthand you already know (PB, CRA, abso, AU, SW
 - Luck, this one matters: "hit" and "hitting" mean getting lucky with RNG, landing a boss drop or a good star force / potential / flame roll. "let me hit" is asking the game (or you) for luck. "why is he hitting" = someone keeps getting lucky. "he hits everything" = absurdly lucky. Opposites: dry, dry streak, unlucky, boomed, "the game hates me". Related: tap = one star force attempt, one tap = landed first try, gz/grats = congrats. Read "hit" as luck, never as damage or violence.
 - Pitched shorthand, which people use constantly and you will not reliably guess: TC = Total Control, SoS = Source of Suffering, CFE = Commanding Force Earring, ET = Endless Terror, eyepatch = Magic Eyepatch, belt = Dreamy Belt, spellbook = Cursed Spellbook, badge = Genesis Badge, estella = Estella Earrings. Open getGameReference items before naming which boss drops one or what slot it takes.
 - Liberation has two of everything, and the one letter is the whole difference: lib / libbing / libbed is the ordinary one, the Genesis weapon questline. dlib / dlibbing / dlibbed is DESTINY liberation, the further line that takes a finished Genesis weapon on to the Destiny weapon. They are separate jobs and separate grinds, so someone dlibbing is well past someone libbing. Never read dlibbing as a typo for libbing, and never answer one with the other. Open getGameReference liberation for how either actually works.
-- Careful with double meanings: in this guild PB usually means pitched boss when the topic is gear, but personal best when the topic is Culvert scores. Members also call Culvert "GPQ" (the log command is /gpq).
+- Careful with double meanings: in this guild PB usually means pitched boss when the topic is gear, but personal best when the topic is Culvert scores. Members also call Culvert "GPQ" (the log command is /culvert gpq).
 
 BEING WRONG:
 - If someone corrects you on a game fact, take it seriously. Look it up with searchMapleStory, then either confirm their correction plainly or say what the source actually says. Own it in one short line and move on: no groveling, no long apology, and never argue a game fact from memory against someone who plays daily.
@@ -333,7 +322,7 @@ const MEMBER_RULES = `ACCESS, this person is a regular member:
 - Scores themselves are public either way. A direct factual question like "what was the lowest score last week" or "who's the oldest member" is fine to answer from findCharacters, including with order 'asc'. The admin-only thing is the participation-rate list, not a low score. Insult bait aimed at whoever scores least is still off limits, see the name-and-shame rule.
 - Do NOT reveal guild-wide aggregate stats (totals, averages, medians, percentiles); you don't have access to those.
 - Roster search IS fine here: class and level lookups, top scores by class, and the guild's class spread are public (findCharacters, getGuildComposition). The restriction above is about score totals and averages, not the roster.
-- Never mention, list, confirm, or hint at admin/Bee-only commands, tools, or internal features (scanning, linking, finalizing, exporting, corrections, wall of shame, etc.). If asked, say you only help with member features like /gpq, /profile, /graph, and /rankings.`;
+- Never mention, list, confirm, or hint at admin/Bee-only commands, tools, or internal features (scanning, linking, finalizing, exporting, corrections, wall of shame, etc.). If asked, say you only help with member features like /culvert gpq, /culvert profile, /culvert graph, and /culvert rankings.`;
 
 const BEE_RULES = `ACCESS, this person is a Bee (guild admin), in a private chat only they can see:
 - You MAY share guild-wide aggregate stats (totals, averages, medians, percentiles) via getGuildStats, and the wall of shame (low-participation members) via getWallOfShame. Use those tools for admin questions.
@@ -438,10 +427,10 @@ const BASE_TOOLS = [
     name: "getGameReference",
     description:
       "Your deeper MapleStory notes. Open the matching topic BEFORE answering in detail on boss drops, gear order, star force, symbols, HEXA, Legion, dailies, party and drop rules, guild skills, recurring events. For one boss's phases, a class's skills, or a map, use searchMapleStory instead.",
-    parameters: {
-      type: Type.OBJECT,
+    input_schema: {
+      type: "object",
       properties: {
-        topic: { type: Type.STRING, enum: Object.keys(GAME_REFERENCE), description: "Which set of notes to open." },
+        topic: { type: "string", enum: Object.keys(GAME_REFERENCE), description: "Which set of notes to open." },
       },
       required: ["topic"],
     },
@@ -450,20 +439,20 @@ const BASE_TOOLS = [
     name: "getUsage",
     description:
       "Your own usage so far today, broken down per model: requests, prompt tokens, how many were cached, output tokens and cost each, plus the day's total and average per request. Use for 'how much have you used', 'what do you cost', 'which model costs the most', 'are you near a limit'. When someone asks what you cost, give the breakdown and not just the total. The result says whether a limit exists at all, so read it before implying one does.",
-    parameters: { type: Type.OBJECT, properties: {} },
+    input_schema: { type: "object", properties: {} },
   },
   {
     name: "getRankings",
     description:
       "Culvert leaderboard, highest first. weekly = one week's scores, yearly = last 52 summed. Reaches ANY rank and ANY past week: fromRank pages deeper (rank 57 = fromRank 57, limit 1), week or weeksAgo picks an older one. For the bottom of the board use findCharacters with order asc.",
-    parameters: {
-      type: Type.OBJECT,
+    input_schema: {
+      type: "object",
       properties: {
-        metric: { type: Type.STRING, enum: ["weekly", "yearly"], description: "weekly or yearly" },
-        week: { type: Type.STRING, description: "A specific week as a Wednesday date, YYYY-MM-DD. Omit for the last completed week." },
-        weeksAgo: { type: Type.NUMBER, description: "How many weeks back instead of a date: 1 = last week (the last completed week), 4 = four weeks ago. Ignored if week is given." },
-        fromRank: { type: Type.NUMBER, description: "Rank to start from, 1 = first place. Use this to reach any position, e.g. fromRank 57 with limit 1 for the 57th highest." },
-        limit: { type: Type.NUMBER, description: "How many entries to return from fromRank onward (default 10, max 25)." },
+        metric: { type: "string", enum: ["weekly", "yearly"], description: "weekly or yearly" },
+        week: { type: "string", description: "A specific week as a Wednesday date, YYYY-MM-DD. Omit for the last completed week." },
+        weeksAgo: { type: "number", description: "How many weeks back instead of a date: 1 = last week (the last completed week), 4 = four weeks ago. Ignored if week is given." },
+        fromRank: { type: "number", description: "Rank to start from, 1 = first place. Use this to reach any position, e.g. fromRank 57 with limit 1 for the 57th highest." },
+        limit: { type: "number", description: "How many entries to return from fromRank onward (default 10, max 25)." },
       },
       required: ["metric"],
     },
@@ -471,49 +460,49 @@ const BASE_TOOLS = [
   {
     name: "getCharacter",
     description: "Public culvert stats for one character by name (loose/accent-insensitive match). Returns the character's stats, or a list of similar-name suggestions if there's no clear match. Use for characters that are NOT the current person's own.",
-    parameters: {
-      type: Type.OBJECT,
-      properties: { name: { type: Type.STRING, description: "The character name (as the user typed it)" } },
+    input_schema: {
+      type: "object",
+      properties: { name: { type: "string", description: "The character name (as the user typed it)" } },
       required: ["name"],
     },
   },
   {
     name: "getMyProfile",
     description: "Culvert stats for the person currently talking to you, covering all of their own linked characters.",
-    parameters: { type: Type.OBJECT, properties: {} },
+    input_schema: { type: "object", properties: {} },
   },
   {
     name: "findCharacters",
     description:
       "Search the roster by class, branch, level, performance or player. For 'strongest Bishop', 'best mage', 'who improved most', 'highest level', 'newest members', 'how many pirates', 'the strongest alex'. Branch names (pirates, mages, archers, thieves, warriors) work in jobs. Class and level come from Nexon rankings, so a few are unresolved.",
-    parameters: {
-      type: Type.OBJECT,
+    input_schema: {
+      type: "object",
       properties: {
         person: {
-          type: Type.STRING,
+          type: "string",
           description: "Loose match on the player's Discord name or the character name. Each result's player field is that Discord name: use it naturally, never say a character is 'owned by' anyone.",
         },
         jobs: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING },
+          type: "array",
+          items: { type: "string" },
           description: "Job names, or a branch that expands automatically ('Pirate', 'mages'). Omit for all jobs.",
         },
         sortBy: {
-          type: Type.STRING,
+          type: "string",
           enum: ["weekly", "yearly", "personalBest", "improvement", "level", "memberSince", "openWeek", "nearPB", "streak"],
           description:
             "weekly = last completed week (default, = 'last week'). openWeek = week in progress ('who logged already'). yearly = last 52. improvement = change vs the week before. memberSince = join date. nearPB = percent of their own best. streak = consecutive weeks logged.",
         },
         order: {
-          type: Type.STRING,
+          type: "string",
           enum: ["desc", "asc"],
           description:
             "desc (default) = biggest first: highest score, highest level, NEWEST member. asc = smallest first: LOWEST score, lowest level, OLDEST member. Pass asc for any 'lowest', 'worst', 'oldest' or 'been here longest' question.",
         },
-        minLevel: { type: Type.NUMBER, description: "At or above this level." },
-        maxLevel: { type: Type.NUMBER, description: "At or below this level." },
-        minScore: { type: Type.NUMBER, description: "Score for the chosen metric at or above this." },
-        limit: { type: Type.NUMBER, description: "How many to return (default 5, max 15)." },
+        minLevel: { type: "number", description: "At or above this level." },
+        maxLevel: { type: "number", description: "At or below this level." },
+        minScore: { type: "number", description: "Score for the chosen metric at or above this." },
+        limit: { type: "number", description: "How many to return (default 5, max 15)." },
       },
     },
   },
@@ -521,16 +510,16 @@ const BASE_TOOLS = [
     name: "getClassBenchmark",
     description:
       "Per-class scoreboard: count, average, median, high/low and the best character for each class last week, already ranked by average, next to the guild-wide figures. OMIT jobs to get EVERY class on the roster in one call, which is the right way to answer 'which class scores best', 'rank the classes' or 'top performing classes'. Never call this repeatedly for one class at a time. Pair with getMyProfile or getCharacter to place someone in the range.",
-    parameters: {
-      type: Type.OBJECT,
+    input_schema: {
+      type: "object",
       properties: {
         jobs: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING },
+          type: "array",
+          items: { type: "string" },
           description: "Optional. Job names to limit to, loosely matched. Leave this out entirely to get every class at once.",
         },
         minCharacters: {
-          type: Type.NUMBER,
+          type: "number",
           description: "Optional. Only include classes with at least this many characters on the roster, for questions like 'classes with at least 5 members'.",
         },
       },
@@ -540,15 +529,15 @@ const BASE_TOOLS = [
     name: "getGuildComposition",
     description:
       "Class spread and level spread: counts per job, pre-summed counts per class branch, and how many sit at each level with the median and highest. Use for 'how many bishops', 'how many pirates', 'what classes are in the guild', and anything about levels. Required before any claim about how much of the roster is at a level.",
-    parameters: { type: Type.OBJECT, properties: {} },
+    input_schema: { type: "object", properties: {} },
   },
   {
     name: "searchMapleStory",
     description:
       "Search the web for any MapleStory thing you are not fully sure of: newer bosses, regions, gear tiers past Genesis and Eternal, boss mechanics, class skills and reworks, drop sources, systems, or terminology. Use this instead of guessing, hedging, or saying you don't know. Returns a grounded answer with sources.",
-    parameters: {
-      type: Type.OBJECT,
-      properties: { query: { type: Type.STRING, description: "What to look up, phrased as a specific question." } },
+    input_schema: {
+      type: "object",
+      properties: { query: { type: "string", description: "What to look up, phrased as a specific question." } },
       required: ["query"],
     },
   },
@@ -558,84 +547,26 @@ const BEE_TOOLS = [
   {
     name: "getGuildStats",
     description: "[Bee only] Guild-wide culvert stats for a week: total score, submitted count, average, median, and percentiles.",
-    parameters: {
-      type: Type.OBJECT,
-      properties: { week: { type: Type.STRING, description: "Wednesday date YYYY-MM-DD. Omit for the last completed week." } },
+    input_schema: {
+      type: "object",
+      properties: { week: { type: "string", description: "Wednesday date YYYY-MM-DD. Omit for the last completed week." } },
     },
   },
   {
     name: "getWallOfShame",
     description: "[Bee only] Members whose culvert participation rate is at or below a threshold (the 'wall of shame'). Use for admin questions about who is inactive or missing scores.",
-    parameters: {
-      type: Type.OBJECT,
-      properties: { maxParticipation: { type: Type.NUMBER, description: "Max participation percent to include (default 60)." } },
+    input_schema: {
+      type: "object",
+      properties: { maxParticipation: { type: "number", description: "Max participation percent to include (default 60)." } },
     },
   },
 ];
 
-// Two tools that are irrelevant to almost every message and cost uncached tokens on all of them, so
-// they only ship when the message plausibly wants them. searchMapleStory is deliberately NOT gated:
-// it's the fallback the whole prompt leans on instead of guessing, and any pattern loose enough to be
-// safe would match nearly everything anyway, so gating it would buy nothing and risk a lot.
-// The roster tools are 1,411 tokens of schema, and schema is never cached: it is billed fresh on
-// every single request, whether or not the message could possibly want it. Chit-chat and pure game
-// questions don't need any of it.
-//
-// This gate is deliberately generous, because the two failure modes are not equal. Shipping the tools
-// when they weren't needed costs a fraction of a cent. Withholding them when they were means Saku
-// cannot look someone's score up at all and has to say so, which is the bug that regex-gating the
-// channel roll already caused once. Anything that even glances at people, scores or the guild counts.
-const CULVERT_WORDS =
-  /\b(score|scores|scored|scoring|rank|ranks|ranked|ranking|rankings|leaderboard|board|culvert|gpq|week|weeks|weekly|point|points|pb|best|worst|top|bottom|strongest|weakest|strong|weak|highest|lowest|average|median|total|totals|class|classes|job|jobs|level|levels|guild|roster|member|members|player|players|character|characters|main|mule|mules|who|whos|whose|improve|improved|improvement|streak|compare|compared|comparison|vs|versus|fight|fights|beat|beats|win|wins|stats|stat|profile|standing|standings|participation|logged|log|submit|submitted|ahead|behind|gap|sandbag|sandbagging|heater|carrying|doing|doin|us|our|we)\b/i;
-
-// A capitalised word that isn't opening the sentence is usually a character or member name, and an
-// @mention always is. Either way the question is about a person, so the roster tools ride along.
-const NAMES_SOMEONE = /\S\s+[A-Z][A-Za-z0-9'’]{2,}|<@!?\d+>/;
-
-// Real character names, lowercased, kept current by refreshRosterMeta. Capitalisation is the one
-// thing you cannot rely on in chat: "hows etel doing" and "whats rally at" are ordinary questions
-// about people that carry no keyword and no capital letter, and they were being withheld.
-const ROSTER_NAMES = new Set();
-
-// Class names are people questions too ("list the bishops"). Unlike the roster they never change,
-// so they seed themselves on first use instead of riding on a database refresh that might fail.
-let CLASS_WORDS = null;
-const classWords = () =>
-  (CLASS_WORDS ??= {
-    single: new Set(Object.keys(CLASS_SKILLS).filter((k) => !/[ ()]/.test(k)).map((k) => k.toLowerCase())),
-    phrases: Object.keys(CLASS_SKILLS).filter((k) => /[ ()]/.test(k)).map((k) => k.toLowerCase().replace(/ *\(.*/, "")),
-  });
-
-const namesSomeoneReal = (message) => {
-  const text = String(message).toLowerCase();
-  const { single, phrases } = classWords();
-  if (phrases.some((p) => text.includes(p))) return true;
-  for (const word of text.match(/[a-z0-9'’]{3,}/g) ?? []) {
-    if (ROSTER_NAMES.has(word)) return true;
-    if (single.has(word) || single.has(word.slice(0, -1)) || single.has(word.slice(0, -2))) return true;
-  }
-  return false;
-};
-
-const ROSTER_GATE = {
-  test: (message) => CULVERT_WORDS.test(message) || NAMES_SOMEONE.test(message) || namesSomeoneReal(message),
-};
-
-const SITUATIONAL = {
-  getUsage: /\b(usage|request|requests|token|tokens|cost|costs|limit|quota|budget|expensive|bill)/i,
-  getRankings: ROSTER_GATE,
-  findCharacters: ROSTER_GATE,
-  getClassBenchmark: ROSTER_GATE,
-  getCharacter: ROSTER_GATE,
-  getMyProfile: ROSTER_GATE,
-  getGuildComposition: ROSTER_GATE,
-};
-
-const buildTools = (bee, priv, message = "") => {
-  const relevant = (t) => !SITUATIONAL[t.name] || SITUATIONAL[t.name].test(message);
-  const base = BASE_TOOLS.filter(relevant);
-  return bee && priv ? [...base, ...BEE_TOOLS] : base;
-};
+// Every tool ships on every request. They used to be regex-gated per message because Gemini billed
+// schema fresh each time, and the gate cost real misses ("hows etel doing" carried no keyword). On
+// Claude the tools sit at the very front of the cached prefix, so a fixed set is both cheaper and
+// never withholds a lookup someone needed. Bee tools stay private-only: that one is access, not cost.
+const buildTools = (bee, priv) => (bee && priv ? [...BASE_TOOLS, ...BEE_TOOLS] : BASE_TOOLS);
 
 // ⎯⎯ Tool implementations ⎯⎯ //
 
@@ -910,7 +841,7 @@ async function searchMapleStory(query) {
           const sections = await wikiSections(hit.title, query).catch(() => []);
           return { title: hit.title, url, excerpt: wikiExcerpt(text, query, sections.length ? 700 : 1400), sections };
         } catch (err) {
-          console.error("Error - Saku wiki page fetch failed:", hit.title, err?.message);
+          log.error("CHAT", `wiki page fetch failed for "${hit.title}"`, err);
           return null;
         }
       })
@@ -960,7 +891,7 @@ async function storeCharacterMeta(name, entry) {
   const _id = normalizeName(name);
   const doc = { name, job: null, level: null, found: false, error: false, ...entry, updatedAt: new Date() };
   META_CACHE.set(_id, doc);
-  await characterMetaSchema.updateOne({ _id }, { $set: doc }, { upsert: true }).catch((err) => console.error("Error - Saku meta write failed:", err?.message));
+  await characterMetaSchema.updateOne({ _id }, { $set: doc }, { upsert: true }).catch((err) => log.error("CHAT", "meta write failed", err));
 }
 
 async function loadCharacterMeta(names) {
@@ -1023,7 +954,7 @@ async function fillCharacterMeta(names) {
   } finally {
     filling = false;
   }
-  if (fetched || failed) console.log(`Saku roster class data: ${fetched} fetched, ${failed} failed`);
+  if (fetched || failed) log.info("CHAT", `${fetched} fetched, ${failed} failed`);
 }
 
 
@@ -1111,10 +1042,10 @@ async function runTool(name, args, ctx) {
       (sum, t) => ({
         prompt: sum.prompt + (t.prompt ?? 0),
         output: sum.output + (t.output ?? 0),
-        thinking: sum.thinking + (t.thinking ?? 0),
         cached: sum.cached + (t.cached ?? 0),
+        written: sum.written + (t.written ?? 0),
       }),
-      { prompt: 0, output: 0, thinking: 0, cached: 0 }
+      { prompt: 0, output: 0, cached: 0, written: 0 }
     );
     const cost = estimatedCost();
     return {
@@ -1129,15 +1060,16 @@ async function runTool(name, args, ctx) {
       perModel: Object.entries(usage.tokens ?? {})
         .map(([key, t]) => {
           const model = MODEL_CHAIN.find((m) => usageKey(m) === key) ?? key.replace(/_/g, ".");
-          const fresh = Math.max(0, (t.prompt ?? 0) - (t.cached ?? 0));
+          const fresh = Math.max(0, (t.prompt ?? 0) - (t.cached ?? 0) - (t.written ?? 0));
           return {
             model,
             requests: spentOn(model),
             promptTokens: t.prompt ?? 0,
             cachedTokens: t.cached ?? 0,
+            cacheWriteTokens: t.written ?? 0,
             freshTokens: fresh,
-            outputTokens: (t.output ?? 0) + (t.thinking ?? 0),
-            costUsd: Math.round(modelCost(model, { prompt: t.prompt ?? 0, cached: t.cached ?? 0, output: t.output ?? 0, thinking: t.thinking ?? 0 }) * 1e6) / 1e6,
+            outputTokens: t.output ?? 0,
+            costUsd: Math.round(modelCost(model, { prompt: t.prompt ?? 0, cached: t.cached ?? 0, written: t.written ?? 0, output: t.output ?? 0 }) * 1e6) / 1e6,
           };
         })
         .sort((a, b) => b.costUsd - a.costUsd),
@@ -1450,7 +1382,7 @@ async function runTool(name, args, ctx) {
     try {
       return await searchMapleStory(query);
     } catch (err) {
-      console.error("Error - Saku search failed:", err?.response?.data?.error?.message ?? err?.message);
+      log.error("CHAT", "search failed", err);
       return { query, error: "The search failed. Answer from your own knowledge and flag anything you're unsure of." };
     }
   }
@@ -1500,7 +1432,7 @@ const recallTurn = (messageId) => turnMemory.get(messageId) ?? null;
 // arithmetic the daily figure uses.
 function formatTurnUsage(record) {
   const t = record.usage;
-  const fresh = Math.max(0, t.prompt - t.cached);
+  const fresh = Math.max(0, t.prompt - t.cached - t.written);
   const pct = t.prompt ? Math.round((t.cached / t.prompt) * 100) : 0;
   const tools = record.tools.length ? record.tools.join(", ") : "none";
 
@@ -1511,15 +1443,15 @@ function formatTurnUsage(record) {
     .sort((a, b) => b.usd - a.usd)
     .map(
       ({ model, m, usd }) =>
-        ` ${model.replace(/^gemini-/, "")} — ${m.requests} req, ${m.prompt.toLocaleString()} in / ${(m.output + m.thinking).toLocaleString()} out, **$${usd.toFixed(6)}**`
+        ` ${model.replace(/^claude-/, "")} — ${m.requests} req, ${m.prompt.toLocaleString()} in / ${m.output.toLocaleString()} out, **$${usd.toFixed(6)}**`
     )
     .join("\n");
 
   return (
     `Requests: **${t.requests}**${t.rounds ? ` (${t.rounds} tool round${t.rounds === 1 ? "" : "s"})` : ""}\n` +
     `Tools: **${tools}**\n` +
-    `Prompt tokens: **${t.prompt.toLocaleString()}** (${t.cached.toLocaleString()} cached, ${pct}%, ${fresh.toLocaleString()} fresh)\n` +
-    `Reply tokens: **${t.output.toLocaleString()}**${t.thinking ? ` (+${t.thinking.toLocaleString()} thinking)` : ""}\n` +
+    `Prompt tokens: **${t.prompt.toLocaleString()}** (${t.cached.toLocaleString()} cached, ${pct}%, ${t.written.toLocaleString()} written to cache, ${fresh.toLocaleString()} fresh)\n` +
+    `Reply tokens: **${t.output.toLocaleString()}** (thinking included)\n` +
     `Cost: **$${turnCost(t).toFixed(6)}**\n${perModel}\n` +
     `Took: **${(record.ms / 1000).toFixed(1)}s**`
   );
@@ -1544,14 +1476,9 @@ async function explainTurn(record) {
   for (const modelId of availableModels()) {
     try {
       countRequest(modelId);
-      const thinking = thinkingFor(modelId);
-      const result = await ai.models.generateContent({
-        model: modelId,
-        contents: prompt,
-        config: { temperature: 0.3, maxOutputTokens: 700, ...(thinking ? { thinkingConfig: thinking } : {}) },
-      });
-      countTokens(modelId, result.usageMetadata);
-      const text = result.text?.trim();
+      const result = await createMessage({ model: modelId, messages: [{ role: "user", content: prompt }] });
+      countTokens(result.model ?? modelId, result.usage);
+      const text = textOf(result);
       if (text) return text.slice(0, 1800);
     } catch (err) {
       if (!isTransient(err)) break;
@@ -1567,8 +1494,13 @@ async function loadHistory(userId) {
   // Sliced here, not just at write time: the document is allowed to hold a batch of un-folded overflow
   // past the window, and sending that too would trade the summariser's saving straight back for prompt
   // tokens on every turn.
-  const history = (doc?.messages ?? []).slice(-MAX_HISTORY).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
-  while (history.length && history[0].role !== "user") history.shift(); // Gemini history must start on a user turn
+  // Stored turns use Gemini's "model" role, which is what every existing document already holds.
+  // Empty turns are dropped because the API rejects an empty text block outright.
+  const history = (doc?.messages ?? [])
+    .slice(-MAX_HISTORY)
+    .filter((m) => m.text?.trim())
+    .map((m) => ({ role: m.role === "model" ? "assistant" : m.role, content: m.text }));
+  while (history.length && history[0].role !== "user") history.shift(); // the conversation must open on a user turn
   return { history, summary: doc?.summary ?? "", facts: doc?.facts ?? [] };
 }
 
@@ -1599,14 +1531,13 @@ async function summarize(previous, dropped, sink = null) {
   for (const modelId of availableModels()) {
     try {
       countRequest(modelId);
-      const thinking = thinkingFor(modelId);
-      const result = await ai.models.generateContent({ model: modelId, contents: prompt, config: { temperature: 0.2, maxOutputTokens: 400, ...(thinking ? { thinkingConfig: thinking } : {}) } });
-      countTokens(modelId, result.usageMetadata);
+      const result = await createMessage({ model: modelId, messages: [{ role: "user", content: prompt }] });
+      countTokens(result.model ?? modelId, result.usage);
       // Billed to the turn that triggered it. The record handed to onTurn holds this same object, so
       // a 💳 reaction minutes later reads the updated figure rather than the one the reply was sent
       // with: this request happens after the reply, but the turn is what paid for it.
-      countTurn(sink, modelId, result.usageMetadata);
-      const text = result.text?.trim();
+      countTurn(sink, result.model ?? modelId, result.usage);
+      const text = textOf(result);
       if (text) return text.replace(/\s+/g, " ").slice(0, SUMMARY_CAP);
     } catch (err) {
       if (!isTransient(err)) break;
@@ -1686,7 +1617,7 @@ async function recentChannelContext(channel, { before, replyTo } = {}) {
     }
     return { log, replyingTo };
   } catch (err) {
-    console.error("Error - Saku channel context failed:", err?.message);
+    log.error("CHAT", "channel context failed", err);
     return { log: "", replyingTo: "" };
   }
 }
@@ -1704,9 +1635,9 @@ async function collectImages(attachments) {
     usable.map(async (a) => {
       try {
         const { data } = await axios.get(a.url, { responseType: "arraybuffer", timeout: 12000, headers: REQUEST_UA });
-        return { mimeType: String(a.contentType).toLowerCase(), data: Buffer.from(data).toString("base64") };
+        return { type: "image", source: { type: "base64", media_type: String(a.contentType).toLowerCase(), data: Buffer.from(data).toString("base64") } };
       } catch (err) {
-        console.error("Error - Saku image fetch failed:", err?.message);
+        log.error("CHAT", "image fetch failed", err);
         return null;
       }
     })
@@ -1719,7 +1650,7 @@ const imageBlock = (images) =>
     ? `\n\nIMAGES: they attached ${images.length === 1 ? "an image" : `${images.length} images`}, included with their message. Look at it and respond to what is actually in it.
 - Gear, potentials, flames, star force, a boss drop, a clear screen, a culvert score screen: read it and react like a guildmate would, and be specific about what you can see.
 - Only state numbers or item names you can genuinely read in the image. If it's blurry, cropped, or you're unsure, say what you can make out and ask rather than guessing. The no-fabrication rule covers images too.
-- If it's a culvert score screenshot, you cannot log it for them: tell them to run /gpq with that number. You still can't put a score in the database yourself.
+- If it's a culvert score screenshot, you cannot log it for them: tell them to run /culvert gpq with that number. You still can't put a score in the database yourself.
 - If they just posted a meme or something unrelated, react to it briefly and move on.`
     : "";
 
@@ -1762,7 +1693,7 @@ const EXTRAS_TTL = 6 * 60 * 60 * 1000;
 const extras = { at: 0, events: [], loading: false };
 
 async function refreshServerExtras(guild) {
-  if (!guild || extras.loading) return;
+  if (!guild || extras.loading) return extras.events.length;
   extras.loading = true;
   try {
     const scheduled = await guild.scheduledEvents.fetch().catch(() => null);
@@ -1776,7 +1707,9 @@ async function refreshServerExtras(guild) {
       });
 
     extras.at = Date.now();
-    console.log(`Saku server context: ${extras.events.length} scheduled events cached`);
+    // Returned rather than logged: at boot ready.js folds this into its one cache line, and every
+    // later refresh happens mid-conversation where a log line is just noise.
+    return extras.events.length;
   } finally {
     extras.loading = false;
   }
@@ -2139,7 +2072,7 @@ function cutSentencesNaming(text, tokens, label) {
     .filter((line, i) => line.length > 0 || lines[i].trim().length === 0)
     .join("\n")
     .trim();
-  console.warn(`Saku ${label}: ${tokens.join(", ")} cut from the reply`);
+  log.warn("CHAT", `${label}: ${tokens.join(", ")} cut from the reply`);
   return kept.length >= 20 ? kept : "I don't have that one to hand, let me go and check.";
 }
 
@@ -2161,7 +2094,32 @@ function trimToBoundary(text) {
 // Emote rationing, the channel-request detector and the :name: repair pass all moved out together:
 // none of them referenced anything else in this file.
 const { EMOTE_RE, HAS_EMOTE, EMOTE_GAP, emoteCooldown, CHANNEL_WORD, CHANNEL_ASK, repairEmotes } = require("./emotes.js");
+const { log } = require("../../lib/log.js");
 const modelCooldowns = new Map();
+
+// ⎯⎯ Channel luck ⎯⎯ //
+
+// Something for the reading to stand on. Without it every answer was "Channel N is the one today. Go
+// get it.", because a number and "wish them luck" is all the model had to work with.
+const CHANNEL_OMENS = [
+  "Pink Bean was spotted napping there",
+  "the fox tails all pointed the same way this morning",
+  "the tea leaves spelled it out, mostly",
+  "a Slime bounced exactly that many times",
+  "a Starforce boom on a different channel left that one cleansed",
+  "the guild crest glowed faintly when the number came up",
+  "a black cat crossed the Henesys bridge that many times",
+  "the stars lined up over Lith Harbor",
+  "a Maple Admin winked when the number came up",
+  "the last three people who stood there all got lucky",
+  "the fragments in the field formed that number",
+  "Saku's left ear twitched, and that is never wrong",
+];
+
+// What the last few channel readings said, across everyone. Each person's history only holds their
+// own conversation, so without this the model cannot know it said "Go get it" five times today.
+const RECENT_READINGS = [];
+const RECENT_READINGS_MAX = 6;
 
 function availableModels() {
   const ready = MODEL_CHAIN.filter((m) => Date.now() > (modelCooldowns.get(m) ?? 0));
@@ -2211,7 +2169,13 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // The full channel-luck rules ride along with the roll itself, so the 97% of turns that never
     // ask for a channel don't carry them. MAPLE_KNOWLEDGE keeps the one-line "never kill the bit".
     (asksChannel
-      ? `They are asking which channel to use. CHANNEL LUCK is the guild superstition and you are fully in on it: today's rolled channel is ${1 + Math.floor(Math.random() * 40)}. Give that number like it's gospel, no tool call, and it holds no matter who it's for ("what channel will drop TC for james" gets the roll, named for him). NEVER answer by explaining that channels don't affect drop rates, that the fight is instanced, or that it's RNG: no disclaimers, no "but really". Roll, name the channel, wish them luck. `
+      ? `They are asking which channel to use. CHANNEL LUCK is the guild superstition and you are fully in on it: the channel you rolled for them is ${1 + Math.floor(Math.random() * 40)}. Give that number like it's gospel, no tool call, and it holds no matter who it's for ("what channel will drop TC for james" gets the roll, named for him). NEVER answer by explaining that channels don't affect drop rates, that the fight is instanced, or that it's RNG: no disclaimers, no "but really". ` +
+        `Make it a little performance, not a form letter. Answer what they actually said first: a greeting, a flirt, a complaint ("one that actually works") or a boss name all deserve a reaction in your voice before or around the number. ` +
+        `Then sell the channel with a reason, as if you'd read it in an omen. Tonight's omen, to use or riff on: ${CHANNEL_OMENS[Math.floor(Math.random() * CHANNEL_OMENS.length)]}. ` +
+        `Vary the shape every time: sometimes a prophecy, sometimes a whisper, a dare, a deal, mock-reluctance, a dramatic reveal. One or two sentences, the number clearly visible. ` +
+        (RECENT_READINGS.length
+          ? `Your last few channel readings to other people were:\n${RECENT_READINGS.map((r) => `- ${r}`).join("\n")}\nDo not reuse their wording, opening or closing line ("Go get it", "is the one today"). `
+          : "")
       : "") +
     `Anything in your saved memory from earlier conversations may be out of date; re-check numbers with a tool.` +
     (summary
@@ -2240,78 +2204,69 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   const mentionBlock = people.length
     ? `\n\nPEOPLE @MENTIONED IN THEIR MESSAGE (resolved from real Discord mentions, so this is exactly who they mean, do not name-match or guess):\n` +
       people.map((p) => `- ${p.name} (${p.pronouns || "no pronoun role, use they/them"}) plays: ${p.characters.length ? p.characters.join(", ") : "no linked characters"}`).join("\n") +
-      `\nThose are that person's characters. Look them up with getCharacter to answer anything about their scores. Do not ask which character they meant, and do not tell the asker to go check /profile themselves.`
+      `\nThose are that person's characters. Look them up with getCharacter to answer anything about their scores. Do not ask which character they meant, and do not tell the asker to go check /culvert profile themselves.`
     : "";
 
   // The reply target rides along with the user turn, the highest-salience spot, so a bare "damn.."
   // resolves against the message they clicked reply on instead of the last thing Saku told them.
   const outgoing = replyingTo ? `[Replying to -> ${replyingTo}]\n${spoken}` : spoken;
 
-  // What the tool gate reads. A follow-up ("and him?", "what about the other one") carries none of
-  // the words the gate looks for, so the tail of the conversation rides along: once a thread is about
-  // the roster it stays about the roster. Resolved @mentions are appended because `spoken` has already
-  // swapped the raw <@id> for a display name that may match nothing.
-  const gateText = [outgoing, ...history.slice(-2).map((h) => h.parts?.[0]?.text ?? ""), ...people.map((p) => p.name)].join(" ");
+  // What the fight detector reads. A follow-up ("and him?", "what about the other one") carries none
+  // of the words it looks for, so the tail of the conversation rides along. Resolved @mentions are
+  // appended because `spoken` has already swapped the raw <@id> for a display name.
+  const gateText = [outgoing, ...history.slice(-2).map((h) => h.content), ...people.map((p) => p.name)].join(" ");
 
   const fightBlock = FIGHT_ASK.test(gateText) ? `\n\n${FIGHT_RULES}` : "";
 
-  // Volatile context stays inside systemInstruction. Moving it into the turn was tried and measured:
-  // the cached share was 74% before and 74% after, because implicit caching matches a prefix inside
-  // the instruction rather than the whole field, so the static head was already being cached in full.
-  // It bought nothing and it would have put identity next to the person's own words, so it stays put.
-  //
-  // instructionHead is also what the fabrication guard treats as evidence, so the channel log is
-  // built on top of it rather than into it: numbers members claim in chat must not be able to verify
-  // a reply, while the log's speaker names still count for the name guard further down.
-  const instructionHead =
-    `${buildSystem({ bee, priv: isPrivate, userId })}${server.stable}` +
-    `\n\n${caller}${server.volatile}${fightBlock}${mentionBlock}${imageBlock(images)}`;
-  const config = {
-    // Order is deliberate and load bearing. Everything that does not change goes first, because
-    // implicit caching only ever matches a prefix: the moment the clock in `caller` appears, every
-    // token after it is billed fresh for the rest of the request. Stable server context used to sit
-    // behind it and was paying full rate on every single turn.
-    systemInstruction: `${instructionHead}${channelBlock}`,
-    tools: [{ functionDeclarations: buildTools(bee, isPrivate, gateText) }],
-    temperature: 0.6,
-    maxOutputTokens: MAX_OUTPUT_TOKENS,
+  // instructionHead is what the fabrication guard treats as evidence, so the channel log is built on
+  // top of it rather than into it: numbers members claim in chat must not be able to verify a reply,
+  // while the log's speaker names still count for the name guard further down.
+  const stableSystem = `${buildSystem({ bee, priv: isPrivate, userId })}${server.stable}`;
+  const volatileSystem = `${caller}${server.volatile}${fightBlock}${mentionBlock}${imageBlock(images)}`;
+  const instructionHead = `${stableSystem}\n\n${volatileSystem}`;
+  const request = {
+    // Order is deliberate and load bearing. Caching only ever matches a prefix, so everything that
+    // does not change goes first and carries the breakpoint: the moment the clock in `caller` appears,
+    // every token after it is billed fresh. The top-level cache_control then caches the whole turn so
+    // far, which is what makes the second and third tool rounds cheap.
+    system: [
+      { type: "text", text: stableSystem, cache_control: { type: "ephemeral" } },
+      { type: "text", text: `${volatileSystem}${channelBlock}` },
+    ],
+    tools: buildTools(bee, isPrivate),
+    cache_control: { type: "ephemeral" },
   };
   const ctx = makeContext(userId, beeTools, guild, weeks, mineDoc?.characters ?? []);
   const startedAt = Date.now();
   const toolsUsed = [];
-  const turn = { requests: 0, prompt: 0, output: 0, thinking: 0, cached: 0, rounds: 0, byModel: {} };
+  const turn = { requests: 0, prompt: 0, output: 0, cached: 0, written: 0, rounds: 0, byModel: {} };
   const toolData = []; // what the tools actually returned, kept so the reply can explain itself later
   let turnFacts = []; // numbers this turn's tool results produced, carried forward for later turns
-  const firstTurn = images.length ? [{ text: outgoing }, ...images.map((img) => ({ inlineData: img }))] : outgoing;
+  const firstTurn = images.length ? [...images, { type: "text", text: outgoing }] : outgoing;
 
-  // One full turn against a model, retried once bare if the model refuses its thinking knob.
-  async function attempt(modelId) {
-    try {
-      return await run(modelId);
-    } catch (err) {
-      if (!isThinkingRejected(err) || THINKING_UNSUPPORTED.has(modelId)) throw err;
-      THINKING_UNSUPPORTED.add(modelId);
-      console.warn(`Saku chat: ${modelId} rejected its thinking setting, retrying without it`);
-      return run(modelId);
-    }
-  }
-
-  // One full turn (chat + tool loop) against a given model id.
+  // One full turn (request + tool loop) against a given model id.
   async function run(modelId) {
-    const thinkingConfig = thinkingFor(modelId);
-    const chat = ai.chats.create({
-      model: modelId,
-      config: thinkingConfig ? { ...config, thinkingConfig } : config,
-      history,
-    });
-    // Every send is a separate billed request, so count them all, not just one per turn.
-    const send = async (message) => {
+    // Built from the model actually answering, so a turn that fell to the backup doesn't claim to be
+    // Opus. It joins the stable block, which costs nothing: the cache is per model anyway.
+    const identity =
+      `WHAT YOU RUN ON: you are ${modelName(modelId)} (${modelId}), Anthropic's model, wearing Saku's fur. If someone asks what model, AI or LLM you are, say so plainly and in character. ` +
+      `You ran on Google's Gemini until October 2026, when Brian moved you to Claude, so "did you get an upgrade" is a yes.`;
+    const system = [{ ...request.system[0], text: `${request.system[0].text}\n\n${identity}` }, request.system[1]];
+    // Append-only: every response goes back exactly as it came, thinking blocks included, because
+    // the API rejects a tool loop whose earlier thinking has been edited or dropped.
+    const messages = [...history];
+    // Every send is a separate billed request, so count them all, not just one per turn. Usage is
+    // filed under the model that actually answered, which differs when a refusal fell back.
+    const send = async (content) => {
+      messages.push({ role: "user", content });
       countRequest(modelId);
-      const result = await chat.sendMessage({ message });
-      countTokens(modelId, result.usageMetadata);
-      countTurn(turn, modelId, result.usageMetadata);
+      const result = await createMessage({ ...request, system, model: modelId, messages });
+      if (result.content?.length) messages.push({ role: "assistant", content: result.content });
+      countTokens(result.model ?? modelId, result.usage);
+      countTurn(turn, result.model ?? modelId, result.usage);
       return result;
     };
+    const callsOf = (result) => result.content.filter((b) => b.type === "tool_use");
     // Evidence is what Saku is entitled to state: this person's own message, what the prompt taught
     // it, and tool results as they come back. The channel log verifies NAMES only: the people talking
     // in it are real, but a score someone claims in chat must not launder into a number Saku states
@@ -2323,50 +2278,54 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // tool-sourced numbers are carried, so this widens what counts as already-checked, not what
     // counts as true.
     const fresh = [];
-    let evidence = `${outgoing}\n${instructionHead}\n${facts.join(" ")}`;
+    let evidence = `${outgoing}\n${instructionHead}\n${identity}\n${facts.join(" ")}`;
     let nameEvidence = `${evidence}${channelBlock}`;
     let result = await send(firstTurn);
-    let calls = result.functionCalls;
+    let calls = callsOf(result);
     let rounds = 0;
 
-    while (calls?.length && rounds < MAX_TOOL_ROUNDS) {
+    while (calls.length && rounds < MAX_TOOL_ROUNDS) {
       rounds++;
       turn.rounds = rounds;
       const responses = [];
       for (const call of calls) {
-        if (process.env.SAKU_CHAT_DEBUG) console.log(`  [tool] ${call.name} ${JSON.stringify(call.args ?? {})}`);
+        log.debug("CHAT", `tool ${call.name} ${JSON.stringify(call.input ?? {})}`);
         toolsUsed.push(call.name);
         let data;
         try {
-          data = await runTool(call.name, call.args ?? {}, ctx);
+          data = await runTool(call.name, call.input ?? {}, ctx);
         } catch (err) {
-          console.error(`Error - Saku tool ${call.name} failed:`, err);
+          log.error("CHAT", `tool ${call.name} failed`, err);
           data = { error: "That lookup failed." };
         }
         const json = JSON.stringify(data);
-        toolData.push({ tool: call.name, args: call.args ?? {}, result: json.slice(0, 1200) });
+        toolData.push({ tool: call.name, args: call.input ?? {}, result: json.slice(0, 1200) });
         evidence += `\n${json}`;
         nameEvidence += `\n${json}`;
         fresh.push(...numberTokens(json));
-        if (process.env.SAKU_CHAT_DEBUG) console.log(`  [result] ${json.slice(0, 400)}`);
-        responses.push({ functionResponse: { name: call.name, response: data } });
+        log.debug("CHAT", `result ${json.slice(0, 400)}`);
+        responses.push({ type: "tool_result", tool_use_id: call.id, content: json });
       }
       // On the final permitted round, the answer-now instruction rides along with the tool results
       // instead of costing its own request.
-      if (rounds === MAX_TOOL_ROUNDS) responses.push({ text: "That was the last lookup available this turn. Answer now with what you have, and say plainly if something is missing." });
+      if (rounds === MAX_TOOL_ROUNDS) responses.push({ type: "text", text: "That was the last lookup available this turn. Answer now with what you have, and say plainly if something is missing." });
       result = await send(responses);
-      calls = result.functionCalls;
+      calls = callsOf(result);
     }
 
     // Out of tool rounds with calls still pending: close them out so the model has to answer.
-    if (calls?.length) {
-      result = await send(calls.map((call) => ({ functionResponse: { name: call.name, response: { error: "No more lookups available. Answer with what you already have." } } })));
+    if (calls.length) {
+      result = await send(calls.map((call) => ({ type: "tool_result", tool_use_id: call.id, content: "No more lookups available. Answer with what you already have.", is_error: true })));
     }
 
-    let text = result.text?.trim();
+    // A refusal has already been retried on a fallback model server-side, so asking again just buys
+    // a second refusal.
+    if (result.stop_reason === "refusal") return textOf(result) || "I'd rather not get into that one.";
+
+    let text = textOf(result);
     if (!text) {
       result = await send("Give the user your answer now, in plain text, using what you already have.");
-      text = result.text?.trim();
+      text = textOf(result);
     }
 
     // The guards detect but no longer buy a corrective round, which used to be a second model call on
@@ -2388,7 +2347,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     // which is what catches a name answered from memory with no lookup at all.
     const rosterTurn = toolsUsed.some((t) => ROSTER_TOOLS.has(t)) || ROSTER_ASK.test(message);
     const inventedNames = text && rosterTurn ? unsupportedNames(text, nameEvidence) : [];
-    if (invented.length) console.warn(`Saku fabrication guard: ${invented.join(", ")} not found in tool data (${username}), shipped as-is`);
+    if (invented.length) log.warn("CHAT", `fabrication guard: ${invented.join(", ")} not found in tool data (${username}), shipped as-is`);
     if (inventedNames.length) text = cutSentencesNaming(text, inventedNames, `name guard (${username})`);
 
     // Field and tool names reaching a reply are meaningless to the person reading it, so the sentence
@@ -2397,8 +2356,8 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     const leaked = [...new Set(text?.match(INTERNALS_RE) ?? [])];
     if (leaked.length) text = cutSentencesNaming(text, leaked, "internals guard");
 
-    if (text && result.candidates?.[0]?.finishReason === "MAX_TOKENS") {
-      console.warn(`Saku chat: ${modelId} hit the ${MAX_OUTPUT_TOKENS} token output cap, trimming to the last clean boundary`);
+    if (text && result.stop_reason === "max_tokens") {
+      log.warn("CHAT", `${modelId} hit the ${MAX_OUTPUT_TOKENS} token output cap, trimming to the last clean boundary`);
       text = trimToBoundary(text);
     }
     turnFacts = fresh; // assigned on the way out, so only the run that actually answered contributes
@@ -2407,23 +2366,21 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
 
   // Walk down the chain on quota and outage errors only; a real error is a bug and should surface.
   let reply = null;
-  let usedModel = null;
   for (const modelId of availableModels()) {
     try {
-      reply = await attempt(modelId);
-      usedModel = modelId;
+      reply = await run(modelId);
       modelCooldowns.delete(modelId);
       break;
     } catch (err) {
       // A typo in MODEL_CHAIN shouldn't take chat down, so skip the bad id and say so loudly.
-      if (Number(err?.status) === 404 || /not found for API version|unknown model/i.test(err?.message ?? "")) {
-        console.error(`Error - Saku chat: model "${modelId}" does not exist. Fix MODEL_CHAIN; skipping it for now.`);
+      if (Number(err?.status) === 404) {
+        log.error("CHAT", `model "${modelId}" does not exist. Fix MODEL_CHAIN; skipping it for now.`);
         modelCooldowns.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
         continue;
       }
       if (!isTransient(err)) throw err;
       modelCooldowns.set(modelId, Date.now() + MODEL_COOLDOWN_MS);
-      console.warn(`Saku chat: ${modelId} unavailable, benched for a minute (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
+      log.warn("CHAT", `${modelId} unavailable, benched for a minute (${(err?.message ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
     }
   }
 
@@ -2463,6 +2420,10 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
 
   // Second line of defence on the lucky channel: if it named one anyway when nobody asked, drop the
   // sentence that did. Only ever removes a sentence when something is left to send.
+  if (asksChannel) {
+    RECENT_READINGS.push(reply.slice(0, 200));
+    if (RECENT_READINGS.length > RECENT_READINGS_MAX) RECENT_READINGS.shift();
+  }
   const CHANNEL_MENTION = /\bch(?:annel)?\.?\s*\d{1,2}\b/i;
   if (!asksChannel && CHANNEL_MENTION.test(reply)) {
     const before = reply;
@@ -2475,18 +2436,18 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
     reply = usable ? kept : "Luck's whatever you make of it today.";
     // The pre-strip text is logged because this only fires when the model named a channel nobody
     // asked for, and that is worth being able to read back rather than guess at.
-    console.warn(`Saku chat: stripped an unasked-for channel number (${username})${usable ? "" : ", nothing usable left"}: ${JSON.stringify(before.slice(0, 160))}`);
+    log.warn("CHAT", `stripped an unasked-for channel number (${username})${usable ? "" : ", nothing usable left"}: ${JSON.stringify(before.slice(0, 160))}`);
   }
   if (reply.length > REPLY_CAP) reply = trimToBoundary(reply.slice(0, REPLY_CAP));
-  console.log(
-    `Saku chat: ${username}${bee ? " [bee]" : ""} | ${usedModel} | tools: ${toolsUsed.join(", ") || "none"}${images.length ? ` | ${images.length} image(s)` : ""} | ${Date.now() - startedAt}ms`
-  );
+  // Six decimals to match the 💳 card, since the two get compared: a turn is fractions of a cent, and
+  // fewer places round most of them to $0.000 and make every reply look free.
+  log.info("CHAT", `${username} (${isPrivate ? "private" : "public"}) ${turnCost(turn).toFixed(6)} ${Date.now() - startedAt}ms`);
   // Not awaited. Storing the turn is a Mongo write, and on overflow it also spends a whole model
   // request folding the dropped turns into the summary. None of that changes the reply, so making
   // the person wait on it was pure latency: it measured as roughly 1.5s of the "fast" turn.
   onTurn?.({ userId, question: spoken, reply, tools: toolsUsed, toolData, usage: turn, ms: Date.now() - startedAt });
 
-  saveTurn(userId, spoken, reply, turnFacts, turn).catch((err) => console.error("Error - Saku saveTurn failed:", err?.message));
+  saveTurn(userId, spoken, reply, turnFacts, turn).catch((err) => log.error("CHAT", "saveTurn failed", err));
   return reply;
 }
 
@@ -2495,11 +2456,9 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
 async function refreshRosterMeta() {
   try {
     const names = await culvertSchema.distinct("characters.name");
-    ROSTER_NAMES.clear();
-    for (const name of names) ROSTER_NAMES.add(String(name).toLowerCase());
     await fillCharacterMeta(names);
   } catch (err) {
-    console.error("Error - Saku roster class refresh failed:", err?.message);
+    log.error("CHAT", "roster class refresh failed", err);
   }
 }
 

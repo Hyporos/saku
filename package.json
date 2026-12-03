@@ -10,11 +10,16 @@
     "test-starboard": "pnpm --filter bot test-starboard",
     "starboard-backfill": "pnpm --filter bot starboard-backfill",
     "test-birthday": "pnpm --filter bot test-birthday",
+    "test-levels": "pnpm --filter bot test-levels",
+    "test-ocr": "pnpm --filter bot test-ocr",
     "test-canvas": "pnpm --filter bot test-canvas",
+    "test-character-name": "pnpm --filter bot test-character-name",
     "test-permissions": "pnpm --filter bot test-permissions",
     "test-api": "pnpm --filter bot test-api",
     "test-chat-modules": "pnpm --filter bot test-chat-modules",
     "test-scan-match": "pnpm --filter bot test-scan-match",
-    "test-symbols": "pnpm --filter bot test-symbols"
+    "test-symbols": "pnpm --filter bot test-symbols",
+    "test-score-writes": "pnpm --filter bot test-score-writes",
+    "dedupe-scores": "pnpm --filter bot dedupe-scores"
   }
 }
