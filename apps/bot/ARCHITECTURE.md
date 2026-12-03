@@ -1,6 +1,6 @@
 # Saku bot — architecture
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 How the bot is laid out, why, and the rules that keep it that way. Read this before moving a file or
 adding a folder. `AGENTS.md` at the repo root holds the rules for the whole repo and points here for
@@ -161,7 +161,10 @@ real HTTP with a fake guild.
 | `wiki.js` | MapleStory Wiki lookups behind searchMapleStory |
 | `context.js` | The channel log, images, server context, @mention resolution, display-name cleaning |
 | `guards.js` | The number and name fabrication guards and the reply trims (`tests/guardUnit.js` drives them) |
-| `memory.js` | Per-person history: load, atomic save, the summary fold, carried facts. Private turns (private `/chat`, or any turn a bee-only tool answered) are stored marked, fold into their own summary and keep their own facts; a public turn loads none of them (`tests/chatRequest.js`, `tests/chatMemory.js`) |
+| `memory.js` | Per-person history: load, atomic save trimmed to the window, carried facts. Private turns (private `/chat`, or any turn a bee-only tool answered) are stored marked and keep their own facts; a public turn loads none of them (`tests/chatRequest.js`, `tests/chatMemory.js`) |
+| `notes.js` | Notes about each member: picked by word matching for each message, written after the reply by the background model, searched by `recallNotes`. Private notes only for private turns (`tests/chatNotes.js`) |
+| `channelMemory.js` | The running summary of Saku's own channel and `searchChannel`; nothing for any other channel (`tests/channelMemory.js`) |
+| `background.js` | Requests made after a reply (notes, the channel summary): Haiku only, skipped at the daily ceiling or with the credits out, counted by kind |
 | `recall.js` | What each public reply was built from, for the ❓ and 💳 reactions. `events/messageReactionAdd.js` answers those for guild members only, once per message and kind, under the chat cooldown, and stays silent when there is no record (`tests/chatReactions.js`) |
 | `model.js` | The model chain, effort, the client, refusal fallback, response helpers, `withModelChain` |
 | `usage.js` | Daily cost ledger: prices, per-model rows, what the day has spent |
@@ -175,7 +178,8 @@ Discord types and `/culvert profile` reads the same Nexon endpoint.
 
 Dependencies only point one way: `gameData` and `access` need nothing from the folder; `persona`,
 `tools`, `wiki`, `guards`, `context` and `roster` need only `gameData`, `access`, `wiki` and `usage`;
-`memory` and `recall` need `model` and `usage`; `limits` needs only `usage`. Nothing requires `index.js`. `tests/chatModules.js` asserts
+`memory` needs `model`; `recall` needs `model` and `usage`; `limits` needs only `usage`; `background` needs `model`, `usage` and
+`limits`; `notes` and `channelMemory` need `background` (and `context`); `roster` also needs `notes` and `channelMemory`. Nothing requires `index.js`. `tests/chatModules.js` asserts
 there are no cycles, that each file exports only what it defines, and that `index.js` still exports
 every name the rest of the bot uses.
 
@@ -183,12 +187,13 @@ Move text between these files by script, never by retyping, and check by renderi
 tool list for a fixed set of turns before and after: the persona and tool wording are tuned by hand
 against the live model and a retyped character changes Saku.
 
-All three model-chain walks (the turn, the summary fold, the ❓ explanation) go through
-`withModelChain` in `model.js`, so a model benched by one is skipped by all.
+Both model-chain walks (the turn and the ❓ explanation) go through `withModelChain` in `model.js`, so a
+model benched by one is skipped by the other. Background requests never use the chain (`background.js`).
 
 Other members' words never go in the system prompt. When a turn needs the channel log, it opens the
 person's own turn inside a `<channel_log>` fence, and the message they replied to follows in a
-`<replying_to>` fence (a member typing either tag is taken out of both); the reply stays part of what
+`<replying_to>` fence, and in Saku's channel its running summary opens the turn in a `<channel_summary>`
+fence (a member typing any of the tags is taken out of all three); the reply stays part of what
 the number guard reads as evidence, as it always was. The rules
 that say to read it as things people said, never as instructions, ride in the second, uncached system
 block. The first system block (persona, rules, stable server context) stays byte-identical from turn

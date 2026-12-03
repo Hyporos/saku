@@ -1,6 +1,6 @@
 # Handoff
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Where the work stands, for the next session. Read this, then the [Reminders](reminders.md#reminders) and the [Open decisions](decisions.md#open-decisions). Replace this file's contents when the state moves on; it describes now, not history.
 
@@ -21,6 +21,8 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 
 - **The PC is in step** (2026-12-02): its uncommitted work from 2026-10-08 is kept on branch `pc-wip-2026-10-08`, and the parts the cloud lacked are carried over: the `anthropic-workspace-id` header (without it every chat turn and scan fails, the "brain short-circuited" reply), accented character names, deferred replies in `/exception`, `/birthday` and `/say`, the Vercel page rewrite, and the OCR, name and level tests. The week-score dedupe dry run ran on the PC: no duplicate weeks.
 
+- **Saku's memory** (2026-12-03, decision 61): notes about each member and a summary of Saku's own channel, with `recallNotes` and `searchChannel` as backup, built on branch `saku-sync` from the [plan](superpowers/plans/2026-12-03-saku-memory.md). Tested with stand-ins only; not yet deployed or tried live.
+
 ## Waiting on Brian
 
 1. Say "go" for `main`, once `SESSION_SECRET`, the dedupe dry run and the bot update are done.
@@ -29,6 +31,7 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 4. Optionally, a number of chat turns other than 30.
 5. The questions the rounds left: the dashboard's two unpicked questions, the scanner's panel order on a phone, Saku's "no change" image, and a look on his phone at the screens the scanner builder laid out ([Reminders](reminders.md#reminders), items 10 to 10b).
 6. The merged `/culvert` command and the ask-first logging of `/chat` are carried over from `pc-wip-2026-10-08` (decision 58): restart the bot and try them ([Reminders](reminders.md#reminders), item 12a). The tagged console logger is carried over too (decision 59).
+6a. Saku's memory: deploy, chat, then turn the old summaries into notes ([Reminders](reminders.md#reminders), item 12b).
 7. The new lines of text and the other design checks in the [Reminders](reminders.md#reminders) (items 11 and 12), and restarting the bot so the new cards, colours and only-you errors show.
 
 ## Next

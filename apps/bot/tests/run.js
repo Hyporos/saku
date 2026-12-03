@@ -48,6 +48,7 @@ const TESTS = [
   "scheduleZone.js",
   "starboardPublic.js",
   "starboardRace.js",
+  "summariesToNotes.js",
   "undefinedSymbols.js",
   "weekLabel.js",
   "weekSnapshot.js",

@@ -29,7 +29,8 @@
     "test-anniversary": "node --disable-warning=DEP0040 tests/anniversary.js",
     "test-ocr": "node --disable-warning=DEP0040 tests/ocr.js",
     "test-levels": "node --disable-warning=DEP0040 tests/levels.js",
-    "test-logs": "node --disable-warning=DEP0040 tests/logTags.js"
+    "test-logs": "node --disable-warning=DEP0040 tests/logTags.js",
+    "summaries-to-notes": "node --disable-warning=DEP0040 scripts/summariesToNotes.js"
   },
   "keywords": [],
   "author": "",

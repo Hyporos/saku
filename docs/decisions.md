@@ -1,10 +1,10 @@
 # Decisions
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 What was decided for Saku, why, and what was rejected. Numbered, newest at the bottom; never renumber. Anything waiting on Brian goes under [Open decisions](#open-decisions) at the end: agents never decide those, and never treat one as picked.
 
-Decision 1 is the 2026-11-28 workflow change. Decisions 2 to 8 were written down the same day from choices the repo already recorded; decisions 9 to 33 are Brian's calls on the audit. Decisions 34 and 35 came after, from his hosting and archived characters requests; 36 to 42 are his answers on the Saku next steps and Hard to read text pages; 43 is the 2026-12-01 rule for small inconsistent details; 44 to 57 are his picks on the fourteen design rounds (2026-12-02); 58 is his PC's /culvert merge and /chat logging, carried over; 59 his PC's tagged logger; 60 removing the channel latency monitor.
+Decision 1 is the 2026-11-28 workflow change. Decisions 2 to 8 were written down the same day from choices the repo already recorded; decisions 9 to 33 are Brian's calls on the audit. Decisions 34 and 35 came after, from his hosting and archived characters requests; 36 to 42 are his answers on the Saku next steps and Hard to read text pages; 43 is the 2026-12-01 rule for small inconsistent details; 44 to 57 are his picks on the fourteen design rounds (2026-12-02); 58 is his PC's /culvert merge and /chat logging, carried over; 59 his PC's tagged logger; 60 removing the channel latency monitor; 61 Saku's memory of members and its channel.
 
 ## How to add one
 
@@ -26,7 +26,7 @@ Decisions are split by number range to keep each file under about 20 KB. Each ke
 2. [Decisions 9 to 33](decisions/9-to-33.md): Brian's 25 calls on the 2026-11-28 audit, from "Private chat stays out of public replies" to "Saku gets its own project in the Master Index"
 3. [Decisions 34 to 43](decisions/34-on.md): from "The webapp can run on Sparked Host, in the same process as the bot" to "Small inconsistent details are fixed to match, missing states are built to match, and only what changes the whole look is asked"
 4. [Decisions 44 to 50](decisions/44-on.md): the whole look and done is green, brand, type and icons, motion, on a phone, lists, detail pages
-5. [Decisions 51 on](decisions/51-on.md): the scanner, Saku in Discord, Discord replies, archived characters, the member dashboard, small states, words, the /culvert merge and /chat logging
+5. [Decisions 51 on](decisions/51-on.md): the scanner, Saku in Discord, Discord replies, archived characters, the member dashboard, small states, words, the /culvert merge and /chat logging, Saku's memory
 
 ## Open decisions
 
