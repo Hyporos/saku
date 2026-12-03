@@ -249,4 +249,4 @@ async function resolveMentions(text, guild) {
   return { text: resolved, people };
 }
 
-module.exports = { cleanName, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions };
+module.exports = { cleanName, contextLine, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions };

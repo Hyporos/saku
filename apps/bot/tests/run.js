@@ -19,6 +19,7 @@ const TESTS = [
   "characterMeta.js",
   "characterName.js",
   "characterRestore.js",
+  "channelMemory.js",
   "chatLimits.js",
   "chatMemory.js",
   "chatModules.js",
