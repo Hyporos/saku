@@ -30,7 +30,14 @@ require.cache[resolved] = {
 const { CHAT_DAILY_TURNS, CHAT_DAILY_USD } = require("../src/config/chat.js");
 const { USERS } = require("../src/config/ids.js");
 const usage = require("../src/features/chat/usage.js");
-const { startTurn } = require("../src/features/chat/limits.js");
+const { startTurn, overCeiling } = require("../src/features/chat/limits.js");
+const model = require("../src/features/chat/model.js");
+let backgroundCalls = 0;
+model.client.messages.create = async () => {
+  backgroundCalls++;
+  return { content: [{ type: "text", text: "{}" }], usage: { input_tokens: 10, output_tokens: 1 } };
+};
+const { backgroundMessage } = require("../src/features/chat/background.js");
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -59,6 +66,10 @@ const MEMBER = "900000000000000201";
   const again = await startTurn(MEMBER, client);
   check("a refused turn does not leave the member stuck as busy", again.notice === capped.notice);
 
+  check("under the ceiling overCeiling is false", (await overCeiling()) === false);
+  const ran = await backgroundMessage({ messages: [{ role: "user", content: "hi" }] }, "note");
+  check("background work runs under the ceiling", Boolean(ran) && backgroundCalls === 1);
+
   const owner = await startTurn(USERS.OWNER, client);
   check("the owner is exempt from the cap", typeof owner.release === "function");
   owner.release();
@@ -66,6 +77,10 @@ const MEMBER = "900000000000000201";
   // Enough input tokens to pass the ceiling, on a model missing from the price table: it is priced at
   // the dearest chain rate, 4 dollars per million, and must count.
   usage.countTokens("claude-unlisted-model", { input_tokens: Math.ceil(((CHAT_DAILY_USD + 1) / 4) * 1_000_000), output_tokens: 0 });
+  const sentBefore = sent.length;
+  check("overCeiling sends nothing", (await overCeiling()) === true && sent.length === sentBefore);
+  const skipped = await backgroundMessage({ messages: [{ role: "user", content: "hi" }] }, "note");
+  check("background work stops at the ceiling", skipped === null && backgroundCalls === 1);
   const other = "900000000000000202";
   const paused = await startTurn(other, client);
   check("past the spend ceiling chat pauses", Boolean(paused.notice) && paused.notice !== capped.notice, paused.notice);

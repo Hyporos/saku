@@ -42,6 +42,18 @@ const MTOK = { input_tokens: 1_000_000, output_tokens: 0, cache_read_input_token
   check("the request count is written with the tokens", writes.some((w) => w.$inc?.["requests.gemini-3_5-flash-lite"] === 1));
   check("the module no longer exports a stale usage snapshot", !("usage" in usage));
 
+  writes.length = 0;
+  usage.countTokens("claude-haiku-5-5", { input_tokens: 1000, output_tokens: 100 }, "note");
+  const noteInc = writes[0]?.$inc ?? {};
+  check("countTokens records spend by kind", noteInc["kinds.note.requests"] === 1 && Math.abs(noteInc["kinds.note.usd"] - 0.00015) < 1e-12, JSON.stringify(noteInc));
+  check("a request with no kind is a reply", writes.length === 1 && !("kinds.reply.requests" in noteInc));
+
+  const { formatTurnUsage } = require("../src/features/chat/recall.js");
+  const record = { tools: [], ms: 1200, usage: { requests: 1, prompt: 100, cached: 0, written: 0, output: 10, byModel: {}, background: 0.00042 } };
+  const card = formatTurnUsage(record);
+  check("usage card shows background spend", /Background[^\n]*\$0\.000420/.test(card), card);
+  check("usage card has no background line when there was none", !/Background/.test(formatTurnUsage({ ...record, usage: { ...record.usage, background: 0 } })));
+
   const sonnetRead = usage.modelCost("claude-sonnet-5-5", { prompt: 1_000_000, cached: 1_000_000, written: 0, output: 0 });
   check("Sonnet 5.5 cache reads cost 0.10 per million", Math.abs(sonnetRead - 0.1) < 1e-9, String(sonnetRead));
 

@@ -14,12 +14,19 @@ const BUSY_NOTICE = `Hang on, I'm still answering your last one! ${EMOJIS.SAKU}`
 
 const inFlight = new Set();
 
+const daySpend = () => perModelUsage().reduce((sum, r) => sum + r.usd, 0);
+
+// For background work (notes, the channel summary), which stops with chat but tells nobody.
+async function overCeiling() {
+  await loadUsage();
+  return daySpend() >= CHAT_DAILY_USD;
+}
+
 // The owner is told once a day, on whichever turn first finds the ceiling reached. Every model counts,
 // one missing from the price table at the dearest rate, so an unlisted model can't spend past it.
 async function chatPaused(client) {
-  await loadUsage();
-  const usd = perModelUsage().reduce((sum, r) => sum + r.usd, 0);
-  if (usd < CHAT_DAILY_USD) return false;
+  if (!(await overCeiling())) return false;
+  const usd = daySpend();
   if (await claimPauseNotice()) {
     const text = `Saku chat is paused for the rest of the day: today's estimated spend is $${usd.toFixed(2)}, past the $${CHAT_DAILY_USD} ceiling in config/chat.js. It comes back when the day turns over at midnight Pacific.`;
     // Not awaited: /chat has three seconds to answer, and a slow DM must not spend them.
@@ -54,4 +61,4 @@ async function startTurn(userId, client) {
   return { release };
 }
 
-module.exports = { startTurn, chatPaused };
+module.exports = { startTurn, chatPaused, overCeiling };
