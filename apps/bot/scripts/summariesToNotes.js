@@ -33,11 +33,15 @@ const EXTRACT_RULES =
   "Keep only things about the member themselves (who they are, what they play, likes and dislikes, plans and goals, things that happened to them); drop scores and ranks. " +
   'Answer with JSON only: {"add":[{"text":"...","topic":"one or two words","keywords":["3 to 6 lowercase words"],"kind":"who|play|likes|plans|events"}]}';
 
+// A 700 character summary holds a dozen or more facts, so the per-turn cap of five does not apply.
+const MAX_FROM_SUMMARY = 40;
+const readNotes = (text) => parseChanges(text, { maxAdds: MAX_FROM_SUMMARY })?.adds ?? null;
+
 // The notes in one summary, or null when the model could not be asked or its answer could not be read.
 async function extract(text) {
-  const result = await backgroundMessage({ messages: [{ role: "user", content: `${EXTRACT_RULES}\n\nOLD NOTES:\n${text}` }] }, "note");
+  const result = await backgroundMessage({ messages: [{ role: "user", content: `${EXTRACT_RULES}\n\nOLD NOTES:\n${text}` }], max_tokens: 4000 }, "note");
   if (!result || result.stop_reason === "refusal") return null;
-  return parseChanges((result.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join(""))?.adds ?? null;
+  return readNotes((result.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join(""));
 }
 
 // A missing field and an empty one both mean "no summary" to the clear's filter.
@@ -57,8 +61,9 @@ async function convertMember(doc, { extract: read, insertMany, clear }) {
   const at = doc.updatedAt ? new Date(doc.updatedAt) : new Date();
   const notes = [];
   for (const part of parts) {
+    // Nothing usable out of a summary that had something in it is a failed read, not an empty one.
     const adds = await read(part.text);
-    if (!adds) return { skipped: true };
+    if (!adds?.length) return { skipped: true };
     notes.push(...adds.map((a) => ({ ...a, userId: String(doc._id), private: part.private, createdAt: at, confirmedAt: at, touchedAt: at })));
   }
   if (notes.length) await insertMany(notes);
@@ -96,4 +101,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { planConvert, convertMember };
+module.exports = { planConvert, convertMember, readNotes };

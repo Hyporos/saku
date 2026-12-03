@@ -121,7 +121,8 @@ const WRITER_RULES =
   "- Most messages have nothing worth keeping. Then return three empty lists.\n" +
   'Answer with JSON only: {"add":[{"text":"...","topic":"one or two words","keywords":["3 to 6 lowercase words someone might use when it comes up"],"kind":"who|play|likes|plans|events"}],"confirm":[note numbers],"drop":[note numbers]}';
 
-function parseChanges(text) {
+// maxAdds is per turn; the one-time summary conversion passes a larger number.
+function parseChanges(text, { maxAdds = MAX_ADDS } = {}) {
   const json = String(text ?? "").match(/\{[\s\S]*\}/)?.[0];
   if (!json) return null;
   let parsed;
@@ -135,7 +136,7 @@ function parseChanges(text) {
   const numbers = (list) => list.filter((n) => Number.isInteger(n));
   const adds = add
     .filter((a) => a && typeof a.text === "string" && a.text.trim() && KINDS.includes(a.kind))
-    .slice(0, MAX_ADDS)
+    .slice(0, maxAdds)
     .map((a) => ({
       text: a.text.trim().slice(0, MAX_TEXT),
       topic: typeof a.topic === "string" ? a.topic.slice(0, 40) : "",

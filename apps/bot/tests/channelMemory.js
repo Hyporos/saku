@@ -20,13 +20,15 @@ require.cache[memPath] = { id: memPath, filename: memPath, loaded: true, exports
 let prompts = [];
 let summaryReply = "The channel talks about bossing.";
 const background = require("../src/features/chat/background.js");
+let allowed = true;
+background.backgroundAllowed = async () => allowed;
 background.backgroundMessage = async (params) => {
   prompts.push(params.messages[0].content);
   return summaryReply === null ? null : { content: [{ type: "text", text: summaryReply }] };
 };
 
 const { CHANNELS } = require("../src/config/ids.js");
-const { channelSummary, refreshChannel, searchChannel, isSakuChannel } = require("../src/features/chat/channelMemory.js");
+const { channelSummary, refreshChannel, searchChannel, isSakuChannel, forgetFailures } = require("../src/features/chat/channelMemory.js");
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -96,10 +98,24 @@ function fakeChannel(id, count, { fail = false, text = (i) => `message number ${
   docs.set(CHANNELS.SAKU_YAPS, { _id: CHANNELS.SAKU_YAPS, summary: "old summary", lastMessageId: "1", updatedAt: new Date(Date.now() - 7 * HOUR) });
   await refreshChannel(broken);
   check("fetch failure keeps old summary", docs.get(CHANNELS.SAKU_YAPS).summary === "old summary");
+  const retry = fakeChannel(CHANNELS.SAKU_YAPS, 10);
+  await refreshChannel(retry);
+  check("a failed refresh waits before trying again", retry.fetches.length === 0 && docs.get(CHANNELS.SAKU_YAPS).summary === "old summary");
+
+  forgetFailures();
   summaryReply = null;
   await refreshChannel(fakeChannel(CHANNELS.SAKU_YAPS, 10));
   check("a skipped request keeps old summary", docs.get(CHANNELS.SAKU_YAPS).summary === "old summary");
   summaryReply = "The channel talks about bossing.";
+
+  forgetFailures();
+  allowed = false;
+  prompts = [];
+  const paused = fakeChannel(CHANNELS.SAKU_YAPS, 10);
+  await refreshChannel(paused);
+  check("no Discord reads when background work may not run", paused.fetches.length === 0 && prompts.length === 0);
+  allowed = true;
+  forgetFailures();
 
   const deep = fakeChannel(CHANNELS.SAKU_YAPS, 600, { text: (i) => (i === 149 ? "remember the lotus clear last month" : `chatter ${i}`) });
   const found = await searchChannel(deep, "lotus");

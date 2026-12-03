@@ -52,6 +52,16 @@ const docs = [
 
   check("a second run lists nothing", planConvert([{ _id: "111", summary: "", privateSummary: "" }]).length === 0);
 
+  inserted.length = 0;
+  cleared.length = 0;
+  const empty = { ...deps, extract: async () => [] };
+  const emptied = await convertMember(docs[2], empty);
+  check("a summary that yields no notes is kept", inserted.length === 0 && cleared.length === 0 && emptied.skipped === true);
+
+  const { readNotes } = require("../scripts/summariesToNotes.js");
+  const many = JSON.stringify({ add: Array.from({ length: 12 }, (_, i) => ({ text: `Fact number ${i}`, topic: "x", keywords: ["x"], kind: "likes" })) });
+  check("a long summary keeps all its notes, not five", readNotes(many)?.length === 12, String(readNotes(many)?.length));
+
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);
 })();

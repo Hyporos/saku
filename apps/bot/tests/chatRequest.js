@@ -216,6 +216,7 @@ const BEE = "900000000000000101";
   check("a member can't close the summary fence early", summaryTurn.split("</channel_summary>").length === 2);
   check("channel summary is never in the system prompt", !withSummary.system.map((b) => b.text).join("\n").includes("Lotus run"));
   check("the rules say how to read the summary", withSummary.system[1].text.includes("<channel_summary>") && !withSummary.system[0].text.includes("<channel_summary>"));
+  check("a summary alone brings one rule, not the whole channel log rules", !withSummary.system[1].text.includes("RECENT CHANNEL MESSAGES"));
   check("stable block unchanged by notes and channel summary", withSummary.system[0].text === plain.system[0].text && publicNotes.system[0].text === plain.system[0].text);
 
   script = [{ text: "Hi." }];
@@ -231,6 +232,14 @@ const BEE = "900000000000000101";
   const carried = docs.get(SEARCHER)?.facts ?? [];
   check("channel search results never become carried facts", !carried.includes("987654"), JSON.stringify(carried));
   check("recalled notes never become carried facts", !carried.includes("555777"), JSON.stringify(carried));
+
+  // A bee's mention outside Saku's channel is not public: other members may not see that channel.
+  const STAFF = "900000000000000105";
+  const staffRoom = { ...channel, id: "777000000000000001" };
+  script = [{ text: "Noted." }];
+  await quiet(() => askSaku({ userId: STAFF, username: "Staff", message: "planning to kick someone next week honestly", isBee: true, channel: staffRoom, before: "3" }));
+  await settle();
+  check("a mention outside Saku's channel is stored as private", docs.get(STAFF)?.messages.every((m) => m.private === true), JSON.stringify(docs.get(STAFF)?.messages));
 
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);

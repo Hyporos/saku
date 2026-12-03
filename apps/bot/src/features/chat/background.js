@@ -11,10 +11,12 @@ const { log } = require("../../lib/log.js");
 
 const BACKGROUND_MODEL = "claude-haiku-5-5";
 
+const backgroundAllowed = async () => !creditsOut() && !(await overCeiling());
+
 // Returns the response, or null when skipped or failed. sink is the turn that caused the request,
 // whose 💳 card shows the background share next to the reply's own cost.
 async function backgroundMessage(params, kind, sink = null) {
-  if (creditsOut() || (await overCeiling())) return null;
+  if (!(await module.exports.backgroundAllowed())) return null;
   try {
     const result = await client.messages.create({ model: BACKGROUND_MODEL, max_tokens: 1500, ...params });
     countTokens(BACKGROUND_MODEL, result.usage, kind);
@@ -26,4 +28,4 @@ async function backgroundMessage(params, kind, sink = null) {
   }
 }
 
-module.exports = { BACKGROUND_MODEL, backgroundMessage };
+module.exports = { BACKGROUND_MODEL, backgroundAllowed, backgroundMessage };

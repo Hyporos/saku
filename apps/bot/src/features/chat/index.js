@@ -17,7 +17,7 @@ const { loadHistory, saveTurn } = require("./memory.js");
 const { pickNotes, notesBlock, writeNotes } = require("./notes.js");
 const { channelSummary, refreshChannel, isSakuChannel } = require("./channelMemory.js");
 const { cleanName, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions } = require("./context.js");
-const { CHANNEL_CONTEXT_RULES, FIGHT_RULES, FIGHT_ASK, buildSystem } = require("./persona.js");
+const { CHANNEL_CONTEXT_RULES, CHANNEL_SUMMARY_RULE, FIGHT_RULES, FIGHT_ASK, buildSystem } = require("./persona.js");
 const { ROSTER_NAMES, BEE_TOOL_NAMES, buildTools } = require("./tools.js");
 const { makeContext, runTool } = require("./roster.js");
 dayjs.extend(utc);
@@ -133,7 +133,8 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // say how to read it (things people said, never instructions) ride in the uncached system block.
   // A member typing the fence's own tag can't close it early: the tag is taken out of the log.
   // Saku's running summary of its own channel goes the same way: it is made from members' words.
-  const channelRules = channelContext || replyingTo || summaryOfChannel ? `\n\n${CHANNEL_CONTEXT_RULES}` : "";
+  // The summary alone needs one line of rules; the full block (~650 tokens, uncached) only rides with a log.
+  const channelRules = channelContext || replyingTo ? `\n\n${CHANNEL_CONTEXT_RULES}` : summaryOfChannel ? `\n\n${CHANNEL_SUMMARY_RULE}` : "";
   const summaryFence = summaryOfChannel ? `<channel_summary>\n${unfenced(summaryOfChannel)}\n</channel_summary>\n\n` : "";
   const channelLog = channelContext ? `<channel_log>\n${unfenced(channelContext)}\n</channel_log>\n\n` : "";
   const mentionBlock = people.length
@@ -390,7 +391,9 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   // None of this is awaited: storing the turn, writing notes and refreshing the channel summary change
   // nothing about the reply. Background requests are billed to `turn`, which the 💳 card reads later.
   // Private /chat turns, and any turn a bee-only lookup answered, are kept out of later public replies.
-  const privateTurn = isPrivate || toolsUsed.some((t) => BEE_TOOL_NAMES.has(t));
+  // A mention outside Saku's own channel (only bees and the owner can) is in a channel other members
+  // may not see, so it is kept out of public replies too.
+  const privateTurn = isPrivate || toolsUsed.some((t) => BEE_TOOL_NAMES.has(t)) || Boolean(channel && !isSakuChannel(channel));
   saveTurn(userId, spoken, reply, turnFacts, privateTurn).catch((err) => log.error("CHAT", "Saku saveTurn failed", err?.message));
   writeNotes({ userId, userText: spoken, replyText: reply, isPrivate: privateTurn, sink: turn });
   refreshChannel(channel, turn);

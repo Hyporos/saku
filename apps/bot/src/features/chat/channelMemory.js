@@ -58,17 +58,26 @@ const SUMMARY_RULES =
   `Write plain sentences, no headings, under ${SUMMARY_CAP} characters. Answer with the summary only.`;
 
 const refreshing = new Set();
+// After a failed refresh the next try waits, so a channel the model refuses or a fetch that keeps
+// failing costs one attempt an hour, not one per reply.
+const RETRY_MS = 60 * 60 * 1000;
+const failedAt = new Map();
+const forgetFailures = () => failedAt.clear();
 
 // Runs un-awaited after a reply. Any failure keeps the old summary.
 async function refreshChannel(channel, sink = null) {
   if (!isSakuChannel(channel) || !channel.messages?.fetch || refreshing.has(channel.id)) return;
+  if (Date.now() - (failedAt.get(channel.id) ?? 0) < RETRY_MS) return;
   refreshing.add(channel.id);
+  let done = false;
   try {
     const doc = await channelMemorySchema.findById(channel.id).lean();
-    if (doc?.updatedAt && Date.now() - new Date(doc.updatedAt) < REFRESH_HOURS * 60 * 60 * 1000) return;
+    if (doc?.updatedAt && Date.now() - new Date(doc.updatedAt) < REFRESH_HOURS * 60 * 60 * 1000) return (done = true);
+    // Checked before reading the channel, so paused background work costs no Discord calls either.
+    if (!(await background.backgroundAllowed())) return (done = true);
     const { messages, newestId } = await readBack(channel, MAX_READ, doc?.lastMessageId ?? null);
     const lines = messages.reverse().map((m) => contextLine(m, null)).filter(Boolean);
-    if (!lines.length) return;
+    if (!lines.length) return (done = true);
 
     const prompt = `${SUMMARY_RULES}\n\nTHE SUMMARY SO FAR:\n${doc?.summary || "(none yet)"}\n\nNEW MESSAGES, OLDEST FIRST:\n${lines.join("\n").slice(-20000)}`;
     const result = await background.backgroundMessage({ messages: [{ role: "user", content: prompt }] }, "channel", sink);
@@ -76,10 +85,13 @@ async function refreshChannel(channel, sink = null) {
     const summary = (result.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("").replace(/\s+/g, " ").trim().slice(0, SUMMARY_CAP);
     if (!summary) return;
     await channelMemorySchema.updateOne({ _id: channel.id }, { $set: { summary, lastMessageId: newestId, updatedAt: new Date() } }, { upsert: true });
+    done = true;
   } catch (err) {
     log.warn("CHAT", "Saku channel summary refresh failed", err);
   } finally {
     refreshing.delete(channel.id);
+    if (done) failedAt.delete(channel.id);
+    else failedAt.set(channel.id, Date.now());
   }
 }
 
@@ -108,4 +120,4 @@ async function searchChannel(channel, query) {
   }
 }
 
-module.exports = { isSakuChannel, channelSummary, refreshChannel, searchChannel };
+module.exports = { isSakuChannel, channelSummary, refreshChannel, searchChannel, forgetFailures };
