@@ -6,6 +6,7 @@ const {
   isBee,
   canChat,
   canMentionAnywhere,
+  imagesIn,
   collectImages,
   onCooldown,
   rememberTurn,
@@ -23,6 +24,19 @@ const {
 // silent with nothing pending. So the indicator gets refreshed, and once a turn is visibly slow Saku
 // says so out loud. The notice is edited into the real reply, so the usual two second turn never
 // shows it and no placeholder is ever left sitting in the channel.
+
+// ⎯⎯ Pasted links ⎯⎯ //
+
+// Discord adds the picture for a pasted link a moment after the message arrives, so a message with a
+// link and no picture yet is read again once, after that moment.
+const EMBED_WAIT_MS = 1500;
+const LINK_RE = /https?:\/\//i;
+
+async function withEmbeds(message, text) {
+  if (!LINK_RE.test(text) || message.embeds.length) return message;
+  await new Promise((resolve) => setTimeout(resolve, EMBED_WAIT_MS));
+  return (await message.fetch().catch(() => null)) ?? message;
+}
 
 // ⎯⎯ Emoji-only replies ⎯⎯ //
 
@@ -93,10 +107,14 @@ module.exports = {
 
     // Strip Saku's mention out of the text; ignore if there's nothing to say and nothing to look at
     const text = message.content.replace(mentionPattern, "").trim();
-    if (!text && !message.attachments.size) return;
+    // A bare "@Saku" reply is asking it to look at the message replied to; it is dropped further down
+    // if that message has nothing to look at.
+    if (!text && !message.attachments.size && !message.stickers.size && !message.reference) return;
 
-    // Treated as a reaction, not a question. Attachments still count as something to look at.
-    if (message.reference && !message.attachments.size && isJustEmoji(text) && (await repliedToSaku(message))) return;
+    // Treated as a reaction, not a question, and so is a sticker on its own. Attachments still count as
+    // something to look at.
+    const reaction = !text || isJustEmoji(text);
+    if (message.reference && !message.attachments.size && reaction && (await repliedToSaku(message))) return;
 
     if (onCooldown(message.author.id)) return;
 
@@ -129,7 +147,12 @@ module.exports = {
     try {
       await message.channel.sendTyping().catch(() => {});
       const username = message.member?.displayName || message.author.username;
-      const images = await collectImages(message.attachments);
+      // Their own pictures first, then the ones in the message they replied to: "@Saku what is this" on
+      // someone else's screenshot is about that screenshot.
+      // Saku's own replies carry nothing it hasn't already seen.
+      const target = message.reference?.messageId ? await message.fetchReference().catch(() => null) : null;
+      const theirTarget = target?.author?.id === message.client.user.id ? null : target;
+      const images = await collectImages([...imagesIn(await withEmbeds(message, text)), ...imagesIn(theirTarget, "reply")]);
       if (!text && !images.length) return; // attachments weren't anything readable
 
       // Started only once there's definitely a reply coming, so an ignored message leaves no timers.
@@ -139,7 +162,7 @@ module.exports = {
         onTurn: (record) => (turn = record),
         userId: message.author.id,
         username,
-        message: text || "(no text, they just sent this image)",
+        message: text || (images.some((img) => img.from === "theirs") ? "(no text, they just sent this image)" : "(no text, they want you to look at the message they replied to)"),
         images,
         isBee: isBee(message.member, message.author.id),
         isPrivate: false, // public channel — no admin-only info here

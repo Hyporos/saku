@@ -29,7 +29,7 @@ The webapp keeps a login session for anyone who signs in, member or bee: Discord
 
 | To | What | Why |
 |---|---|---|
-| Anthropic (Claude) | Chat messages, recent channel messages Saku reads for context, chat memory (turns, notes about the member, the channel summary), tool results; after a reply, the member's message, Saku's reply and their notes to write new notes, and new channel messages to update the summary; screenshots of guild lists | Saku's chat and the screenshot reader |
+| Anthropic (Claude) | Chat messages, the images in them (attachments, stickers, pictures from pasted links) and in the message an @mention replies to, recent channel messages Saku reads for context, chat memory (turns, notes about the member, the channel summary), tool results; after a reply, the member's message, Saku's reply and their notes to write new notes, and new channel messages to update the summary; screenshots of guild lists | Saku's chat and the screenshot reader |
 | Google (Gemini) | The same, only while the Anthropic credits are out and `GEMINI_API_KEY` is set | Fallback |
 | quickchart.io | Score series and character names in graphs | Rendering `/culvert graph` and friends |
 | Nexon | Character names, to look up rankings (one request at a time, answers cached for hours; no stated permission either way) | `/culvert profile`, `/culvert rankings`, chat lookups, the panel and the member dashboard |

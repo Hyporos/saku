@@ -25,6 +25,7 @@ Everything is on the session branch `ccr-23bdc6cc-d7s22t`, **not on `main` and n
 
 - **The admin panel loads again** (2026-12-03): it reaches the bot through Sparked Host's reverse proxy, `https://saku.sparked.network`, set as Vercel's `BOT_API_URL` ([deploy.md](deploy.md#the-bot-on-sparked-host-today)).
 - **Saku's memory is live** (2026-12-03): notes are being written on the host, and the old summary became 14 notes.
+- **Saku looks at more images** (2026-12-03): besides attachments, stickers, pictures from pasted links and the images in the message an @mention replies to ([bot.md](bot.md)).
 
 ## Waiting on Brian
 

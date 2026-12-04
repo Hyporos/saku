@@ -1,4 +1,5 @@
 const axios = require("axios");
+const { StickerFormatType } = require("discord.js");
 const culvertSchema = require("../../schemas/culvertSchema.js");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
@@ -76,15 +77,99 @@ const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const MAX_IMAGES = 3;
 // The API caps an image at 5MB as base64, which is about 3.75MB of raw bytes.
 const MAX_IMAGE_BYTES = 3.75 * 1024 * 1024;
+// A download is cut off past this, so a huge file costs the bot nothing before it is turned away.
+const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
+// The model shrinks anything longer than this on a side before reading it, so a bigger picture is asked
+// of Discord's image proxy at that size: the same read for fewer bytes, and a phone screenshot over the
+// byte cap fits instead of being dropped.
+const MAX_EDGE = 1568;
+// An embed's own url points wherever the member's link did; Discord's proxied copy is on Discord, so
+// the bot never visits a stranger's server.
+const DISCORD_HOST_RE = /(^|\.)(discordapp\.com|discordapp\.net|discord\.com)$/i;
+const onDiscord = (url) => {
+  try {
+    const { protocol, hostname } = new URL(url);
+    return protocol === "https:" && DISCORD_HOST_RE.test(hostname);
+  } catch {
+    return false;
+  }
+};
 
-// Discord attachments come back as URLs, and the model needs bytes, so pull the ones it can read.
-async function collectImages(attachments) {
-  const usable = [...(attachments?.values?.() ?? [])].filter((a) => IMAGE_TYPES.includes(String(a.contentType).toLowerCase()) && a.size <= MAX_IMAGE_BYTES).slice(0, MAX_IMAGES);
+const stayOnDiscord = (options) => {
+  if (!DISCORD_HOST_RE.test(options.hostname ?? "")) throw new Error("image redirect left Discord");
+};
+
+// The proxy resizes on request: the width and height asked for, long side at MAX_EDGE. A file over the
+// byte cap is also asked for as a webp, which is a fraction of the size of the same png.
+function fitted(url, width, height, tooHeavy = false) {
+  const tooBig = width > MAX_EDGE || height > MAX_EDGE;
+  if (!url || !(tooBig || tooHeavy)) return url;
+  const fit = new URL(url);
+  if (tooBig) {
+    const scale = MAX_EDGE / Math.max(width, height);
+    fit.searchParams.set("width", String(Math.round(width * scale)));
+    fit.searchParams.set("height", String(Math.round(height * scale)));
+  }
+  if (tooHeavy) fit.searchParams.set("format", "webp");
+  return fit.toString();
+}
+
+/**
+ * Everything in one message Saku can look at: image attachments, pictures Discord shows for a pasted
+ * link (an image link, a gif, a picture in another bot's embed) and stickers. Link previews that are
+ * only a thumbnail beside an article are left out: they are rarely what someone is asking about.
+ *
+ * @param {object|null} message a Discord message, or anything with attachments, embeds and stickers
+ * @param {"theirs"|"reply"} from whether it is their own message or the one they replied to
+ * @returns {Array<{url: string, from: string}>}
+ */
+function imagesIn(message, from = "theirs") {
+  if (!message) return [];
+  const found = [];
+  for (const a of message.attachments?.values?.() ?? []) {
+    if (!IMAGE_TYPES.includes(String(a.contentType).toLowerCase())) continue;
+    const big = a.width > MAX_EDGE || a.height > MAX_EDGE || a.size > MAX_IMAGE_BYTES;
+    found.push({ url: big && a.proxyURL ? fitted(a.proxyURL, a.width, a.height, a.size > MAX_IMAGE_BYTES) : a.url, from });
+  }
+  for (const e of message.embeds ?? []) {
+    const pic = e.image ?? (["image", "gifv"].includes(e.data?.type) ? e.thumbnail : null);
+    if (pic?.proxyURL) found.push({ url: fitted(pic.proxyURL, pic.width, pic.height), from });
+  }
+  for (const s of message.stickers?.values?.() ?? []) {
+    if (s.format !== StickerFormatType.Lottie && s.url) found.push({ url: s.url, from });
+  }
+  return found;
+}
+
+// What the bytes are, read from the file itself: the API refuses an image whose stated type is wrong,
+// and a header or a file name can be.
+function sniffType(bytes) {
+  if (bytes.length < 12) return null;
+  if (bytes[0] === 0x89 && bytes.toString("latin1", 1, 4) === "PNG") return "image/png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.toString("latin1", 0, 4) === "GIF8") return "image/gif";
+  if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+/**
+ * Discord gives URLs and the model needs bytes, so this pulls the first few it can read, their own
+ * message's first. A failed or unreadable one is skipped; it never costs the reply.
+ *
+ * @param {Array<{url: string, from?: string}>} sources from imagesIn
+ * @returns {Promise<Array<{mimeType: string, data: string, from: string}>>}
+ */
+async function collectImages(sources) {
+  const seen = new Set();
+  const usable = (sources ?? []).filter((s) => onDiscord(s.url) && !seen.has(s.url) && seen.add(s.url)).slice(0, MAX_IMAGES);
   const images = await Promise.all(
-    usable.map(async (a) => {
+    usable.map(async (s) => {
       try {
-        const { data } = await axios.get(a.url, { responseType: "arraybuffer", timeout: 12000, headers: REQUEST_UA });
-        return { mimeType: String(a.contentType).toLowerCase(), data: Buffer.from(data).toString("base64") };
+        const { data } = await axios.get(s.url, { responseType: "arraybuffer", timeout: 12000, maxContentLength: MAX_DOWNLOAD_BYTES, beforeRedirect: stayOnDiscord, headers: REQUEST_UA });
+        const bytes = Buffer.from(data);
+        const mimeType = sniffType(bytes);
+        if (!mimeType || bytes.length > MAX_IMAGE_BYTES) return null;
+        return { mimeType, data: bytes.toString("base64"), from: s.from ?? "theirs" };
       } catch (err) {
         log.error("CHAT", "Saku image fetch failed", err?.message);
         return null;
@@ -94,9 +179,16 @@ async function collectImages(attachments) {
   return images.filter(Boolean);
 }
 
+// The images as the model sees them, each after a line saying whose it is.
+const imageContent = (images) =>
+  images.flatMap((img, i) => [
+    { type: "text", text: `Image ${i + 1}: ${img.from === "reply" ? "from the message they are replying to" : "they sent this"}` },
+    { type: "image", source: { type: "base64", media_type: img.mimeType, data: img.data } },
+  ]);
+
 const imageBlock = (images) =>
   images.length
-    ? `\n\nIMAGES: they attached ${images.length === 1 ? "an image" : `${images.length} images`}, included with their message. Look at it and respond to what is actually in it.
+    ? `\n\nIMAGES: ${images.length === 1 ? "an image comes" : `${images.length} images come`} with their message, each labelled: one they sent (an attachment, a sticker, or the picture from a link they pasted), or one from the message they are replying to, which is what they want you to look at. Look at it and respond to what is actually in it.
 - Gear, potentials, flames, star force, a boss drop, a clear screen, a culvert score screen: read it and react like a guildmate would, and be specific about what you can see.
 - Only state numbers or item names you can genuinely read in the image. If it's blurry, cropped, or you're unsure, say what you can make out and ask rather than guessing. The no-fabrication rule covers images too.
 - If it's a culvert score screenshot, you cannot log it for them: tell them to run /culvert gpq with that number. You still can't put a score in the database yourself.
@@ -249,4 +341,4 @@ async function resolveMentions(text, guild) {
   return { text: resolved, people };
 }
 
-module.exports = { cleanName, contextLine, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions };
+module.exports = { cleanName, contextLine, recentChannelContext, imagesIn, collectImages, imageContent, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions };

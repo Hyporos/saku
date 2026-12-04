@@ -16,7 +16,7 @@ const { rememberTurn, recallTurn, formatTurnUsage, explainTurn } = require("./re
 const { loadHistory, saveTurn } = require("./memory.js");
 const { pickNotes, notesBlock, writeNotes } = require("./notes.js");
 const { channelSummary, refreshChannel, isSakuChannel } = require("./channelMemory.js");
-const { cleanName, recentChannelContext, collectImages, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions } = require("./context.js");
+const { cleanName, recentChannelContext, imagesIn, collectImages, imageContent, imageBlock, pronounsOf, serverExtrasStale, refreshServerExtras, serverContext, resolveMentions } = require("./context.js");
 const { CHANNEL_CONTEXT_RULES, CHANNEL_SUMMARY_RULE, FIGHT_RULES, FIGHT_ASK, buildSystem } = require("./persona.js");
 const { ROSTER_NAMES, BEE_TOOL_NAMES, buildTools } = require("./tools.js");
 const { makeContext, runTool } = require("./roster.js");
@@ -186,9 +186,7 @@ async function askSaku({ userId, username, message, isBee: bee = false, isPrivat
   const toolData = []; // what the tools actually returned, kept so the reply can explain itself later
   let turnFacts = []; // numbers this turn's tool results produced, carried forward for later turns
   const firstText = `${summaryFence}${channelLog}${outgoing}`;
-  const firstTurn = images.length
-    ? [{ type: "text", text: firstText }, ...images.map((img) => ({ type: "image", source: { type: "base64", media_type: img.mimeType, data: img.data } }))]
-    : firstText;
+  const firstTurn = images.length ? [{ type: "text", text: firstText }, ...imageContent(images)] : firstText;
 
   // One full turn (first request + tool loop) against a given model id. Which model is writing goes
   // in the uncached block, so a fallback costs no cache and Saku can say truthfully what it's on.
@@ -418,4 +416,4 @@ async function refreshRosterMeta() {
 // them through live chat proves nothing and they need deterministic cases. unsupportedNames matters
 // most: with the corrective round gone it is the only guard that still ACTS on a reply, and a false
 // positive there costs a sentence, or the whole answer if nothing else is left standing.
-module.exports = { askSaku, startTurn, chatPaused, isBee, canChat, canMentionAnywhere, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };
+module.exports = { askSaku, startTurn, chatPaused, isBee, canChat, canMentionAnywhere, imagesIn, collectImages, onCooldown, refreshRosterMeta, refreshServerExtras, unsupportedNumbers, unsupportedNames, repairEmotes, rememberTurn, recallTurn, formatTurnUsage, explainTurn, MENTION_CHANNEL_ID, NOT_MEMBER_NOTICE, wrongChannelNotice, setChatCommandId };
