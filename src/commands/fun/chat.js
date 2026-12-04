@@ -7,7 +7,7 @@ const {
   ButtonStyle,
   ComponentType,
 } = require("discord.js");
-const { askSaku, startTurn, isBee, canChat, collectImages, onCooldown, NOT_MEMBER_NOTICE } = require("../../features/chat/index.js");
+const { askSaku, startTurn, isBee, canChat, imagesIn, collectImages, onCooldown, NOT_MEMBER_NOTICE } = require("../../features/chat/index.js");
 const userSchema = require("../../schemas/userSchema.js");
 const { replyError } = require("../../lib/replies.js");
 const { EMOJIS, CHANNELS } = require("../../config/ids.js");
@@ -135,7 +135,7 @@ module.exports = {
       if (!stored?.chatLogAcknowledged && !(await askToLog(interaction))) return;
 
       const username = interaction.member?.displayName || interaction.user.username;
-      const images = attachment ? await collectImages([attachment]) : [];
+      const images = attachment ? await collectImages(imagesIn({ attachments: [attachment] })) : [];
       const reply = await askSaku({
         userId: interaction.user.id,
         username,
