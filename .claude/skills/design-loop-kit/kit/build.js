@@ -7,6 +7,7 @@
      own.css, tokens.css, icons.json
    The project's page library (page.json "lib", or --lib) adds tokens.css, lib.css, lib.js and icons.json
    that every round shares, so a round holds only what is new.
+   Every question marks exactly one option "recommended" (its one short line on why); the build refuses none or two.
    In snippets, {{ic:name}} becomes the icon's SVG. The page is slimmed: CSS rules and icons it never uses are dropped. */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -53,7 +54,11 @@ function build(dirArg, outArg, o) {
       const framed = q.frame !== false && op.frame !== false;
       if (framed && op.html === undefined && q.html === undefined && !/\bbuild\s*[:(]/.test(screenJs + libJs)) problems.push(ow + ": a phone with nothing to show (give it html, a file, or a screen.js with build)");
       if (op.li && op.li.length > 3) notes.push(ow + ": " + op.li.length + " bullets (three at most reads best on a phone)");
+      if (op.recommended !== undefined && (typeof op.recommended !== "string" || !op.recommended.trim())) problems.push(ow + ": \"recommended\" is the one short line on why, as text");
+      else if (op.recommended && op.recommended.length > 120) notes.push(ow + ": the recommended line is " + op.recommended.length + " characters (one short line reads best)");
     });
+    const recs = q.opts.filter((op) => op.recommended !== undefined).length;
+    if (recs !== 1) problems.push(w + ": " + (recs ? recs + " options marked recommended" : "no option marked recommended") + " (every question marks exactly one: \"recommended\": \"one short line on why\" on that option)");
     if (P.picked && P.picked[q.id] && !oids.has(P.picked[q.id])) problems.push("picked." + q.id + " names no option");
   });
   (P.built || []).forEach((b, i) => snippet(b, "built " + (i + 1)));

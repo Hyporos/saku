@@ -19,7 +19,7 @@ Unless the owner has said, ask in one message what the name must say, words to a
 4. The EU (TMview) and WIPO registers block automated searches: never get round that. Each card carries the two links `--links` prints; the owner's check is the result.
 5. Privacy: no personal detail in any request to an outside service; a generic user agent.
 
-Verdict per name: **Clear** (nothing in the way found so far), **Caution** (something nearby: say what), **Avoid** (a real clash). Never clear for good, or picked as clear, before the owner's EU and WIPO checks. Dropped names go in a "Left out" list with the reason. End the page with a "How checked" line (sources and date).
+Each group recommends one name (`pick-round` step 2), never one marked Avoid. Verdict per name: **Clear** (nothing in the way found so far), **Caution** (something nearby: say what), **Avoid** (a real clash). Never clear for good, or picked as clear, before the owner's EU and WIPO checks. Dropped names go in a "Left out" list with the reason. End the page with a "How checked" line (sources and date).
 
 ## 3. Finalists on the real graphics
 

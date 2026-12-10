@@ -4,7 +4,7 @@ Load a section only when the step needs it.
 
 ## What the checks cover
 
-`dl check` (check-page.js), at 320, 390 and 1280 wide: sideways scroll, anything spilling out of its card or phone, cut-off text, phones not visible or with nothing in them, console errors, scripts that do not parse, a pick pressed by its own locator (and not covered by the picks bar), the copy line, the picks saved to a stand-in for the hub's db, the option tabs showing one option at a time on a phone, the still-mode switch, the page size against its budget, and page controls under 44px (a warning). Decorative parts allowed past their box go in `--ignore`, never a real overflow.
+`dl check` (check-page.js), at 320, 390 and 1280 wide: sideways scroll, anything spilling out of its card or phone, cut-off text, phones not visible or with nothing in them, console errors, scripts that do not parse, a pick pressed by its own locator (and not covered by the picks bar), the copy line, the picks saved to a stand-in for the hub's db, the option tabs showing one option at a time on a phone, the still-mode switch, exactly one Recommended option per question, the page size against its budget, and page controls under 44px (a warning). Decorative parts allowed past their box go in `--ignore`, never a real overflow.
 
 `dl watch` (watch-frames.js) traces every element of each phone while each play button runs, in page time, and names in words: snaps, shown or hidden with no fade, resizes while shown, two copies on top of each other, text over text on one surface, blank frames, movement in still mode, and where each thing enters from or leaves to. A whole page takes a minute or two. It does not judge taste: read the "Moves" lines against each option's description. With frames (no `--no-frames`) it also saves every frame at 10x slow and `sheet.png`.
 
@@ -20,7 +20,7 @@ Only values the product really has or a project doc gives (the config's `realVal
 
 ## Option text
 
-A letter and a name ("B Rise"), one line on the idea, up to three bullets on how it works and what it costs. The same names, units and verbs the product uses. Persona words only beside a plain label. No em dashes when the config says so.
+A letter and a name ("B Rise"), one line on the idea, up to three bullets on how it works and what it costs. The recommended option's line on why says what tips it, in a dozen words or so, not a restatement of its idea. The same names, units and verbs the product uses. Persona words only beside a plain label. No em dashes when the config says so.
 
 ## The page library
 

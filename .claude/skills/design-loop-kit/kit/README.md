@@ -13,7 +13,7 @@ dl check <scratch>/my-round/sheet-motion.html         # 320, 390, 1280
 dl watch <scratch>/my-round/sheet-motion.html --modes normal,still
 ```
 
-The build refuses a page.json with missing parts, an option phone with nothing to show, a closing script tag inside a script, and a script that does not parse. It drops CSS rules and icons the page never uses and prints the size.
+The build refuses a page.json with missing parts, a question without exactly one recommended option, an option phone with nothing to show, a closing script tag inside a script, and a script that does not parse. It drops CSS rules and icons the page never uses and prints the size.
 
 ## Templates (`templates/`)
 
@@ -38,7 +38,7 @@ The build refuses a page.json with missing parts, an option phone with nothing t
 | `quick`, `standard`, `stillFade`, `ease` | durations in ms and the curve the helpers use |
 | `buzzes`, `buzzLine` | `{name: [vibrate pattern ms]}` (leave out to hide Vibration); one line about them |
 | `questions` | `[{id, title, lede, play, caption, land, frame, like, pickLabel, html, file, opts}]` |
-| `opts` | `[{id, name, idea, li, html, file, caption, land, play, frame}]` |
+| `opts` | `[{id, name, idea, recommended, li, html, file, caption, land, play, frame}]` |
 | `built` | rows with one obvious answer, under "Built like this": `[{id, name, li, play, html, file}]` |
 | `picked` | `{questionId: optionId}` once the owner picks: marks it "Picked" |
 | `save` | `false` to keep picks out of the hub's db |
@@ -46,7 +46,7 @@ The build refuses a page.json with missing parts, an option phone with nothing t
 | `keepClasses`, `keepIcons`, `slim` | what slimming must keep; `slim: false` to skip it |
 | `budgetKB` | the size the build and check warn above (120) |
 
-Per question: `play` is `[[action, label], ...]` (buttons under each phone, and "All at once" on desktop); `frame: false` makes cards without phones; `like: true` adds a like to each option; `html` or `file` gives every option the same phone, which an option's own `html` or `file` replaces.
+Per question: exactly one option carries `recommended`, its one short line on why (`"recommended": "Reads at a glance on a small phone"`). The page shows a Recommended tag on that option and the line under its idea, and the phone tab says "recommended" to screen readers; the build and `dl check` fail a question with none or two. `play` is `[[action, label], ...]` (buttons under each phone, and "All at once" on desktop); `frame: false` makes cards without phones; `like: true` adds a like to each option; `html` or `file` gives every option the same phone, which an option's own `html` or `file` replaces.
 
 ## Snippets
 

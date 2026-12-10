@@ -14,7 +14,7 @@
      --keep-storage          keep localStorage (default: cleared, so the page starts fresh)
      --no-mock-db            skip the stand-in for the hub's db (by default the page gets one, and a pick must be saved to it)
      --budget <KB>           warn above this page size (default 120)
-   Also: every phone must show something, each option tab on a phone must bring its option into view,
+   Also: every question must mark exactly one option Recommended (a [data-rec] tag in its card), every phone must show something, each option tab on a phone must bring its option into view,
    the still-mode switch must not throw, and page controls smaller than 44px are listed as warnings.
    Exit code 1 when a check fails. Warnings do not fail. */
 "use strict";
@@ -120,6 +120,11 @@ if (!isUrl) {
       return res;
     }, { boxes: A.boxes, ignore: A.ignore || "", frames: A.frames, noDash: !!A["no-em-dash"] });
     Object.assign(r, layout);
+    // each question (a section.q with option cards; "Built like this" has none to pick) recommends exactly one option
+    r.recs = await p.evaluate(() => Array.from(document.querySelectorAll("section.q")).filter((s) => s.id !== "built" && s.querySelector(".opt")).map((s, i) => {
+      const n = s.querySelectorAll(".opt [data-rec]").length;
+      return n === 1 ? "" : (s.id ? "#" + s.id : "question " + (i + 1)) + " has " + (n ? n : "none");
+    }).filter(Boolean));
 
     // a pick, pressed by its own locator after scrolling it into view; nothing fixed may sit over it
     const sumSel = A.summary || "#ptxt, #sum, .pbar .txt, .picks .txt";
@@ -192,6 +197,7 @@ if (!isUrl) {
     if (r.frames[1] && r.frames[0] < r.frames[1]) bad("phones not visible", (r.frames[1] - r.frames[0]) + " of " + r.frames[1]);
     if (r.empty && r.empty.length) bad("phones with nothing in them", r.empty.length + ": " + r.empty.slice(0, 6).join(", "));
     if (r.tabs && r.tabs.length) bad("option tabs", r.tabs.slice(0, 4).join(" | "));
+    if (r.W === out[0].W && r.recs && r.recs.length) bad("recommended options (exactly one per question)", r.recs.slice(0, 6).join(", "));
     if (r.db && !/^ok/.test(r.db)) bad("picks not saved to the db stand-in", r.db);
     if (r.small && r.small.length) warns.push(r.W + ": page controls under 44px: " + r.small.slice(0, 5).join(", "));
     if (r.errors.length) bad("console errors", r.errors.length + ": " + r.errors.slice(0, 3).join(" | "));

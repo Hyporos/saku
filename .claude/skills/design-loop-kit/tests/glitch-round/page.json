@@ -7,7 +7,7 @@
     {
       "id": "q1", "title": "Known glitches",
       "play": [["snap", "Snap"], ["pop", "Pop"], ["resize", "Resize"], ["double", "Double"], ["clash", "Text over text"], ["slide", "Slide"], ["clean", "Clean fade"]],
-      "opts": [ { "id": "A", "name": "Fixture", "idea": "Each play button makes one glitch." } ]
+      "opts": [ { "id": "A", "name": "Fixture", "idea": "Each play button makes one glitch.", "recommended": "The only option." } ]
     }
   ]
 }

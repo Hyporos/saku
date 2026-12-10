@@ -136,7 +136,24 @@ function cmdSelftest() {
     fs.appendFileSync(path.join(d, "screen.js"), "\nvar X='don't';\n");
     try { build(d, path.join(tmp, "broken.html")); return false; } catch (e) { return /does not parse/.test(e.message); }
   });
+  step("build refuses a question with no recommended option, or two", () => {
+    const d = path.join(tmp, "norec"); copyDir(path.join(ROOT, "kit", "templates", "static"), d);
+    const pj = path.join(d, "page.json"), P = JSON.parse(fs.readFileSync(pj, "utf8"));
+    const refused = (re) => { fs.writeFileSync(pj, JSON.stringify(P)); try { build(d, path.join(tmp, "norec.html")); return false; } catch (e) { return re.test(e.message); } };
+    P.questions[0].opts.forEach((o) => delete o.recommended);
+    const none = refused(/no option marked recommended/);
+    P.questions[0].opts.forEach((o) => { o.recommended = "Reads best."; });
+    return none && refused(/2 options marked recommended/);
+  });
   for (const t of ["motion", "static", "names"]) step("check " + t + " at 320, 390, 1280", () => /\npassed\n?$/.test(run([path.join(ROOT, "scripts", "check-page.js"), path.join(tmp, t + ".html"), "--no-em-dash"]).stdout));
+  step("check catches a question with no recommended option, or two", () => {
+    const html = fs.readFileSync(path.join(tmp, "static.html"), "utf8");
+    const none = html.replace(/"recommended":"/g, "\"_was\":\""), two = html.replace("{\"id\":\"A\",", "{\"id\":\"A\",\"recommended\":\"Also good.\",");
+    if (none === html || two === html) throw new Error("could not edit the built page");
+    fs.writeFileSync(path.join(tmp, "rec-none.html"), none); fs.writeFileSync(path.join(tmp, "rec-two.html"), two);
+    const caught = (f, re) => re.test(run([path.join(ROOT, "scripts", "check-page.js"), path.join(tmp, f), "--widths", "390"]).stdout);
+    return caught("rec-none.html", /recommended options .*#q1 has none/) && caught("rec-two.html", /recommended options .*#q1 has 2/);
+  });
   step("check catches an empty phone", () => {
     const d = path.join(tmp, "empty"); copyDir(path.join(ROOT, "kit", "templates", "motion"), d);
     fs.appendFileSync(path.join(d, "screen.js"), "\nSCREEN.build=function(){return \"\";};\n");

@@ -11,7 +11,7 @@
       "lede": "Shown for two seconds at the bottom of the list.",
       "opts": [
         { "id": "A", "name": "Plain", "idea": "Says what happened.", "file": "options/A.html" },
-        { "id": "B", "name": "With the name", "idea": "Says what was saved.", "file": "options/B.html" }
+        { "id": "B", "name": "With the name", "idea": "Says what was saved.", "recommended": "Confirms the right thing was saved without opening it.", "file": "options/B.html" }
       ]
     }
   ],

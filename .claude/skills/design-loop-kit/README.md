@@ -2,6 +2,10 @@
 
 A Claude Code plugin for the way Brian makes design choices: Claude builds a page of live options, Brian opens it on his phone and picks, and the pick comes back to Claude. The pick becomes a numbered decision the same day, and the built thing must match it. It works for any project; what is special about a project lives in one small config file.
 
+## What changed in 0.2.1
+
+- **One recommended option per question.** Each question marks one option `recommended` in page.json, with one short line on why; the page shows a Recommended tag on it, and the build and `dl check` fail a question with none or two (owner, 2026-12-10). `dl selftest` proves both catch it.
+
 ## What changed in 0.2.0
 
 - **Pages from a short file.** A round is now a `page.json` plus a snippet per option (or a small `screen.js`); one shared engine draws the phones, switches, motion helpers and picks bar. Shared screens live once in the project's page library instead of being copied into every round. Today's motion rounds had 40 to 80 KB of hand-written code and CSS each, plus 4 to 17 KB of their own check scripts; the example round is a 2 KB `page.json` and a 3.5 KB `screen.js`, a looks or words round needs no code at all, and no round writes its own check scripts.
@@ -35,7 +39,7 @@ Skills start on their own when the request fits, or by name: `/design-loop:pick-
 | --- | --- |
 | `new <folder> [--title ...] [--from <round>] [--kind motion, static or names]` | starts a round with the project's settings |
 | `build <folder>` | makes the page, slimmed |
-| `check <page>` | 320, 390 and 1280 wide: overflow, cut text, empty phones, tabs, pick, copy, saving, size |
+| `check <page>` | 320, 390 and 1280 wide: overflow, cut text, empty phones, tabs, one recommended option per question, pick, copy, saving, size |
 | `watch <page> [--modes normal,still]` | the motion report for every play button |
 | `review <folder>` | check and watch every page, one `review.md` |
 | `slim <page>` | shrinks a hand-built page |

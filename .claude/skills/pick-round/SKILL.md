@@ -20,6 +20,8 @@ description: Use when the owner has to choose a look, control, state, screen, wo
 
 Then write only what is new: `page.json` (questions and options), one snippet per option in `options/` or the moments in `screen.js`. A screen the project already has comes from its page library, not a copy. Each option: a letter, a name, one line on the idea, at most three bullets, plain words, no decision numbers.
 
+Every question marks exactly one option as Recommended, with one short line on why: `"recommended": "<why>"` on that option. Never a question without one (owner, 2026-12-10). The page shows it as a Recommended tag on that option; the build and `dl check` fail a question with none or two.
+
 An option changes only its own part: every other part of its frames is the screen as built today, plus what the owner already picked, never another question's unpicked options. One frame per screen and state, no scrolled copies.
 
 ## 3. Check it (scripts first, eyes last)

@@ -72,15 +72,17 @@ function playRow(fid,play,label){if(!play||!play.length)return "";
   return "<div class=\"try\"><span class=\"lab\" id=\"p-"+fid+"\">"+esc(label)+"</span><div class=\"tryb\" role=\"group\" aria-labelledby=\"p-"+fid+"\">"+
     play.map(function(p){return "<button type=\"button\" data-play=\""+esc(p[0])+"\" data-f=\""+fid+"\">"+ic("play")+"<span>"+esc(p[1])+"</span></button>";}).join("")+"</div></div>";}
 function frame(fid,cap,land){return "<figure>"+(cap?"<figcaption>"+esc(cap)+"</figcaption>":"")+"<div class=\"app"+(land?" land":"")+"\" id=\"f-"+fid+"\" data-frame><div class=\"ui\"></div></div></figure>";}
-function optHTML(q,o){var fid=q.id+o.id,picked=PICKED[q.id]===o.id;
-  return "<article class=\"opt\" id=\"o-"+fid+"\" aria-labelledby=\"h-"+fid+"\"><div class=\"ohd\"><h3 id=\"h-"+fid+"\"><span class=\"n\">"+esc(o.id)+"</span><span>"+esc(o.name)+"</span>"+(picked?"<span class=\"tag\">Picked</span>":"")+"</h3>"+
-    (o.idea?"<p class=\"idea\">"+o.idea+"</p>":"")+lis(o.li)+"</div>"+
+/* each question recommends one option: page.json "recommended" on it, the one line on why (check-page.js fails none or two) */
+function isRec(o){return typeof o.recommended==="string"&&!!o.recommended.trim();}
+function optHTML(q,o){var fid=q.id+o.id,picked=PICKED[q.id]===o.id,rec=isRec(o);
+  return "<article class=\"opt\" id=\"o-"+fid+"\" aria-labelledby=\"h-"+fid+"\"><div class=\"ohd\"><h3 id=\"h-"+fid+"\"><span class=\"n\">"+esc(o.id)+"</span><span>"+esc(o.name)+"</span>"+(rec?"<span class=\"tag rec\" data-rec>Recommended</span>":"")+(picked?"<span class=\"tag\">Picked</span>":"")+"</h3>"+
+    (o.idea?"<p class=\"idea\">"+o.idea+"</p>":"")+(rec?"<p class=\"why\"><b>Why recommended:</b> "+esc(o.recommended)+"</p>":"")+lis(o.li)+"</div>"+
     (hasFrame(q,o)?frame(fid,o.caption||q.caption,o.land||q.land)+playRow(fid,o.play||q.play,q.playLabel||"Or play it"):"")+
     "<div class=\"choose\"><label class=\"pick\"><input type=\"radio\" name=\""+esc(q.id)+"\" value=\""+esc(o.id)+"\">"+esc(q.pickLabel||"Pick this")+"</label>"+
     (q.like?"<button type=\"button\" class=\"like\" data-like=\""+esc(o.id)+"\" data-q=\""+esc(q.id)+"\" aria-pressed=\"false\">"+ic("heart")+"<span>Like</span></button>":"")+"</div></article>";}
 function tabsHTML(q){
   return "<div class=\"otabs\" role=\"group\" aria-label=\"Options\">"+q.opts.map(function(o,i){
-    return "<button type=\"button\" class=\"ot\" data-tab=\""+esc(o.id)+"\" data-q=\""+esc(q.id)+"\" aria-controls=\"o-"+q.id+o.id+"\" aria-current=\""+(i?"false":"true")+"\"><b>"+esc(o.id)+"</b> "+esc(o.name)+"<span class=\"pk\" aria-hidden=\"true\"></span><span class=\"sr\"></span></button>";}).join("")+"</div>";}
+    return "<button type=\"button\" class=\"ot\" data-tab=\""+esc(o.id)+"\" data-q=\""+esc(q.id)+"\" aria-controls=\"o-"+q.id+o.id+"\" aria-current=\""+(i?"false":"true")+"\"><b>"+esc(o.id)+"</b> "+esc(o.name)+(isRec(o)?"<span class=\"sr\">, recommended</span>":"")+"<span class=\"pk\" aria-hidden=\"true\"></span><span class=\"sr\"></span></button>";}).join("")+"</div>";}
 function playAllHTML(q){if(!q.play||!q.play.length||q.opts.length<2||!q.opts.some(function(o){return hasFrame(q,o);}))return "";
   return "<div class=\"qplay try\"><span class=\"lab\" id=\"pa-"+esc(q.id)+"\">All at once</span><div class=\"tryb\" role=\"group\" aria-labelledby=\"pa-"+esc(q.id)+"\">"+
     q.play.map(function(p){return "<button type=\"button\" data-playall=\""+esc(p[0])+"\" data-q=\""+esc(q.id)+"\">"+ic("play")+"<span>"+esc(p[1])+"</span></button>";}).join("")+"</div></div>";}
@@ -110,7 +112,8 @@ function play(F,a){var S=scr();if(!F)return;if(S.play)S.play(F,a);}
 /* ---------- picks saved where the owner's agent can read them (the hub's db), when the page has one ---------- */
 var DB=null,dbChain=Promise.resolve(),dbTimer=0,dbOK=null;
 function record(){var names={};Object.keys(G.picks).forEach(function(q){names[q]=optName(q,G.picks[q]);});
-  return {page:PAGE.title,key:KEY,picks:G.picks,names:names,likes:G.likes,notes:G.notes,line:line(),at:new Date().toISOString()};}
+  var recs={};QS.forEach(function(q){q.opts.forEach(function(o){if(isRec(o))recs[q.id]=o.id;});});
+  return {page:PAGE.title,key:KEY,picks:G.picks,names:names,recommended:recs,likes:G.likes,notes:G.notes,line:line(),at:new Date().toISOString()};}
 function dbDoc(){return DB.doc("picks/"+String(KEY).replace(/[^\w-]/g,"_"));}
 function pushDb(){if(!DB)return;clearTimeout(dbTimer);dbTimer=setTimeout(function(){
   dbChain=dbChain.then(function(){return dbDoc().set(record());}).then(function(){dbOK=true;status();},function(){dbOK=false;status();});},700);}
@@ -137,7 +140,7 @@ function render(){
   $("t-vib").setAttribute("aria-checked",String(G.vib&&CAN_VIB));
   QS.forEach(function(q){var L=G.likes[q.id]||[];q.opts.forEach(function(o){var el=$("o-"+q.id+o.id),on=G.picks[q.id]===o.id;el.classList.toggle("on",on);var r=el.querySelector("input[type=radio]");if(r)r.checked=on;
     var lk=el.querySelector(".like");if(lk)lk.setAttribute("aria-pressed",String(L.indexOf(o.id)>=0));
-    var t=document.querySelector(".ot[data-q=\""+q.id+"\"][data-tab=\""+o.id+"\"]");if(t){t.classList.toggle("on",on);t.querySelector(".sr").textContent=on?", picked":"";}});});
+    var t=document.querySelector(".ot[data-q=\""+q.id+"\"][data-tab=\""+o.id+"\"]");if(t){t.classList.toggle("on",on);t.querySelector(".sr:last-child").textContent=on?", picked":"";}});});
   $("ptxt").innerHTML="Picks: "+QS.map(function(q,i){return "Q"+(i+1)+" "+(G.picks[q.id]?esc(G.picks[q.id]):"<span>&ndash;</span>");}).join(" &middot; ");}
 function likesLine(){var parts=[];QS.forEach(function(q,i){var L=G.likes[q.id]||[];if(L.length)parts.push("Q"+(i+1)+" "+L.join(", "));});return parts.length?" · Liked: "+parts.join("; "):"";}
 function line(){return (PAGE.copyPrefix||PAGE.title)+" · "+QS.map(function(q,i){return "Q"+(i+1)+": "+(G.picks[q.id]?optName(q.id,G.picks[q.id]):"not picked");}).join(" · ")+likesLine()+" · Notes: "+(G.notes.trim()||"none");}

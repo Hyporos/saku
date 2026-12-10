@@ -7,3 +7,6 @@ node_modules
 # Backup files
 backup/
 backups/
+
+# Runtime state written on the host (docs/deploy.md)
+src/data/

@@ -76,7 +76,9 @@ h1{font:800 clamp(1.6rem,4.8vw,2.3rem)/1.12 var(--pg-font);letter-spacing:-.02em
 .ohd h3{margin:0;font:800 1.1875rem/1.2 var(--pg-font);display:flex;gap:.5rem;align-items:baseline;flex-wrap:wrap}
 .ohd h3 .n{color:var(--pg-ac)}
 .ohd .tag{font:700 .75rem/1 var(--pg-font);color:var(--pg-onac);background:var(--pg-ac);border-radius:999px;padding:.3rem .55rem}
+.ohd .tag.rec{color:var(--pg-ac);background:none;box-shadow:inset 0 0 0 1.5px var(--pg-ac)}
 .ohd .idea{margin:0;line-height:1.4}
+.ohd .why{margin:0;font-size:.9375rem;line-height:1.4}
 .ohd ul{margin:.125rem 0 0;padding-left:1.1rem;color:var(--pg-dim);font-size:.9375rem;line-height:1.45;display:grid;gap:.25rem}
 figure{margin:0;min-width:0;justify-self:center;width:min(100%,19rem,calc((100vh - 12.5rem) * var(--phone-w) / var(--phone-h)));width:min(100%,19rem,calc((100svh - 12.5rem) * var(--phone-w) / var(--phone-h)))}
 @media (min-width:60rem){figure{width:min(100%,23rem,calc((100svh - 12.5rem) * var(--phone-w) / var(--phone-h)))}}

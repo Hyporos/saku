@@ -23,7 +23,7 @@
       "play": [["open", "Open"], ["close", "Close"]],
       "opts": [
         { "id": "A", "name": "Fade", "idea": "The sheet fades in where it ends up.", "li": ["Fades in, 150ms.", "Nothing moves."] },
-        { "id": "B", "name": "Rise", "idea": "The sheet glides up from the bottom edge.", "li": ["Glides up, 220ms, slowing as it lands."] },
+        { "id": "B", "name": "Rise", "idea": "The sheet glides up from the bottom edge.", "recommended": "Shows where the sheet came from, so closing it feels expected.", "li": ["Glides up, 220ms, slowing as it lands."] },
         { "id": "C", "name": "Grow", "idea": "The sheet grows a little from the bottom as it fades in.", "li": ["From 94% to full size, 220ms."] }
       ]
     },
@@ -31,7 +31,7 @@
       "id": "q2", "title": "Press look",
       "lede": "Press and hold Open sheet in each phone.",
       "opts": [
-        { "id": "A", "name": "Darken", "idea": "The button darkens while your finger is on it.", "li": ["Kept in still mode: it does not move."] },
+        { "id": "A", "name": "Darken", "idea": "The button darkens while your finger is on it.", "recommended": "Looks the same with animations on or off.", "li": ["Kept in still mode: it does not move."] },
         { "id": "B", "name": "Press in", "idea": "The button sinks a little while your finger is on it.", "li": ["Scales to 97%, 150ms.", "Still mode: no sink, a darken instead."] }
       ]
     }

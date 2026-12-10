@@ -1,6 +1,6 @@
 # Reminders
 
-Last updated: 2026-12-03
+Last updated: 2026-12-10
 
 What waits on Brian or his PC. Agents add a reminder for anything only he can do or check, with exact steps and the result to send back, and remove it once it's done. Tell him once, in one line.
 
@@ -57,6 +57,7 @@ What blocks a deploy first, then what to check right after it, then what waits o
 19. **Run gitleaks once on a full clone.** The audit scanned only the last 50 commits. `git clone https://github.com/Hyporos/saku saku-full`, then `gitleaks detect --source saku-full --redact`. Send back: "gitleaks clean" or the rule names and commits (redacted, never the secrets).
 20. **Send the role ids for Alliance and Legacy,** so the leave log can stop matching them by name.
 21. **Check the design-loop copy matches the plugin.** On the PC, in the repo: `node .claude/skills/design-loop-kit/sync.mjs --check`. Send back its last line.
+21a. **On the PC, an agent copies the design-loop 0.2.1 change back to the plugin** (decision 62; do it before item 21). Copy the design-loop 0.2.1 change (every pick question has one Recommended option, decision 62) back to the master plugin on Brian's PC, `~/.claude/local-plugins/plugins/design-loop`, before any `sync.mjs` run without `--check`: run first, it would undo the change in the repo. From this repo's `.claude/skills/` (DeskHoppr has the same files): (1) copy whole, byte for byte, from `design-loop-kit/` into the plugin folder: kit/build.js, kit/core.js, kit/chrome.css, kit/templates/motion/page.json, kit/templates/static/page.json, kit/templates/names/page.json, scripts/check-page.js, scripts/dl.js and tests/glitch-round/page.json, and plugin.json to .claude-plugin/plugin.json (the version bump to 0.2.1); (2) in these Markdown files carry over only the changed lines, because the master writes `${CLAUDE_PLUGIN_ROOT}` where the copy writes `.claude/skills/design-loop-kit`: skills/pick-round/SKILL.md, skills/pick-round/reference.md, skills/design-pass/SKILL.md and skills/name-round/SKILL.md (from `.claude/skills/<name>/`), and kit/README.md and README.md (from `.claude/skills/design-loop-kit/`) (`git log -p -1 --grep "one Recommended option" -- <file>` shows each change); (3) in the plugin folder, `node scripts/dl.js selftest`: expect `passed 15 of 15`; (4) in this repo and in DeskHoppr, `node .claude/skills/design-loop-kit/sync.mjs --check`: expect `in step with design-loop 0.2.1` in both. Send back: "design-loop 0.2.1 on the PC: selftest 15 of 15, both repos in step" or what differed.
 22. **To run the database tests** (`pnpm test-starboard` and `pnpm --filter bot test-birthdays`), point `MONGO_URI` in the bot's `.env` at a database whose name ends in `-test` (never the live one); they refuse to run otherwise. Send back which passed.
 23. **Optional tidy:** `BEE_ROLE_ID`, `OWNER_ID` and `VITE_OWNER_ID` on Vercel are no longer read and can be removed. `SAKU_GUILD_ID` is now read only by the webapp: remove it from the bot host only if the webapp stays on Vercel; co-hosted it must stay in the bot's `.env`.
 

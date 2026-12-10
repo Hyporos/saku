@@ -19,7 +19,7 @@ One round of two to four whole styles, each on the same few moments. Record the 
 
 ## 3. Screen rounds, in parallel
 
-One round per screen area from the "Owner" rows, plus "Built like this" for its "Style" and "Decided" rows. One agent and one folder each (`dl new <folder> --from <last round>`), each brief giving its rows, the style decision, and the checks. Shared screens go in the project's page library first, so each round writes only its moments.
+Every question in these rounds recommends one option (`pick-round` step 2). One round per screen area from the "Owner" rows, plus "Built like this" for its "Style" and "Decided" rows. One agent and one folder each (`dl new <folder> --from <last round>`), each brief giving its rows, the style decision, and the checks. Shared screens go in the project's page library first, so each round writes only its moments.
 
 When all are built: `dl review <folder of pages>` once, and a mid model reads `review.md` and the flagged runs; the strongest model fixes only what it flags. Publish each page as it passes; one line per page to the owner, who sees them one at a time.
 
